@@ -8,6 +8,7 @@ python3 instalar.py actualizar       # git pull, migraciones, motor y sitio
 python3 instalar.py estado           # qué hay y qué falta, sin cambiar nada
 python3 instalar.py credenciales     # cambiar la clave del correo, de OpenAI o el token de Cloudflare
 python3 instalar.py acceso           # cambiar los correos del equipo que entran al sitio
+python3 instalar.py cuestionario     # responder de nuevo qué quiere hacer el profesor
 python3 instalar.py --simular        # cualquiera de los anteriores, mostrando lo que haría
 ```
 
@@ -21,7 +22,8 @@ python3 instalar.py --simular        # cualquiera de los anteriores, mostrando l
 | `instalador/cloudflare.py` | Subdominio de workers.dev, D1, R2, `wrangler.<curso>.toml`, migraciones, publicación, Access y subida de la plantilla. |
 | `instalador/gcp.py` | Lo mismo que `motor/desplegar.ps1`, en Python. |
 | `instalador/plantilla.py` | Arma la plantilla de `semestres/_template` con las marcas `«CURSO»`, `«NOMBRE_CURSO»` y `«FIRMA»` llenas. |
-| `instalador/principal.py` | Las preguntas, el orden de los pasos y los cinco comandos. |
+| `instalador/cuestionario.py` | Las preguntas de alternativas sobre qué quiere hacer el profesor, y lo que cada respuesta configura. |
+| `instalador/principal.py` | Las preguntas, el orden de los pasos y los seis comandos. |
 
 Como todo pasa por el `Ejecutor`, `--simular` imprime cada comando y cada pedido en vez de hacerlo, y `pruebas/instalador.py` reemplaza `subprocess.run`, `urlopen`, `smtplib.SMTP` e `imaplib.IMAP4_SSL` por dobles. En simulación las consultas también se imprimen: el instalador supone que nada existe y muestra el camino completo.
 
@@ -33,19 +35,37 @@ El estado vive en el `.env` de la raíz, el mismo que usan la app y el motor. Ca
 |---|---|
 | Código, nombre del curso y firma | Formato. Rechaza `in5162`, que ya está montado a mano. |
 | Gmail y contraseña de aplicación | SMTP a `smtp.gmail.com:587`, STARTTLS, login y QUIT; después IMAP a `imap.gmail.com:993` con SSL, login y LOGOUT. No manda ni lee nada. El mensaje dice cuál de los dos falló: un Workspace puede aceptar SMTP con IMAP desactivado. |
-| Clave de OpenAI | `POST /v1/chat/completions` al modelo por defecto con `max_completion_tokens: 1`. `GET /v1/models` responde 200 aunque la cuenta no tenga saldo; esta llamada no. Traduce `insufficient_quota` y `billing_not_active`, 401, permisos restringidos, 429, `model_not_found` y 403 a qué hacer. |
-| Token de Cloudflare | `GET /user/tokens/verify` (o el de tokens de cuenta, si ya hay una cuenta en el `.env`) antes de buscar la cuenta; después un GET por permiso: Workers Scripts, D1, R2, Access Apps y Access Organizations, todos Edit. Detecta R2 o Zero Trust sin activar. |
+| Clave de OpenAI | `POST /v1/chat/completions` al modelo por defecto con `max_completion_tokens: 16`. Un 400 que dice que se alcanzó el tope cuenta como bueno: `gpt-5.4-mini` razona antes de contestar y con tope 1 siempre responde eso, pero OpenAI ya aceptó la clave y el saldo. `GET /v1/models` responde 200 aunque la cuenta no tenga saldo; esta llamada no. Traduce `insufficient_quota` y `billing_not_active`, 401, permisos restringidos, 429, `model_not_found` y 403 a qué hacer. |
+| Token de Cloudflare | `GET /user/tokens/verify` (o el de tokens de cuenta, si ya hay una cuenta en el `.env`) antes de buscar la cuenta; después un GET por permiso: Workers Scripts (con `/workers/subdomain`, porque `/workers/scripts` responde 200 con la lista vacía a un token sin el permiso), D1, R2, Access Apps y Access Organizations, todos Edit. Detecta R2 o Zero Trust sin activar. |
 | Proyecto de Google Cloud | No se prueba: se crea o se usa el que se escribe (ver abajo). |
 | Correos del equipo | Formato. |
 
 Si la prueba no puede concluir (sin red, Cloudflare con un 5xx), pregunta si seguir igual.
 
+## El cuestionario
+
+Después del código, el nombre y la firma, el instalador pregunta qué quiere hacer el profesor con la plataforma. Son cinco preguntas de alternativas (`instalador/cuestionario.py`), sin texto libre: `Preguntador.elegir` solo acepta números de la lista. Cada alternativa explica qué hace la plataforma si se elige, y cada pregunta termina con una nota; la de la primera dice lo que la plataforma no hace. Así el cuestionario configura el curso y, de paso, le muestra al profesor qué puede esperar del sistema.
+
+| Pregunta | Alternativas | Qué configura |
+|---|---|---|
+| Qué quieres hacer (varias) | Tests, Tareas, seguir el avance, analizar las respuestas, experimento con dos grupos, afinar la pauta | `GRUPO_CONTROL_TRATAMIENTO`; qué preguntas siguen; «Lo que sigue» |
+| Quién decide cuándo sale la corrección (Tests) | apruebo cada una, apruebo las primeras semanas, salen solas | `revision` de `configuracion.json` |
+| Qué números ve el alumno (Tests) | todos, solo puntajes, ninguno | `correo_muestra` de `configuracion.json` |
+| Escala (Tests o Tareas) | 1,0–7,0 con 60, 50 o 70 % de exigencia; 4,0–7,0 | `escala_notas.json`; `NOTA_MIN` y `NOTA_MAX` si hay Tareas |
+| Tutoría (Tests) | sola a las 18:00, cuando la lance, no se usa | `TUTORIA_AUTOMATICA` |
+
+Hay que marcar Tests o Tareas: el resto trabaja sobre sus respuestas. Las preguntas de Tests no aparecen si no se marcó Tests.
+
+Las respuestas quedan en el `.env` como `CUESTIONARIO_USOS`, `CUESTIONARIO_REVISION`, etc.; al volver a correr el instalador no se preguntan de nuevo. Se aplican en dos lugares. Los parámetros van a la tabla `parametros` de D1 con `INSERT OR IGNORE`, para que reinstalar no pise lo que el profesor cambió en la página. `configuracion.json` y `escala_notas.json` van a la plantilla de R2 junto con el resto (`plantilla.archivos(..., reemplazos=...)`), y de ahí los copia cada semestre nuevo. `python3 instalar.py cuestionario` pregunta todo otra vez y, con el curso instalado, aplica las respuestas con `ON CONFLICT ... DO UPDATE` y reemplaza esos dos archivos de la plantilla (sin `If-None-Match`; el sitio guarda la versión anterior en el historial). Es la única forma de cambiarlos después de instalar: `instalar` y `actualizar` nunca pisan archivos de la plantilla que ya están en R2, así que en un curso instalado antes del cuestionario responden «ya estaban». Los semestres que ya existen no cambian. Si la respuesta nueva deja fuera Tareas o Tests, lo que se había configurado para ellos (`NOTA_MIN`, `NOTA_MAX`, los dos archivos) queda como estaba.
+
+El texto de cada alternativa es lo que el profesor va a esperar del sistema, así que se escribe después de comprobarlo en el código. La sección 17 de `pruebas/instalador.py` revisa que las pestañas y botones del sitio que nombra el cuestionario existan en `web/public/*.js`, que cada escala sea válida para `modulos/escala.py` y dé 4,0 donde dice, y que el SQL respete lo que el profesor ya cambió.
+
 ## Lo que hace solo y antes era a mano
 
 La meta es que la persona solo cree las cuentas (Gmail con verificación en dos pasos, OpenAI con saldo, Cloudflare, y la consola y la cuenta de facturación de Google Cloud) y corra el instalador.
 
-- **Claves con enlace.** Antes de cada clave el instalador muestra la página donde se crea: `myaccount.google.com/apppasswords`, `platform.openai.com/api-keys` y la de saldo. El token de Cloudflare sale de una plantilla por URL (`validar.enlace_token_cf`): `dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=...&accountId=*&zoneId=all&name=...`, con las claves `workers_scripts`, `d1`, `workers_r2`, `access` y `access_acct` en Edit. Las claves se confirmaron el 21/11/2026 contra la página «API token template URLs» de la documentación de Cloudflare. En los tokens de usuario una clave que el panel no reconoce se descarta sin aviso, así que `probar_cloudflare` sigue revisando los cinco permisos. El enlace se vuelve a mostrar si el token no se reconoce o le faltan permisos.
-- **Cuenta de Cloudflare.** `GET /accounts?per_page=50` con el token (`validar.cuentas_cf`): con una cuenta la usa, con varias da a elegir y, si la API falla, pregunta el Account ID. Wrangler usa el mismo `GET /accounts` cuando el token no tiene permiso de membresías, así que no hace falta un permiso más.
+- **Claves con enlace.** Antes de cada clave el instalador muestra la página donde se crea: `myaccount.google.com/apppasswords`, `platform.openai.com/api-keys` y la de saldo. El token de Cloudflare sale de una plantilla por URL (`validar.enlace_token_cf`): `dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=...&accountId=*&zoneId=all&name=...`, con las claves `workers_scripts`, `d1`, `workers_r2`, `access` y `access_acct` en Edit, y `account_settings` en Read. Las claves se confirmaron el 21/11/2026 contra la página «API token template URLs» de la documentación de Cloudflare. En los tokens de usuario una clave que el panel no reconoce se descarta sin aviso, así que `probar_cloudflare` sigue revisando los cinco permisos. El enlace se vuelve a mostrar si el token no se reconoce o le faltan permisos.
+- **Cuenta de Cloudflare.** `GET /accounts?per_page=50` con el token (`validar.cuentas_cf`): con una cuenta la usa, con varias da a elegir y, si la lista viene vacía o la API falla, explica dónde está el Account ID y lo pregunta. Con un token sin «Account Settings: Read» la lista viene vacía (visto con el token de IN5162); por eso el enlace lo pide en Read.
 - **Zero Trust.** `POST /accounts/{id}/access/organizations` con `auth_domain` `<curso>.cloudflareaccess.com`, después `<curso>-curso` y uno al azar (`Cloudflare.crear_zero_trust`). Si los tres fallan, lee la organización por si ya existía; si tampoco, da el enlace a `one.dash.cloudflare.com/{id}/` y espera Enter.
 - **R2.** No tiene API para activarse (pide aceptar condiciones y a veces un medio de pago): da el enlace a `dash.cloudflare.com/{id}/r2/overview` y espera Enter.
 - **Proyecto.** Enter crea `<curso>-cursos` con `gcloud projects create`. El id es único en todo Google: si lo rechaza, propone `<curso, hasta 15>-cursos-<4 hex>`. Un proyecto existente se acepta si `lifecycleState` no es `DELETE_*`.
@@ -60,11 +80,11 @@ La meta es que la persona solo cree las cuentas (Gmail con verificación en dos 
 1. `npm ci` en `web/` si falta `node_modules`.
 2. Cloudflare, por API: subdominio de workers.dev si la cuenta no tiene (wrangler no lo registra sin terminal interactiva), base D1 `<curso>` y bucket R2 `<curso>-semestres`.
 3. `web/wrangler.<curso>.toml` y `wrangler d1 migrations apply DB --remote` con esa configuración.
-4. `TUTORIA_AUTOMATICA = false` en la tabla `parametros`, con `INSERT OR IGNORE` (si el profesor ya la cambió, se respeta).
+4. Los parámetros del cuestionario en la tabla `parametros`, con `INSERT OR IGNORE` (si el profesor ya los cambió, se respetan). `TUTORIA_AUTOMATICA` queda en `false` salvo que el profesor haya elegido que la tutoría responda sola.
 5. Google Cloud, como `desplegar.ps1`: APIs, colas `<curso>-trabajos` (de a 1) y `<curso>-simulaciones` (de a 3), los 5 secretos `<curso>-*`, la cuenta de servicio `<curso>-motor` con permiso sobre cada secreto y cada cola, el repositorio `cloud-run-source-deploy` con su política de limpieza y `gcloud run deploy`. En el primer despliegue hace un `services update` para anotar `MOTOR_URL_PUBLICA`.
 6. Access, con `node scripts/acceso.mjs --config wrangler.<curso>.toml <correos>`.
 7. `wrangler deploy --config wrangler.<curso>.toml --secrets-file <temporal>`. El archivo temporal lleva `TOKEN_MOTOR` y `TOKEN_WEB`, queda con permisos 600 y se borra al terminar.
-8. La plantilla de semestre a R2 por la API del sitio (`PUT /api/motor/archivo/_template/...` con `If-None-Match: *`). Solo sube lo que falta, así que `actualizar` no pisa los prompts que el curso ya editó.
+8. La plantilla de semestre a R2 por la API del sitio (`PUT /api/motor/archivo/_template/...` con `If-None-Match: *`), con `configuracion.json` y `escala_notas.json` según el cuestionario. Solo sube lo que falta, así que `actualizar` no pisa los prompts que el curso ya editó.
 
 Al final muestra, sin correrlos, los comandos para quitarle a la cuenta de servicio por defecto (`<número>-compute@developer.gserviceaccount.com`) los roles `secretmanager.secretAccessor` y `cloudtasks.enqueuer`, solo los que de verdad tiene según `gcloud projects get-iam-policy` (si no puede leer la política, muestra los dos). En un proyecto creado por el instalador no tiene ninguno y el párrafo no aparece. No los corre porque no sabe qué más usa esa cuenta en el proyecto.
 
@@ -80,7 +100,7 @@ Al final muestra, sin correrlos, los comandos para quitarle a la cuenta de servi
 
 Para IN5162 cambian dos cosas. Crear un semestre desde la app del PC pide ahora `NOMBRE_CURSO` en el `.env` (`FIRMA` es opcional). Y `subir --archivos --forzar` reemplazaría la plantilla que IN5162 tiene en R2, con su texto de siempre, por la neutra llena con esos datos; sin `--forzar` no la toca.
 
-**`TUTORIA_AUTOMATICA`.** Si el parámetro no existe, la tutoría de las 18:00 corre como siempre, así IN5162 no cambia. Los cursos nuevos parten con `false`. Se prende y apaga en Configuración › La IA › Parámetros. Lo leen `programado()` en `web/src/index.ts` y la lista de parámetros del motor y de `modulos/config.py`, para que la prueba de coherencia entre ambos siga pasando.
+**`TUTORIA_AUTOMATICA`.** Si el parámetro no existe, la tutoría de las 18:00 corre como siempre, así IN5162 no cambia. Los cursos nuevos parten con `false`, salvo que el profesor elija en el cuestionario que responda sola. Se prende y apaga en Configuración › La IA › Parámetros. Lo leen `programado()` en `web/src/index.ts` y la lista de parámetros del motor y de `modulos/config.py`, para que la prueba de coherencia entre ambos siga pasando.
 
 **Cambiar credenciales.** La página de Parámetros decía que bastaba editar el `.env`, pero el motor lee los secretos de Secret Manager. `python3 instalar.py credenciales` prueba la clave nueva, crea una versión del secreto, destruye la anterior y saca una revisión nueva del motor sin reconstruirlo.
 
@@ -109,22 +129,32 @@ El último comando debe responder que no hay migraciones pendientes. Si se olvid
 
 ## Pruebas
 
-`pruebas/instalador.py` (en `pruebas/todas.py`) corre sin red ni nube y con nombres inventados. Cubre la validación de cada credencial, que volver a correr no cree lo que existe, el recorrido completo con `--simular`, `actualizar`, `estado`, `credenciales`, `acceso` (con y sin cambio de AUD, y con `acceso.mjs` fallando), la configuración por curso, la plantilla y la coherencia con `desplegar.ps1`. `web/scripts/probar-programado.mjs`, que corre desde `pruebas/web.py`, prueba el interruptor de la tutoría.
+`pruebas/instalador.py` (en `pruebas/todas.py`) corre sin red ni nube y con nombres inventados. Cubre la validación de cada credencial, que volver a correr no cree lo que existe, el recorrido completo con `--simular`, `actualizar`, `estado`, `credenciales`, `acceso` (con y sin cambio de AUD, y con `acceso.mjs` fallando), el cuestionario, la configuración por curso, la plantilla y la coherencia con `desplegar.ps1`. `web/scripts/probar-programado.mjs`, que corre desde `pruebas/web.py`, prueba el interruptor de la tutoría.
+
+## Probado el 21/11/2026 con las cuentas de IN5162
+
+Se instaló un curso de prueba, PRUEBA1, en las cuentas de in5162@uchile.cl, como si fueran nuevas, desde una copia del repositorio y con las preguntas respondidas por un guion. Lo que se probó y lo que cambió:
+
+- **Correo.** El inicio de sesión SMTP e IMAP con la contraseña de aplicación real funciona.
+- **OpenAI.** `gpt-5.4-mini` con `max_completion_tokens: 1` responde 400 («max_tokens or model output limit was reached»): razona antes de contestar. Ahora se piden 16 y ese 400 cuenta como clave buena.
+- **Token de Cloudflare.** Con el token que ya tenía IN5162: `GET /accounts` responde bien con la lista vacía (le falta Account Settings: Read, que ahora pide el enlace) y `GET /workers/scripts` responde 200 vacío sin el permiso, así que el permiso de Workers se prueba con `/workers/subdomain`. Ese token no tiene D1 ni R2, y el instalador lo dijo.
+- **Proyecto y facturación.** `gcloud projects create prueba1-cursos` quedó en la organización de uchile.cl, activo, y se vinculó a la cuenta de facturación. Las APIs de facturación devolvieron un 429 `RESOURCE_EXHAUSTED` de la cuota compartida de gcloud, y en el proyecto recién creado `USER_PROJECT_DENIED` durante cerca de un minuto, mientras rige el rol de dueño. `Ejecutor.correr` reintenta esos errores a los 20, 40 y 60 segundos; con eso se creó la alerta «PRUEBA1 motor» de 1000 CLP.
+- **Motor.** El despliegue completo en el proyecto nuevo funcionó: APIs, colas, secretos, la cuenta de servicio (la espera de 15 segundos bastó), los permisos antes del primer `run deploy`, Artifact Registry con su política de limpieza, la construcción con la cuenta por defecto y `MOTOR_URL_PUBLICA`. La organización de uchile.cl acepta `--allow-unauthenticated`: `GET /salud` responde 200 sin sesión.
+- **Mensajes.** Un error de gcloud se muestra con su línea `ERROR:` y no con la cola del YAML. gcloud en Windows escribía «facturaci?n» hasta que se le pasó `PYTHONIOENCODING=utf-8`.
+
+La parte de Cloudflare (subdominio, D1, R2, Zero Trust, Access, publicación y plantilla) no se alcanzó a probar: necesita un token creado con el enlace del instalador, y crearlo requiere entrar al panel con la cuenta.
 
 ## Lo que no se probó contra servicios reales
 
-Nada de esto se corrió contra cuentas reales. Pendiente de una primera instalación de prueba:
-
-- Qué Node trae Cloud Shell y dónde deja nvm (wrangler 4.136 exige 22). Si la instalación con nvm falla, el instalador pide `nvm install 22 && nvm use 22`.
-- El enlace del token abierto en el panel real: que aparezcan las cinco filas marcadas.
-- Los GET que prueban los permisos del token de Cloudflare, en especial con tokens de cuenta, y el `GET /accounts` con un token creado desde el enlace (aquí y en `acceso.mjs`).
-- El `POST /access/organizations` en una cuenta nueva, sin haber elegido el plan Free en el panel.
-- El registro del subdominio de workers.dev por API con un token limitado a esos permisos.
-- `gcloud projects create` con una cuenta nueva (condiciones del servicio, cuota de proyectos), `billing projects link` y `billing budgets create` con `--billing-project` y la moneda de la cuenta.
-- `gcloud billing projects describe` en un proyecto recién creado, sin el rol de facturación.
-- Una organización con *Domain Restricted Sharing* impide `--allow-unauthenticated`. Las cuentas universitarias de Google Workspace pueden tenerla.
-- La espera de 15 segundos después de crear la cuenta de servicio, y los permisos por secreto y por cola hechos antes del primer `run deploy`.
-- La prueba de OpenAI contra la API real: que `gpt-5.4-mini` acepte `max_completion_tokens: 1` sin responder 400 (un 400 hoy cae en «no pude comprobarlo»), y qué código devuelve una cuenta sin saldo (se espera `insufficient_quota` con 429).
+- Qué Node trae Cloud Shell y dónde deja nvm (wrangler 4.136 exige 22). Si la instalación con nvm falla, el instalador pide `nvm install 22 && nvm use 22`. La prueba del 21/11 corrió en Windows.
+- El enlace del token abierto en el panel real: que aparezcan las seis filas marcadas.
+- Los GET que prueban los permisos con un token creado desde el enlace, los tokens de cuenta, y el `GET /accounts` con Account Settings: Read (aquí y en `acceso.mjs`).
+- El `POST /access/organizations` en una cuenta nueva, sin haber elegido el plan Free en el panel. La cuenta de IN5162 ya tiene Zero Trust.
+- El registro del subdominio de workers.dev por API. La cuenta de IN5162 ya tiene uno.
+- `gcloud projects create` con una cuenta sin organización (condiciones del servicio, cuota de proyectos) y `billing projects describe` sin el rol de facturación.
+- Otra organización con *Domain Restricted Sharing*, que impediría `--allow-unauthenticated`.
+- Qué código devuelve OpenAI con una cuenta sin saldo (se espera `insufficient_quota` con 429).
 - `acceso` contra Cloudflare: que `acceso.mjs` conserve el AUD al actualizar la aplicación, y cuánto sigue entrando alguien que sale de la lista con la sesión abierta (la aplicación tiene `session_duration: "24h"`).
-- El inicio de sesión SMTP e IMAP con una contraseña de aplicación real, y el `PUT` de la plantilla contra un sitio recién publicado (se reintenta seis veces cada 20 segundos mientras Access y el Worker se propagan).
-- La política de limpieza de Artifact Registry compartida por todos los servicios del proyecto.
+- El `PUT` de la plantilla contra un sitio recién publicado (se reintenta seis veces cada 20 segundos mientras Access y el Worker se propagan), y con él los archivos del cuestionario.
+- El cuestionario y el comando `cuestionario` contra un sitio real: hasta ahora, solo en simulación y en las pruebas.
+- La política de limpieza de Artifact Registry compartida por varios servicios del mismo proyecto.

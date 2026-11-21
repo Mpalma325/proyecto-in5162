@@ -137,6 +137,13 @@ ID_FACTURACION = re.compile(r"^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$")
 MONTO_PRESUPUESTO = {"CLP": "1000", "USD": "1", "EUR": "1"}
 
 
+def _error(r) -> str:
+    """Lo que importa de un error de gcloud: su línea «ERROR:», no la cola del detalle."""
+    texto = (r.error or r.salida).strip()
+    linea = next((x for x in texto.splitlines() if x.startswith("ERROR:")), "")
+    return (linea or texto[-300:])[:400]
+
+
 def proyecto_existe(ej: Ejecutor, proyecto: str) -> bool:
     """Si el proyecto existe y no está en camino a borrarse (un proyecto
     borrado sigue respondiendo a describe durante 30 días)."""
@@ -147,7 +154,7 @@ def proyecto_existe(ej: Ejecutor, proyecto: str) -> bool:
 
 def crear_proyecto(ej: Ejecutor, proyecto: str, nombre: str) -> tuple[bool, str]:
     r = ej.correr(_g("projects", "create", proyecto, f"--name={nombre}", "--quiet"), puede_fallar=True)
-    return r.ok, (r.error or r.salida).strip()[-300:]
+    return r.ok, _error(r)
 
 
 def facturacion_activa(ej: Ejecutor, proyecto: str) -> bool:
@@ -163,7 +170,7 @@ def cuentas_facturacion(ej: Ejecutor) -> tuple[list[tuple[str, str]] | None, str
                      "--format=value(name.basename(),displayName)"), lectura=True, puede_fallar=True,
                   simulado="000000-AAAAAA-BBBBBB\tMi cuenta de facturación")
     if not r.ok:
-        return None, (r.error or r.salida).strip()[-300:]
+        return None, _error(r)
     cuentas = []
     for linea in r.salida.splitlines():
         partes = linea.split("\t", 1)
@@ -175,7 +182,7 @@ def cuentas_facturacion(ej: Ejecutor) -> tuple[list[tuple[str, str]] | None, str
 def vincular_facturacion(ej: Ejecutor, proyecto: str, cuenta: str) -> tuple[bool, str]:
     r = ej.correr(_g("billing", "projects", "link", proyecto, f"--billing-account={cuenta}"),
                   puede_fallar=True)
-    return r.ok, (r.error or r.salida).strip()[-300:]
+    return r.ok, _error(r)
 
 
 def crear_presupuesto(ej: Ejecutor, proyecto: str, curso: str) -> tuple[bool, str]:
@@ -209,7 +216,7 @@ def crear_presupuesto(ej: Ejecutor, proyecto: str, curso: str) -> tuple[bool, st
                        puede_fallar=True)
     if creado.ok:
         return True, f"«{nombre}», {monto} {moneda}".rstrip()
-    return False, (creado.error or creado.salida).strip()[-300:]
+    return False, _error(creado)
 
 
 # ---------------------------------------------------------------- la cuenta por defecto

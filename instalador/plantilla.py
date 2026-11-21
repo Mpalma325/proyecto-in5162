@@ -23,17 +23,26 @@ renderizar = llenar_marcas
 __all__ = ["MARCA", "MARCAS", "PLANTILLA", "TEXTO", "archivos", "renderizar"]
 
 
-def archivos(valores: dict[str, str], carpeta: Path = PLANTILLA) -> list[tuple[str, bytes]]:
-    """[(ruta relativa, contenido)] de la plantilla, ya con los datos del curso."""
+def archivos(valores: dict[str, str], carpeta: Path = PLANTILLA,
+             reemplazos: dict[str, bytes] | None = None) -> list[tuple[str, bytes]]:
+    """[(ruta relativa, contenido)] de la plantilla, ya con los datos del curso.
+
+    `reemplazos` cambia o agrega archivos: los que salen del cuestionario
+    (instalador/cuestionario.py), como configuracion.json.
+    """
+    reemplazos = dict(reemplazos or {})
     salida = []
     for p in sorted(carpeta.rglob("*")):
         if not p.is_file() or "__pycache__" in p.parts or p.name.endswith((".pyc", ".tmp")):
             continue
         ruta = p.relative_to(carpeta).as_posix()
+        if ruta in reemplazos:
+            salida.append((ruta, reemplazos.pop(ruta)))
+            continue
         datos = p.read_bytes()
         if p.suffix.lower() in TEXTO:
             # Mismo contenido desde Windows (CRLF al clonar) que desde Cloud Shell.
             texto = datos.decode("utf-8").replace("\r\n", "\n")
             datos = renderizar(texto, valores).encode("utf-8")
         salida.append((ruta, datos))
-    return salida
+    return sorted(salida + list(reemplazos.items()))

@@ -1,6 +1,6 @@
 """
 Validación de cada dato apenas se escribe: no se manda ningún correo ni se
-crea nada. Lo único que se gasta es una respuesta de 1 token de OpenAI, la
+crea nada. Lo único que se gasta es una respuesta corta de OpenAI, la
 única forma de saber si la cuenta tiene saldo.
 
 Cada `probar_*` devuelve (ok, mensaje). `ok` es None cuando no se pudo saber
@@ -167,17 +167,24 @@ def _probar_imap(correo: str, clave: str, imap) -> tuple[bool | None, str]:
 SIN_SALDO = ("insufficient_quota", "billing_not_active")
 
 
+# Pocos tokens: alcanza para saber si la clave sirve y si hay saldo.
+TOKENS_PRUEBA_OPENAI = 16
+
+
 def probar_openai(clave: str, ej: Ejecutor, modelo: str = MODELO_POR_DEFECTO) -> tuple[bool | None, str]:
-    """Pide al modelo por defecto una respuesta de 1 token, como las llamadas
-    del sistema (chat/completions). Listar los modelos funciona igual con saldo
+    """Pide al modelo por defecto una respuesta corta, como las llamadas del
+    sistema (chat/completions). Listar los modelos funciona igual con saldo
     cero; esta llamada no, y cuesta una fracción de centavo."""
     estado, cuerpo = ej.pedir("POST", f"{OPENAI_API}/chat/completions", token=clave, lectura=False,
-                              datos={"model": modelo, "max_completion_tokens": 1,
+                              datos={"model": modelo, "max_completion_tokens": TOKENS_PRUEBA_OPENAI,
                                      "messages": [{"role": "user", "content": "Responde solo: ok"}]},
                               tiempo=60)
     codigo, mensaje = _error_openai(cuerpo)
-    if estado == 200:
-        return True, f"La clave de OpenAI sirve y la cuenta tiene saldo (una respuesta de 1 token de {modelo})."
+    # Un modelo que razona puede gastar el tope antes de contestar: OpenAI responde
+    # 400, pero ya aceptó la clave y el saldo (se vio con gpt-5.4-mini y tope 1).
+    tope = estado == 400 and re.search(r"max_tokens|output limit", mensaje, re.I)
+    if estado == 200 or tope:
+        return True, f"La clave de OpenAI sirve y la cuenta tiene saldo (una respuesta corta de {modelo})."
     if estado == 0:
         return None, f"No pude conectarme a OpenAI ({cuerpo})."
     if codigo in SIN_SALDO:
@@ -219,7 +226,9 @@ def _error_openai(cuerpo) -> tuple[str, str]:
 # cambiar nada. Una consulta prueba que el permiso existe; que sea "Edit" y no
 # solo "Read" no se puede saber sin escribir.
 PERMISOS_CF = [
-    ("Workers Scripts: Edit", "/workers/scripts"),
+    # No /workers/scripts: sin el permiso responde 200 con la lista vacía (se
+    # vio con un token real el 21/11/2026). El subdominio sí responde 10000.
+    ("Workers Scripts: Edit", "/workers/subdomain"),
     ("D1: Edit", "/d1/database"),
     ("Workers R2 Storage: Edit", "/r2/buckets"),
     ("Access: Apps and Policies: Edit", "/access/apps"),
@@ -230,11 +239,15 @@ PERMISOS_CF = [
 # Una clave que el panel no reconoce se descarta sin aviso; por eso
 # probar_cloudflare igual revisa los cinco permisos uno por uno.
 CLAVES_TOKEN_CF = ("workers_scripts", "d1", "workers_r2", "access", "access_acct")
+# Y uno de lectura que no se exige: sin él, GET /accounts responde la lista
+# vacía (visto con un token real) y el instalador tiene que preguntar la cuenta.
+LECTURA_TOKEN_CF = ("account_settings",)
 
 
 def enlace_token_cf(curso: str) -> str:
-    """El formulario «Create Token» de Cloudflare con los cinco permisos marcados."""
-    permisos = json.dumps([{"key": k, "type": "edit"} for k in CLAVES_TOKEN_CF], separators=(",", ":"))
+    """El formulario «Create Token» de Cloudflare con los permisos marcados."""
+    permisos = json.dumps([{"key": k, "type": "edit"} for k in CLAVES_TOKEN_CF]
+                          + [{"key": k, "type": "read"} for k in LECTURA_TOKEN_CF], separators=(",", ":"))
     return ("https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys="
             + quote(permisos, safe="") + "&accountId=%2A&zoneId=all&name="
             + quote(f"Instalador {curso.upper()}", safe=""))
@@ -309,6 +322,8 @@ def probar_cloudflare(token: str, cuenta: str, ej: Ejecutor) -> tuple[bool | Non
             continue
         if 7003 in codigos or 7000 in codigos:
             no_alcanza += 1
+        elif ruta == "/workers/subdomain" and (estado == 404 or 10007 in codigos):
+            continue  # el permiso está; la cuenta todavía no tiene subdominio
         elif ruta == "/r2/buckets" and 10042 in codigos:
             # R2 se activa una vez en el panel (plan gratuito).
             detalle["r2"] = False

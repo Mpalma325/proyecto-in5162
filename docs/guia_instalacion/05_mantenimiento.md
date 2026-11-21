@@ -1,6 +1,6 @@
 # 5. Mantenimiento
 
-Todo lo de esta página, salvo la última sección, se hace en Cloud Shell, desde la carpeta del sistema. El instalador tiene cinco comandos:
+Todo lo de esta página, salvo la última sección, se hace en Cloud Shell, desde la carpeta del sistema. El instalador tiene seis comandos:
 
 ```
 python3 instalar.py                  # instala, o completa lo que falte
@@ -8,6 +8,7 @@ python3 instalar.py actualizar       # trae la versión nueva y vuelve a publica
 python3 instalar.py estado           # qué existe y qué falta, sin cambiar nada
 python3 instalar.py credenciales     # cambia la clave del correo, la de OpenAI o el token de Cloudflare
 python3 instalar.py acceso           # cambia los correos del equipo que entran al sitio
+python3 instalar.py cuestionario     # responde de nuevo qué quieres hacer con la plataforma
 ```
 
 ## 5.1 Volver a la carpeta del sistema
@@ -25,7 +26,7 @@ python3 instalar.py acceso           # cambia los correos del equipo que entran 
    cd ~/proyecto-in5162
    ```
 
-3. Comprueba que estás en la carpeta correcta con `ls .env`. Debe responder `.env`. Si responde `No such file or directory`, estás en otra carpeta o la carpeta se perdió (sección 5.6).
+3. Comprueba que estás en la carpeta correcta con `ls .env`. Debe responder `.env`. Si responde `No such file or directory`, estás en otra carpeta o la carpeta se perdió (sección 5.7).
 
 ## 5.2 Actualizar a una versión nueva
 
@@ -134,7 +135,22 @@ Para ver lo que haría sin cambiar nada, corre `python3 instalar.py acceso --sim
 
 Cambia la lista con este comando y no en el panel de Cloudflare. Un cambio hecho en el panel dura hasta la próxima vez que corras `python3 instalar.py` o `python3 instalar.py acceso`, que dejan la lista guardada en el `.env`. `actualizar` no toca Access.
 
-## 5.6 Si se pierde la carpeta de Cloud Shell
+## 5.6 Responder de nuevo el cuestionario
+
+```
+python3 instalar.py cuestionario
+```
+
+Hace otra vez las preguntas de la instalación sobre qué quieres hacer con la plataforma (página 3, sección 3.4) y aplica las respuestas nuevas:
+
+- cambia los parámetros del sitio que salen de ellas: la tutoría diaria, los dos grupos y las notas de Tareas;
+- reemplaza en la plantilla `configuracion.json` y `escala_notas.json`, con los que nace cada semestre nuevo. El sitio guarda la versión anterior en su historial.
+
+El semestre activo y los anteriores no cambian. En ellos, la escala y lo que muestra el correo se cambian en Configuración › Semestre › Notas y correo, y el modo de revisión de cada semana, en Configuración › Tests › Preguntas.
+
+Si la instalación todavía no termina, el comando solo guarda las respuestas en el `.env`, y `python3 instalar.py` las usa al seguir.
+
+## 5.7 Si se pierde la carpeta de Cloud Shell
 
 El archivo `.env` de la carpeta del sistema guarda todas las respuestas del instalador y lo que fue creando. Cloud Shell borra la carpeta personal si no se usa durante 120 días (Google avisa por correo antes). Para que no pase, abre Cloud Shell y corre `python3 instalar.py estado` al menos una vez por semestre.
 
@@ -145,6 +161,6 @@ Si la carpeta se perdió, los datos del curso no se pierden: están en Cloudflar
 3. Responde el resto con los mismos datos de la instalación original: el mismo código de curso y, cuando pregunte el proyecto de Google Cloud, el id del proyecto original. Si era `abc123-cursos`, basta con Enter; si el instalador le había agregado cuatro caracteres al final, escríbelo completo (está en `console.cloud.google.com`, en el selector de proyectos). La cuenta de Cloudflare la encuentra el token.
 4. El instalador encuentra el sitio, la base, el almacenamiento, el motor y Access que ya existen y no los duplica. Genera de nuevo los tokens internos entre el sitio y el motor, y publica los dos con ellos.
 
-## 5.7 Cada semestre nuevo
+## 5.8 Cada semestre nuevo
 
 No hace falta Cloud Shell. En el sitio, «Configuración», «Nuevo semestre…», escribe el identificador (por ejemplo `2027-2`), haz clic en «Crear y activar» y confirma. El semestre anterior queda guardado y se puede volver a mirar en «Resultados». Después carga la lista de alumnos y las preguntas como en la página 4.

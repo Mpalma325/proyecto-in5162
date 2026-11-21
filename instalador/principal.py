@@ -1,8 +1,11 @@
 """
-Los cinco comandos de instalar.py: instalar, actualizar, estado, credenciales y acceso.
+Los seis comandos de instalar.py: instalar, actualizar, estado, credenciales, acceso y
+cuestionario.
 
 El orden de `instalar` sale de qué necesita cada pieza:
-  1. las preguntas, cada una comprobada apenas se responde;
+  1. las preguntas: el cuestionario de qué quiere hacer el profesor
+     (instalador/cuestionario.py) y los datos de cada cuenta, cada uno
+     comprobado apenas se responde;
   2. Cloudflare: el subdominio (que da la dirección del sitio), la base y el
      bucket, y las migraciones;
   3. el motor en Google Cloud, que necesita la dirección del sitio;
@@ -24,6 +27,7 @@ import secrets
 import smtplib
 import subprocess
 import sys
+import textwrap
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -32,15 +36,11 @@ from pathlib import Path
 from modulos.semestre.gestion import firma_por_defecto
 
 from . import cloudflare as cfl
-from . import gcp, validar
+from . import cuestionario, gcp, validar
 from .cloudflare import Cloudflare
-from .comun import RAIZ, WEB, Ejecutor, Entorno, Falla, Preguntador, paso
+from .comun import ANCHO, RAIZ, WEB, Ejecutor, Entorno, Falla, Preguntador, paso
 
 DEFECTO_REGION = "us-central1"
-# Sin esto, un curso nuevo heredaría la tutoría diaria de las 18:00, que manda
-# correos reales. El profesor la prende en Configuración › La IA › Parámetros.
-TUTORIA_APAGADA = ("INSERT OR IGNORE INTO parametros (clave, valor, actualizado, por) "
-                   "VALUES ('TUTORIA_AUTOMATICA', 'false', ?, 'instalador')")
 
 
 @dataclass
@@ -119,6 +119,11 @@ def preguntar_curso(ctx: Contexto) -> None:
                                 defecto=firma_por_defecto(ctx.datos["curso"]), revisar=validar.error_nombre)
 
 
+def preguntar_cuestionario(ctx: Contexto, de_nuevo: bool = False) -> cuestionario.Perfil:
+    paso("Qué quieres hacer con la plataforma", ctx.escribir)
+    return cuestionario.preguntar(ctx.preg, ctx.env, ctx.escribir, de_nuevo=de_nuevo)
+
+
 def preguntar_correo(ctx: Contexto, de_nuevo: bool = False) -> None:
     paso("El correo del curso (manda las preguntas y recibe las respuestas)", ctx.escribir)
 
@@ -161,7 +166,7 @@ def preguntar_cloudflare(ctx: Contexto, de_nuevo: bool = False) -> None:
     while True:
         if enlace:
             ctx.escribir("  Abre este enlace con la sesión de Cloudflare del curso iniciada. Es el")
-            ctx.escribir("  formulario del token con los cinco permisos ya marcados:")
+            ctx.escribir("  formulario del token con los permisos ya marcados:")
             ctx.escribir(f"  {validar.enlace_token_cf(ctx.env.get('CURSO') or 'curso')}")
             ctx.escribir("  Baja hasta el final, haz clic en «Continue to summary», luego en")
             ctx.escribir("  «Create Token», y copia el token (Cloudflare lo muestra una sola vez).")
@@ -218,6 +223,9 @@ def elegir_cuenta_cf(ctx: Contexto, token: str, de_nuevo: bool = False) -> str:
                 break
             ctx.escribir(f"  ✗ Un número del 1 al {len(cuentas)}.")
     else:
+        if not (actual and not validar.error_cuenta_cf(actual)):
+            ctx.escribir("  No pude ver la cuenta con el token. El Account ID son las 32 letras y números")
+            ctx.escribir("  que siguen a dash.cloudflare.com/ en la barra de direcciones del panel.")
         return _valor(ctx, "CLOUDFLARE_ACCOUNT_ID", "Account ID de Cloudflare",
                       revisar=validar.error_cuenta_cf, normalizar=lambda v: v.strip().lower(),
                       de_nuevo=de_nuevo)
@@ -516,12 +524,44 @@ def migrar_base(ctx: Contexto, cf: Cloudflare) -> None:
     cf.aplicar_migraciones(config)
 
 
-def apagar_tutoria(ctx: Contexto, cf: Cloudflare) -> None:
-    """Un curso nuevo parte sin la tutoría diaria (manda correos reales). Si el
-    profesor ya la prendió, no se toca: INSERT OR IGNORE."""
-    cf.consulta_d1(ctx.env.get("CLOUDFLARE_D1_ID"), TUTORIA_APAGADA,
-                   [datetime.now(timezone.utc).isoformat()])
-    ctx.escribir(f"  ✓ tutoría automática apagada (se prende en {validar.PARAMETROS})")
+def aplicar_parametros(ctx: Contexto, cf: Cloudflare, perfil: cuestionario.Perfil,
+                       reemplazar: bool = False) -> None:
+    """Los parámetros del sitio que salen del cuestionario.
+
+    Al instalar no pisan lo que el profesor ya cambió en la página (INSERT OR
+    IGNORE): correr de nuevo el instalador no le devuelve, por ejemplo, la
+    tutoría que apagó. Con `reemplazar` (el comando cuestionario), sí. Sin
+    respuesta que diga otra cosa, la tutoría diaria queda apagada: manda
+    correos reales.
+    """
+    valores = perfil.parametros()
+    ahora = datetime.now(timezone.utc).isoformat()
+    filas = ", ".join("(?, ?, ?, 'instalador')" for _ in valores)
+    sql = (f"INSERT {'' if reemplazar else 'OR IGNORE '}INTO parametros "
+           f"(clave, valor, actualizado, por) VALUES {filas}")
+    if reemplazar:
+        sql += (" ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, "
+                "actualizado = excluded.actualizado, por = excluded.por")
+    cf.consulta_d1(ctx.env.get("CLOUDFLARE_D1_ID"), sql,
+                   [x for clave, valor in valores.items() for x in (clave, valor, ahora)])
+    for clave, valor in valores.items():
+        ctx.escribir(f"  ✓ {_parametro_en_palabras(clave, valor)}")
+    if not reemplazar:
+        ctx.escribir(f"  (si ya los habías cambiado en {validar.PARAMETROS}, quedan como los dejaste)")
+
+
+def _parametro_en_palabras(clave: str, valor: str) -> str:
+    si = valor == "true"
+    if clave == "TUTORIA_AUTOMATICA":
+        return ("tutoría automática encendida: responde a las 18:00" if si else
+                f"tutoría automática apagada (se prende en {validar.PARAMETROS})")
+    if clave == "GRUPO_CONTROL_TRATAMIENTO":
+        return "dos grupos, control y tratamiento" if si else "un solo grupo: todos reciben la misma pregunta"
+    if clave == "NOTA_MIN":
+        return f"nota mínima de Tareas: {valor}"
+    if clave == "NOTA_MAX":
+        return f"nota máxima de Tareas: {valor}"
+    return f"{clave} = {valor}"
 
 
 def desplegar_motor(ctx: Contexto) -> str:
@@ -548,14 +588,23 @@ def publicar_sitio(ctx: Contexto, cf: Cloudflare) -> None:
     cf.publicar(config, {"TOKEN_MOTOR": ctx.env.get("WEB_TOKEN"), "TOKEN_WEB": ctx.env.get("TOKEN_WEB")})
 
 
-def subir_plantilla(ctx: Contexto) -> None:
+def subir_plantilla(ctx: Contexto, perfil: cuestionario.Perfil | None = None,
+                    pisar: bool = False) -> None:
+    """La plantilla de semestre, con las respuestas del cuestionario (las del
+    .env si no vienen). Con `pisar` reemplaza los archivos del cuestionario
+    aunque ya estén; el resto nunca se reemplaza."""
     paso("Plantilla de semestre, con el nombre del curso", ctx.escribir)
+    perfil = perfil or cuestionario.Perfil.desde_env(ctx.env)
     valores = {"CURSO": ctx.env.get("CURSO").upper(), "NOMBRE_CURSO": ctx.env.get("NOMBRE_CURSO"),
                "FIRMA": ctx.env.get("FIRMA") or firma_por_defecto(ctx.env.get("CURSO"))}
     r = cfl.subir_plantilla(ctx.ej, ctx.env.get("WEB_URL"), ctx.env.get("WEB_TOKEN"), valores,
-                            espera=0 if ctx.ej.simular else 20)
+                            espera=0 if ctx.ej.simular else 20,
+                            reemplazos=perfil.archivos() if perfil else None, pisar=pisar)
     ctx.escribir(f"  ✓ {len(r['nuevos'])} archivos nuevos, {len(r['ya_estaban'])} ya estaban "
                  "(esos no se tocan)")
+    if r["reemplazados"]:
+        ctx.escribir(f"  ✓ con tus respuestas: {', '.join(r['reemplazados'])} (la versión anterior "
+                     "queda en el historial del sitio)")
     if r["fallidos"]:
         raise Falla("No pude subir: " + ", ".join(r["fallidos"]))
 
@@ -568,6 +617,7 @@ def instalar(ctx: Contexto, args) -> int:
     ctx.escribir("Si algo falla, corrígelo y corre de nuevo: retoma donde quedó.")
     revisar_programas(ctx)
     preguntar_curso(ctx)
+    perfil = preguntar_cuestionario(ctx)
     preguntar_correo(ctx)
     preguntar_openai(ctx)
     preguntar_cloudflare(ctx)
@@ -579,11 +629,12 @@ def instalar(ctx: Contexto, args) -> int:
     cf = _cf(ctx)
     preparar_cloudflare(ctx, cf)
     migrar_base(ctx, cf)
-    apagar_tutoria(ctx, cf)
+    paso("Parámetros del sitio, según el cuestionario", ctx.escribir)
+    aplicar_parametros(ctx, cf, perfil)
     desplegar_motor(ctx)
     configurar_access(ctx, cf, correos)
     publicar_sitio(ctx, cf)
-    subir_plantilla(ctx)
+    subir_plantilla(ctx, perfil)
 
     paso("Listo", ctx.escribir)
     ctx.escribir(f"Sitio:   {ctx.env.get('WEB_URL')}")
@@ -593,15 +644,33 @@ def instalar(ctx: Contexto, args) -> int:
     numero = gcp.numero_proyecto(ctx.ej, m.proyecto)
     gcp.explicar_cuenta_por_defecto(m.proyecto, numero, ctx.escribir,
                                     gcp.roles_que_sobran(ctx.ej, m.proyecto, numero))
-    ctx.escribir("\nLo que sigue, en el sitio:")
-    ctx.escribir("  1. Entrar (llega un código al correo), abrir Configuración y crear el semestre")
-    ctx.escribir("     con «Nuevo semestre…»: queda activo.")
-    ctx.escribir("  2. Subir la lista de alumnos (columnas Nombre y Correo) y las preguntas.")
-    ctx.escribir("  3. Revisar los prompts: ahí está la política de corrección del curso.")
-    ctx.escribir("  4. Probar en modo prueba antes del primer envío real.")
-    ctx.escribir(f"  5. La tutoría diaria de las 18:00 quedó apagada: se prende en {validar.PARAMETROS}.")
+    pasos = perfil.guia()
     if not ctx.env.get("GCP_PRESUPUESTO"):
-        ctx.escribir("  6. Crear una alerta de presupuesto en console.cloud.google.com/billing/budgets.")
+        pasos.append("Crear una alerta de presupuesto en console.cloud.google.com/billing/budgets.")
+    mostrar_guia(ctx, pasos)
+    return 0
+
+
+def mostrar_guia(ctx: Contexto, pasos: list[str]) -> None:
+    ctx.escribir("\nLo que sigue, en el sitio:")
+    for i, texto in enumerate(pasos, 1):
+        for j, linea in enumerate(textwrap.wrap(texto, ANCHO - 6)):
+            ctx.escribir(f"  {f'{i}.' if j == 0 else '':<3} {linea}")
+
+
+def cuestionario_de_nuevo(ctx: Contexto, args) -> int:
+    """Responde otra vez el cuestionario y, si el curso ya está instalado, lo aplica."""
+    perfil = preguntar_cuestionario(ctx, de_nuevo=True)
+    if any(not ctx.env.get(k) for k in INSTALADO):
+        ctx.escribir("\nRespuestas guardadas. Se aplican al instalar: python instalar.py")
+        return 0
+    paso("Parámetros del sitio, según el cuestionario", ctx.escribir)
+    aplicar_parametros(ctx, _cf(ctx), perfil, reemplazar=True)
+    subir_plantilla(ctx, perfil, pisar=True)
+    ctx.escribir("\nLos semestres nuevos nacen con estas respuestas. Los que ya existen no cambian:")
+    ctx.escribir("su escala y su correo se cambian en Configuración › Semestre › Notas y correo, y")
+    ctx.escribir("el modo de revisión de cada semana, en Configuración › Tests › Preguntas.")
+    mostrar_guia(ctx, perfil.guia())
     return 0
 
 
@@ -811,7 +880,7 @@ def acceso(ctx: Contexto, args) -> int:
 
 
 COMANDOS = {"instalar": instalar, "actualizar": actualizar, "estado": estado,
-            "credenciales": credenciales, "acceso": acceso}
+            "credenciales": credenciales, "acceso": acceso, "cuestionario": cuestionario_de_nuevo}
 
 
 def leer_argumentos(argv: list[str] | None):
@@ -819,7 +888,8 @@ def leer_argumentos(argv: list[str] | None):
         prog="instalar.py",
         description="Instala, actualiza o revisa el sistema del curso en Cloudflare y Google Cloud.")
     p.add_argument("accion", nargs="?", default="instalar", choices=list(COMANDOS),
-                   help="instalar (por defecto), actualizar, estado, credenciales o acceso")
+                   help="instalar (por defecto), actualizar, estado, credenciales, acceso o "
+                        "cuestionario")
     p.add_argument("--simular", action="store_true",
                    help="muestra cada comando y cada pedido en vez de hacerlo; no cambia nada")
     p.add_argument("--sin-git", action="store_true", help=argparse.SUPPRESS)

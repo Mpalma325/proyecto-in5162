@@ -69,7 +69,7 @@ El instalador inicia sesión primero en el servidor de envío (SMTP, `smtp.gmail
 
 ## OpenAI
 
-El instalador prueba la clave pidiéndole al modelo una respuesta de 1 token. Así sabe si la clave sirve y si la cuenta tiene saldo.
+El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sabe si la clave sirve y si la cuenta tiene saldo.
 
 **`La clave sirve, pero la cuenta de OpenAI no tiene saldo (insufficient_quota). Carga saldo en platform.openai.com/settings/organization/billing y presiona Enter para probar de nuevo; ...`** La cuenta no tiene saldo o no tiene un medio de pago registrado. Carga saldo como dice la página 2, sección 2.2, vuelve a la terminal y presiona Enter: el instalador deja la misma clave y la prueba de nuevo. Un pago recién hecho puede tardar unos minutos en verse; si el mensaje se repite, espera y presiona Enter otra vez.
 
@@ -129,6 +129,8 @@ El instalador prueba la clave pidiéndole al modelo una respuesta de 1 token. As
 
 **`✗ No pude vincular la facturación (...). Vincúlala en ...`** Abre el enlace, elige la cuenta de facturación del curso, vuelve a la terminal y presiona Enter. Entre paréntesis viene el motivo que dio Google; si habla de permisos, Cloud Shell está abierto con una cuenta que no administra esa cuenta de facturación.
 
+**`Google respondió con un error pasajero (una cuota por minuto, o un permiso recién creado que todavía no rige); reintento en ... s...`** Es normal justo después de crear el proyecto. El instalador reintenta tres veces, esperando cada vez un poco más. Si después de eso el paso falla, corre de nuevo el instalador en unos minutos.
+
 **`No pude confirmar que la facturación quedó activa; sigo.`** El vínculo se hizo, pero Google todavía no lo muestra. No hay que hacer nada. Si después falla `gcloud services enable` y el mensaje habla de facturación, espera unos minutos y corre de nuevo.
 
 **`✗ No pude crear la alerta de presupuesto (...).`** La alerta no es obligatoria y la instalación sigue. Si el motivo dice `la cuenta cobra en ...`, la cuenta de facturación usa una moneda para la que el instalador no tiene un monto. Para crearla a mano, entra a `console.cloud.google.com/billing/budgets`, haz clic en «Crear presupuesto», elige como alcance el proyecto del curso, escribe un monto bajo y deja los umbrales en 50 % y 100 %.
@@ -145,7 +147,7 @@ La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. P
 
 **`✗ Solo minúsculas, números y guiones.`** El subdominio tiene un carácter no permitido. Escribe otro.
 
-**`✗ Cloudflare no lo aceptó (...). Prueba con otro.`** El subdominio ya es de otra cuenta. Prueba con otro nombre. **No verificado:** si Cloudflare rechaza todos los nombres, el token puede no alcanzar para registrarlo; créalo en el panel como dice la página 3, sección 3.5, y corre de nuevo el instalador.
+**`✗ Cloudflare no lo aceptó (...). Prueba con otro.`** El subdominio ya es de otra cuenta. Prueba con otro nombre. Si Cloudflare rechaza todos los nombres, revisa que el token tenga Workers Scripts con «Edit» o créalo en el panel como dice la página 3, sección 3.5, y corre de nuevo el instalador.
 
 **`No pude leer el subdominio de workers.dev: ...`**, **`No pude listar las bases D1: ...`**, **`No pude crear la base D1 ...: ...`**, **`No pude consultar el bucket ...: ...`**, **`No pude crear el bucket ...: ...`** o **`La consulta a D1 falló: ...`** Después de los dos puntos viene el código y el mensaje de Cloudflare. Si el mensaje habla de autenticación o permisos (por ejemplo, el código 10000), revisa que el token tenga las cinco filas con «Edit» (página 2, sección 2.3). Si habla de un error interno o de un servicio no disponible, espera unos minutos y corre de nuevo.
 
@@ -191,7 +193,7 @@ Para resolver el caso `Forbidden`, el motor tiene que ir en un proyecto sin orga
 
 1. Usa una cuenta @gmail.com (la del curso) con una cuenta de facturación (página 2, sección 2.4). Los proyectos que crea una cuenta @gmail.com quedan «Sin organización».
 2. Si esa cuenta es la misma con la que abres Cloud Shell, entra a la carpeta del sistema y abre el `.env` con `nano .env`. Borra la línea completa que empieza con `GCP_PROYECTO=` y, si está, la que empieza con `GCP_PRESUPUESTO=` (Ctrl+K borra la línea donde está el cursor). Guarda con Ctrl+O y Enter, sal con Ctrl+X, y corre `python3 instalar.py`. Cuando pregunte el id del proyecto, escribe uno nuevo, por ejemplo `abc123-motor`: no presiones Enter, porque el id propuesto puede ser el del proyecto anterior. El instalador lo crea y lo vincula a la facturación.
-3. Si esa cuenta es otra, su Cloud Shell no tiene la carpeta del sistema. Ábrelo con esa cuenta, descarga el sistema (página 3, sección 3.1) y corre `python3 instalar.py` con los mismos datos de antes; las claves, créalas de nuevo cuando las pida (página 5, sección 5.6). Cuando pregunte el id del proyecto, escribe uno nuevo. El instalador encuentra lo que ya existe en Cloudflare y no lo duplica.
+3. Si esa cuenta es otra, su Cloud Shell no tiene la carpeta del sistema. Ábrelo con esa cuenta, descarga el sistema (página 3, sección 3.1) y corre `python3 instalar.py` con los mismos datos de antes; las claves, créalas de nuevo cuando las pida (página 5, sección 5.7). Cuando pregunte el id del proyecto, escribe uno nuevo. El instalador encuentra lo que ya existe en Cloudflare y no lo duplica.
 
 En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve a publicar el sitio con la dirección nueva del motor.
 

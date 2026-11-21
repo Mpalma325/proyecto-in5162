@@ -1,6 +1,6 @@
 # 4. Primer semestre
 
-Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3, sección 3.8). La página «Configuración» tiene arriba el semestre activo y, debajo, pestañas agrupadas: «Tests semanales» (Alumnos, Preguntas), «Tareas» (Entregas, Feedback, Contexto), «La IA» (Prompts, Probar criterio, Parámetros) y «Registro» (Historial). El instalador y esta guía nombran cada pestaña con esa ruta, por ejemplo Configuración › La IA › Parámetros.
+Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3, sección 3.8). La página «Configuración» tiene arriba el semestre activo y, debajo, pestañas agrupadas: «Tests» (Alumnos, Preguntas), «Tareas» (Entregas, Feedback, Contexto), «La IA» (Prompts, Probar criterio, Parámetros), «Semestre» (Notas y correo) y «Registro» (Historial). El instalador y esta guía nombran cada pestaña con esa ruta, por ejemplo Configuración › La IA › Parámetros.
 
 ## 4.1 Revisar los parámetros
 

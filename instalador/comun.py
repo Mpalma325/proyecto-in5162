@@ -12,10 +12,13 @@ from __future__ import annotations
 import getpass
 import json
 import os
+import re
 import shlex
 import shutil
 import stat
 import subprocess
+import textwrap
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -26,6 +29,13 @@ WEB = RAIZ / "web"
 ENV = RAIZ / ".env"
 # Cloudflare rechaza con 403 (error 1010) el agente por defecto de urllib.
 AGENTE = "instalador-curso/1.0"
+# Errores de Google que se pasan solos y se reintentan (ver Ejecutor.correr):
+# la cuota por minuto que gcloud comparte entre todos sus usuarios, y el rol de
+# dueño de un proyecto recién creado, que tarda un minuto en regir.
+MARCAS_PASAJERAS = ("RESOURCE_EXHAUSTED", "RATE_LIMIT_EXCEEDED", "Quota exceeded", "USER_PROJECT_DENIED")
+REINTENTOS_PASAJEROS = 4
+# El ancho de las explicaciones del cuestionario: cabe en la terminal de Cloud Shell.
+ANCHO = 78
 
 
 class Falla(Exception):
@@ -61,6 +71,7 @@ class Ejecutor:
         self.escribir = escribir
         self._correr = correr_proceso
         self._abrir = abrir
+        self.dormir = time.sleep
         # Cada comando y cada pedido, en orden. Lo leen las pruebas.
         self.registro: list[str] = []
 
@@ -88,21 +99,29 @@ class Ejecutor:
             return Resultado(0, simulado or "")
         # En Windows gcloud y npx son .cmd: subprocess no los encuentra por nombre.
         programa = shutil.which(cmd[0]) or cmd[0]
-        entorno = {**os.environ, **(env or {})}
-        try:
-            if mostrar:
-                r = self._correr([programa, *cmd[1:]], cwd=cwd, env=entorno,
-                                 input=entrada, text=True, encoding="utf-8", errors="replace",
-                                 **({} if entrada is not None else {"stdin": subprocess.DEVNULL}))
-                resultado = Resultado(r.returncode)
-            else:
-                r = self._correr([programa, *cmd[1:]], cwd=cwd, env=entorno,
-                                 input=entrada, capture_output=True, text=True,
-                                 encoding="utf-8", errors="replace",
-                                 **({} if entrada is not None else {"stdin": subprocess.DEVNULL}))
-                resultado = Resultado(r.returncode, r.stdout or "", r.stderr or "")
-        except FileNotFoundError:
-            raise Falla(f"No encontré el programa «{cmd[0]}». ¿Está instalado y en el PATH?")
+        # gcloud está escrito en Python: en Windows, sin esto, escribe los acentos como «?».
+        entorno = {"PYTHONIOENCODING": "utf-8", **os.environ, **(env or {})}
+        for intento in range(1, REINTENTOS_PASAJEROS + 1):
+            try:
+                if mostrar:
+                    r = self._correr([programa, *cmd[1:]], cwd=cwd, env=entorno,
+                                     input=entrada, text=True, encoding="utf-8", errors="replace",
+                                     **({} if entrada is not None else {"stdin": subprocess.DEVNULL}))
+                    resultado = Resultado(r.returncode)
+                else:
+                    r = self._correr([programa, *cmd[1:]], cwd=cwd, env=entorno,
+                                     input=entrada, capture_output=True, text=True,
+                                     encoding="utf-8", errors="replace",
+                                     **({} if entrada is not None else {"stdin": subprocess.DEVNULL}))
+                    resultado = Resultado(r.returncode, r.stdout or "", r.stderr or "")
+            except FileNotFoundError:
+                raise Falla(f"No encontré el programa «{cmd[0]}». ¿Está instalado y en el PATH?")
+            if resultado.ok or intento == REINTENTOS_PASAJEROS or \
+                    not any(m in resultado.error for m in MARCAS_PASAJERAS):
+                break
+            self.escribir(f"  Google respondió con un error pasajero (una cuota por minuto, o un permiso "
+                          f"recién creado que todavía no rige); reintento en {20 * intento} s...")
+            self.dormir(20 * intento)
         if not resultado.ok and not puede_fallar:
             detalle = (resultado.error or resultado.salida).strip()[-1500:]
             raise Falla(f"Falló: {linea}" + (f"\n{detalle}" if detalle else ""))
@@ -247,6 +266,45 @@ class Preguntador:
         except EOFError:
             raise Falla("Se cortó la entrada antes de terminar las preguntas.")
         return defecto if not r else r[0] in "sy"
+
+    def elegir(self, texto: str, opciones: list[tuple[str, str]], *, multiple: bool = False,
+               defecto: int | None = None, nota: str = "", revisar=None) -> list[int]:
+        """Una pregunta de alternativas: muestra cada una con su explicación y
+        devuelve los índices elegidos (desde 0). Nunca acepta texto libre.
+
+        `revisar(indices)` devuelve un mensaje si la combinación no sirve; se
+        vuelve a pedir el número sin repetir la pregunta."""
+        self.escribir("")
+        self.escribir(texto)
+        for i, (titulo, detalle) in enumerate(opciones, 1):
+            self.escribir(f"  {i}. {titulo}")
+            for linea in textwrap.wrap(detalle, ANCHO - 5):
+                self.escribir(f"     {linea}")
+        if nota:
+            self.escribir("")
+            for linea in textwrap.wrap(nota, ANCHO - 2):
+                self.escribir(f"  {linea}")
+        n = len(opciones)
+        pedido = "Los números, separados por comas (ej. 1,3)" if multiple else f"El número (1 a {n})"
+        sufijo = f" [{defecto + 1}]" if defecto is not None else ""
+        while True:
+            try:
+                r = (self._leer(f"{pedido}{sufijo}: ") or "").strip()
+            except EOFError:
+                raise Falla("Se cortó la entrada antes de terminar las preguntas.")
+            partes = [x for x in re.split(r"[\s,;]+", r) if x] or (
+                [str(defecto + 1)] if defecto is not None else [])
+            # isascii: «²».isdigit() es True, pero int("²") falla.
+            if (partes and all(x.isascii() and x.isdigit() and 1 <= int(x) <= n for x in partes)
+                    and (multiple or len(partes) == 1)):
+                elegidas = sorted({int(x) - 1 for x in partes})
+                error = revisar(elegidas) if revisar else None
+                if not error:
+                    return elegidas
+            else:
+                error = f"Escribe {'uno o más números' if multiple else 'un número'} del 1 al {n}."
+            for i, linea in enumerate(textwrap.wrap(error, ANCHO - 4)):
+                self.escribir(f"  {'✗' if i == 0 else ' '} {linea}")
 
 
 def paso(texto: str, escribir=print) -> None:

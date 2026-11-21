@@ -303,13 +303,18 @@ class Cloudflare:
 
 
 def subir_plantilla(ej: Ejecutor, web_url: str, token: str, valores: dict[str, str],
-                    intentos: int = 6, espera: float = 20) -> dict[str, list[str]]:
+                    intentos: int = 6, espera: float = 20, reemplazos: dict[str, bytes] | None = None,
+                    pisar: bool = False) -> dict[str, list[str]]:
     """Sube a R2, por la API del sitio, los archivos de la plantilla que allá no están.
 
-    Nunca reemplaza: si el profesor ya cambió un prompt de la plantilla desde la
-    página, eso se queda. Un subdominio de workers.dev recién creado puede tardar
-    unos minutos en responder, por eso los reintentos.
+    No reemplaza: si el profesor ya cambió un prompt de la plantilla desde la
+    página, eso se queda. La excepción son los `reemplazos` con `pisar`: los
+    archivos que salen del cuestionario cuando el profesor lo responde de nuevo
+    (el sitio guarda la versión anterior en el historial). Un subdominio de
+    workers.dev recién creado puede tardar unos minutos en responder, por eso
+    los reintentos.
     """
+    reemplazos = reemplazos or {}
     base = web_url.rstrip("/")
     for intento in range(intentos):
         estado, lista = ej.pedir("GET", f"{base}/api/motor/archivos/_template", token=token,
@@ -327,16 +332,20 @@ def subir_plantilla(ej: Ejecutor, web_url: str, token: str, valores: dict[str, s
                     "corre de nuevo el instalador: retoma desde aquí.")
     hay = {a.get("ruta") for a in lista if isinstance(a, dict)}
     r = {"nuevos": [], "ya_estaban": [], "fallidos": []}
-    for ruta, datos in plantilla.archivos(valores):
-        if ruta in hay:
+    r["reemplazados"] = []
+    for ruta, datos in plantilla.archivos(valores, reemplazos=reemplazos):
+        reemplazar = pisar and ruta in reemplazos and ruta in hay
+        if ruta in hay and not reemplazar:
             r["ya_estaban"].append(ruta)
             continue
         destino = "/".join(quote(p) for p in ruta.split("/"))
+        cabeceras = {"X-In5162-Origen": "instalador"}
+        if not reemplazar:
+            cabeceras["If-None-Match"] = "*"
         estado, cuerpo = ej.pedir("PUT", f"{base}/api/motor/archivo/_template/{destino}", token=token,
-                                  datos=datos, lectura=False,
-                                  cabeceras={"If-None-Match": "*", "X-In5162-Origen": "instalador"})
+                                  datos=datos, lectura=False, cabeceras=cabeceras)
         if estado in (200, 201):
-            r["nuevos"].append(ruta)
+            r["reemplazados" if reemplazar else "nuevos"].append(ruta)
         elif estado == 409:
             r["ya_estaban"].append(ruta)
         else:

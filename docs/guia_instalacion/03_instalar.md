@@ -108,6 +108,22 @@ Firma de los correos automáticos [Equipo ABC123]:
 
 Enter deja la firma que aparece entre corchetes: «Equipo» y el código del curso. Si quieres otra, escríbela como debe aparecer al final de los correos.
 
+### Qué quieres hacer con la plataforma
+
+```
+=== Qué quieres hacer con la plataforma
+```
+
+Son cinco preguntas de alternativas, y ninguna pide texto: se responde con el número de la alternativa. Debajo de cada una aparece lo que hace la plataforma si la eliges, y cada pregunta termina con lo que no hace o con algo que conviene saber. La primera acepta varios números separados por comas, por ejemplo `1,3,4`; en las demás, Enter acepta la alternativa entre corchetes.
+
+1. Qué quieres hacer: Tests semanales por correo, Tareas grupales con una pregunta por integrante, seguir el avance del curso, analizar las respuestas, un experimento con dos grupos o afinar la pauta. Hay que marcar Tests, Tareas o las dos, porque lo demás trabaja sobre sus respuestas. Si marcas solo Tareas, no aparecen las preguntas 2, 3 y 5, que son de Tests.
+2. En Tests, quién decide cuándo le llega la corrección al alumno: tú apruebas cada una, las apruebas solo las primeras semanas, o salen solas.
+3. Qué números ve el alumno en el correo de su corrección: todos, solo el puntaje de cada pregunta, o ninguno.
+4. La escala de notas: de 1,0 a 7,0 con 60, 50 o 70 % de exigencia, o de 4,0 a 7,0.
+5. Qué hace la tutoría con las dudas de los alumnos sobre su corrección: responde sola a las 18:00, responde cuando tú la lances, o no se usa.
+
+Con las respuestas, el curso parte configurado. La tutoría diaria, los dos grupos y las notas de Tareas quedan en los parámetros del sitio. La revisión, el correo y la escala de Tests quedan en la plantilla con que se crea cada semestre. Todo se cambia después en el sitio. Para responder de nuevo el cuestionario, corre `python3 instalar.py cuestionario` (página 5).
+
 ### El correo del curso
 
 ```
@@ -136,10 +152,10 @@ Si Gmail rechaza los datos, el instalador dice en cuál de los dos servidores fa
 Clave de la API de OpenAI (sk-...):
 ```
 
-Abre el primer enlace, crea la clave (página 2, sección 2.2) y pégala. El instalador le pide al modelo una respuesta de 1 token, que gasta una fracción de centavo del saldo. Así comprueba que la clave sirve y que la cuenta tiene saldo. Si funciona, responde:
+Abre el primer enlace, crea la clave (página 2, sección 2.2) y pégala. El instalador le pide al modelo una respuesta corta, que gasta una fracción de centavo del saldo. Así comprueba que la clave sirve y que la cuenta tiene saldo. Si funciona, responde:
 
 ```
-  ✓ La clave de OpenAI sirve y la cuenta tiene saldo (una respuesta de 1 token de gpt-5.4-mini).
+  ✓ La clave de OpenAI sirve y la cuenta tiene saldo (una respuesta corta de gpt-5.4-mini).
 ```
 
 Si responde `✗ La clave sirve, pero la cuenta de OpenAI no tiene saldo (insufficient_quota)...`, carga saldo como dice la página 2 (2.2), vuelve a la terminal y presiona Enter: el instalador deja la misma clave y la prueba de nuevo. Un pago recién hecho puede tardar unos minutos en verse; si el mensaje se repite, espera y presiona Enter otra vez. Los demás mensajes de OpenAI están en la página 6.
@@ -151,7 +167,7 @@ También puede responder `✓ La clave sirve, pero la cuenta no tiene el modelo 
 ```
 === Cloudflare (el sitio, la base de datos y quién entra)
   Abre este enlace con la sesión de Cloudflare del curso iniciada. Es el
-  formulario del token con los cinco permisos ya marcados:
+  formulario del token con los permisos ya marcados:
   https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=...
   Baja hasta el final, haz clic en «Continue to summary», luego en
   «Create Token», y copia el token (Cloudflare lo muestra una sola vez).
@@ -213,7 +229,7 @@ Otras cosas que pueden pasar en este paso:
 - Si hay más de una cuenta de facturación, las muestra numeradas y pregunta `¿Con cuál se paga este curso? (el número)`.
 - Si ya tenías un proyecto, escribe su id en vez de presionar Enter. El instalador lo usa y solo lo vincula a la facturación si no lo estaba.
 
-**No verificado.** Crear el proyecto, vincularlo y crear la alerta desde Cloud Shell no se ha probado con una cuenta nueva. Si el instalador muestra `✗ No pude vincular la facturación (...)`, da el enlace a la página del proyecto donde se vincula y espera a que presiones Enter.
+Google tarda a veces un minuto en dar por vigentes los permisos de un proyecto recién creado, y algunas de sus consultas tienen una cuota por minuto compartida. En esos casos el instalador muestra `Google respondió con un error pasajero (...); reintento en 20 s...` y vuelve a intentar solo; no hay que hacer nada. Si el instalador muestra `✗ No pude vincular la facturación (...)`, da el enlace a la página del proyecto donde se vincula y espera a que presiones Enter.
 
 ### Quién puede entrar al sitio
 
@@ -255,21 +271,23 @@ Subdominio (minúsculas, números y guiones) [abc123-cursos-7f3a]:
 
 Presiona Enter o escribe otro nombre.
 
-**No verificado.** El registro del subdominio con un token limitado a los cinco permisos de la página 2 no se ha probado. Si el instalador responde `✗ Cloudflare no lo aceptó (...). Prueba con otro.` con todos los nombres que pruebas, presiona Ctrl+C y créalo desde el panel: en `dash.cloudflare.com`, abre «Workers & Pages» y, en la columna derecha, la opción para elegir o cambiar el subdominio («Subdomain»). Después corre de nuevo `python3 instalar.py`: encuentra el subdominio y no vuelve a preguntar.
+Según la documentación de Cloudflare, el permiso Workers Scripts del token alcanza para registrar el subdominio. Si aun así el instalador responde `✗ Cloudflare no lo aceptó (...). Prueba con otro.` con todos los nombres que pruebas, presiona Ctrl+C y créalo desde el panel: en `dash.cloudflare.com`, abre «Workers & Pages» y, en la columna derecha, la opción para elegir o cambiar el subdominio («Subdomain»). Después corre de nuevo `python3 instalar.py`: encuentra el subdominio y no vuelve a preguntar.
 
-### Base de datos
+### Base de datos y parámetros
 
 ```
 === Base de datos: migraciones pendientes
+=== Parámetros del sitio, según el cuestionario
 ```
 
-Crea las tablas del sitio. Termina con:
+Crea las tablas del sitio y guarda los parámetros que salen del cuestionario, uno por línea. Por ejemplo:
 
 ```
   ✓ tutoría automática apagada (se prende en Configuración › La IA › Parámetros)
+  ✓ un solo grupo: todos reciben la misma pregunta
 ```
 
-La tutoría automática responde por correo, todos los días a las 18:00, las dudas de los alumnos sobre su corrección. Queda apagada para que el sistema no mande correos reales antes de que lo pruebes. En el sitio, el interruptor está en Configuración › La IA › Parámetros (la página 4 lo explica).
+Si elegiste Tareas, aparecen también la nota mínima y la máxima. La tutoría automática queda apagada salvo que hayas elegido que responda sola a las 18:00. Si vuelves a correr el instalador, estos parámetros no cambian lo que hayas cambiado en el sitio. Su lugar en el sitio es Configuración › La IA › Parámetros (la página 4 lo explica).
 
 ### El motor en Google Cloud
 
@@ -315,7 +333,7 @@ Crea en Cloudflare la aplicación que cierra el sitio, con la lista de correos. 
 === Plantilla de semestre, con el nombre del curso
 ```
 
-Publica el sitio y sube la plantilla con la que se crea cada semestre: los prompts y correos, con el código, el nombre del curso y la firma ya escritos. Un sitio recién creado puede tardar unos minutos en responder. Mientras tanto aparece, hasta seis veces:
+Publica el sitio y sube la plantilla con la que se crea cada semestre: los prompts y correos, con el código, el nombre del curso y la firma ya escritos, y la configuración y la escala que elegiste en el cuestionario. Un sitio recién creado puede tardar unos minutos en responder. Mientras tanto aparece, hasta seis veces:
 
 ```
   El sitio todavía no responde (...); reintento en 20 s...
@@ -324,8 +342,10 @@ Publica el sitio y sube la plantilla con la que se crea cada semestre: los promp
 Es normal. Termina con:
 
 ```
-  ✓ 20 archivos nuevos, 0 ya estaban (esos no se tocan)
+  ✓ 21 archivos nuevos, 0 ya estaban (esos no se tocan)
 ```
+
+Si no elegiste Tests en el cuestionario, son 20: falta la escala de Tests.
 
 ## 3.6 El final
 
@@ -340,7 +360,7 @@ Entran:  profesor@ejemplo.cl, ayudante@ejemplo.cl
 
 Guarda la dirección del sitio en tus marcadores y compártela con el equipo. La del motor la usa el sitio; solo se abre para diagnosticar un problema (página 6).
 
-Después viene «Lo que sigue, en el sitio», con cinco puntos. Son los pasos de la página 4. Si la alerta de presupuesto no se pudo crear, aparece un sexto punto con la dirección donde se crea a mano: `console.cloud.google.com/billing/budgets`.
+Después viene «Lo que sigue, en el sitio»: los pasos de la página 4 que corresponden a lo que elegiste en el cuestionario, con el lugar del sitio donde se hace cada uno. Si la alerta de presupuesto no se pudo crear, el último punto da la dirección donde se crea a mano: `console.cloud.google.com/billing/budgets`.
 
 Si usaste un proyecto que ya existía, puede aparecer antes un párrafo que empieza con `El motor corre con su propia cuenta de servicio` y muestra uno o dos comandos `gcloud projects remove-iam-policy-binding ...`. Es un paso de seguridad opcional: le quita a la cuenta de servicio por defecto del proyecto permisos que el motor no usa. El sistema funciona sin hacerlo. Si el proyecto es solo para este curso, copia cada comando, pégalo en la terminal y presiona Enter. En un proyecto creado por el instalador ese párrafo no aparece, porque la cuenta por defecto no tiene esos permisos.
 

@@ -271,7 +271,7 @@ check("IMAP sin conexión: tampoco se sabe, y dice que es el IMAP", ok is None a
 
 # ---------------------------------------------------------------- 3. OpenAI
 
-titulo("3. la clave de OpenAI se prueba con una respuesta de 1 token")
+titulo("3. la clave de OpenAI se prueba con una respuesta corta")
 COMPLETION = {"id": "x", "choices": [{"message": {"content": "ok"}, "finish_reason": "length"}],
               "usage": {"prompt_tokens": 9, "completion_tokens": 1}}
 red = Red([("POST", r"api\.openai\.com/v1/chat/completions$", 200, COMPLETION)])
@@ -281,8 +281,14 @@ pedido = json.loads(red.pedidos[0][2]) if red.pedidos else {}
 check("un solo POST a chat/completions, con la clave en Authorization",
       len(red.pedidos) == 1 and red.pedidos[0][0] == "POST"
       and red.pedidos[0][3].get("Authorization") == "Bearer sk-falsa-de-prueba", red.pedidos)
-check("con el modelo por defecto y 1 token de salida",
-      pedido.get("model") == "gpt-5.4-mini" and pedido.get("max_completion_tokens") == 1, pedido)
+check("con el modelo por defecto y pocos tokens de salida",
+      pedido.get("model") == "gpt-5.4-mini" and pedido.get("max_completion_tokens") == 16, pedido)
+TOPE = {"error": {"message": "Could not finish the message because max_tokens or model output limit was reached. "
+                             "Please try again with higher max_tokens.", "type": "invalid_request_error"}}
+red = Red([("POST", r"/v1/chat/completions$", 400, TOPE)])
+ok, msg = validar.probar_openai("sk-falsa-de-prueba", Ejecutor(abrir=red))
+check("el modelo gasta el tope razonando (400 max_tokens): la clave y el saldo están bien",
+      ok is True and "saldo" in msg, msg)
 SIN_SALDO = {"error": {"message": "You exceeded your current quota, please check your plan and billing details.",
                        "type": "insufficient_quota", "code": "insufficient_quota"}}
 red = Red([("POST", r"/v1/chat/completions$", 429, SIN_SALDO)])
@@ -317,7 +323,7 @@ titulo("4. el token de Cloudflare: válido y con los permisos que se usan")
 A = rf"/accounts/{CUENTA}"
 base_cf = [
     ("GET", r"/user/tokens/verify$", 200, cf_ok({"status": "active"})),
-    ("GET", A + r"/workers/scripts$", 200, cf_ok([])),
+    ("GET", A + r"/workers/subdomain$", 200, cf_ok({"subdomain": "miscursos"})),
     ("GET", A + r"/d1/database$", 200, cf_ok([])),
     ("GET", A + r"/r2/buckets$", 200, cf_ok({"buckets": []})),
     ("GET", A + r"/access/apps$", 200, cf_ok([])),
@@ -336,10 +342,18 @@ check("Zero Trust sin activar: lo dice", ok is False and "Zero Trust" in msg, ms
 red = Red([("GET", A + r"/r2/buckets$", 403, cf_error(10042, "Please enable R2"))] + base_cf)
 ok, msg, det = validar.probar_cloudflare("token-cf-falso", CUENTA, Ejecutor(abrir=red))
 check("R2 sin activar: lo dice", ok is False and "R2" in msg, msg)
-red = Red([("GET", A + r"/workers/scripts$", 503, cf_error(10013, "unavailable"))] + base_cf)
+red = Red([("GET", A + r"/workers/subdomain$", 503, cf_error(10013, "unavailable"))] + base_cf)
 ok, msg, det = validar.probar_cloudflare("token-cf-falso", CUENTA, Ejecutor(abrir=red))
 check("un 503 al revisar un permiso: no se sabe (None), no «falta el permiso»",
       ok is None and "Workers Scripts" in msg, msg)
+red = Red([("GET", A + r"/workers/subdomain$", 403, cf_error(10000, "Authentication error")),
+           ("GET", A + r"/workers/scripts$", 200, cf_ok([]))] + base_cf)
+ok, msg, det = validar.probar_cloudflare("token-cf-falso", CUENTA, Ejecutor(abrir=red))
+check("sin Workers Scripts: lo nombra aunque la lista de scripts responda 200 vacía",
+      ok is False and "Workers Scripts: Edit" in msg, msg)
+red = Red([("GET", A + r"/workers/subdomain$", 404, cf_error(10007, "not found"))] + base_cf)
+ok, msg, det = validar.probar_cloudflare("token-cf-falso", CUENTA, Ejecutor(abrir=red))
+check("cuenta sin subdominio todavía: el permiso de Workers está", ok is True, msg)
 red = Red([("GET", r"/tokens/verify$", 401, cf_error(1000, "Invalid API Token"))])
 ok, msg, det = validar.probar_cloudflare("malo", CUENTA, Ejecutor(abrir=red))
 check("token inválido: rechazo", ok is False and "token" in msg.lower(), msg)
@@ -726,7 +740,8 @@ with tempfile.TemporaryDirectory() as tmp:
 titulo("12. --simular no corre nada y muestra todo lo que haría")
 # Sin Account ID (sale del token), región (us-central1) ni subdominio (el del
 # curso): solo Enter en el proyecto, que se crea.
-RESPUESTAS = ["zz9999", "Curso de Prueba", "", "curso@ejemplo.cl", "clave-correo-falsa",
+# Cuestionario: Tests, Tareas y el experimento (1,2,5); Enter en el resto.
+RESPUESTAS = ["zz9999", "Curso de Prueba", "", "1,2,5", "", "", "", "", "curso@ejemplo.cl", "clave-correo-falsa",
               "sk-falsa-de-prueba", "token-cf-falso", "",
               "profe@ejemplo.cl, ayudante@ejemplo.cl"]
 with tempfile.TemporaryDirectory() as tmp:
@@ -779,6 +794,13 @@ with tempfile.TemporaryDirectory() as tmp:
     check("la región queda en us-central1 sin preguntarla", "Región: us-central1" in texto)
     check("la tutoría automática parte apagada",
           re.search(r"POST .*/query", reg) and "tutoría automática apagada" in texto)
+    check("el cuestionario va antes de las cuentas y queda en los parámetros",
+          -1 < texto.find("=== Qué quieres hacer con la plataforma") < texto.find("=== El correo del curso")
+          and "dos grupos, control y tratamiento" in texto and "nota mínima de Tareas: 1.0" in texto, texto[:3000])
+    check("la plantilla sube la escala y la configuración que salen del cuestionario",
+          re.search(r"PUT .*/_template/escala_notas\.json", reg) and re.search(r"PUT .*/_template/configuracion\.json", reg))
+    check("«Lo que sigue» habla de lo que eligió: Tareas y las dos versiones de la pregunta",
+          "Configuración › Tareas › Entregas" in " ".join(texto.split()) and "la de tratamiento" in " ".join(texto.split()))
 
 # ---------------------------------------------------------------- 13. actualizar, estado, credenciales
 
@@ -1034,10 +1056,10 @@ def contexto_real(valores, respuestas=(), red=None, procesos=None):
 enlace = validar.enlace_token_cf("zz9999")
 q = parse_qs(urlsplit(enlace).query)
 permisos = json.loads(q["permissionGroupKeys"][0])
-check("el enlace del token abre el formulario con los cinco permisos en Edit",
+check("el enlace del token abre el formulario con los cinco permisos en Edit y Account Settings en Read",
       enlace.startswith("https://dash.cloudflare.com/profile/api-tokens?")
-      and [p["key"] for p in permisos] == list(validar.CLAVES_TOKEN_CF)
-      and all(p["type"] == "edit" for p in permisos)
+      and [p["key"] for p in permisos if p["type"] == "edit"] == list(validar.CLAVES_TOKEN_CF)
+      and [p["key"] for p in permisos if p["type"] == "read"] == ["account_settings"]
       and q["accountId"] == ["*"] and q["zoneId"] == ["all"] and q["name"] == ["Instalador ZZ9999"], enlace)
 check("una clave del enlace por cada permiso que se revisa",
       len(validar.CLAVES_TOKEN_CF) == len(validar.PERMISOS_CF))
@@ -1187,6 +1209,50 @@ p = Procesos([(r"get-iam-policy", 1, "")])
 check("si no se puede leer la política: se muestran los dos, como antes",
       gcp.roles_que_sobran(Ejecutor(correr_proceso=p), "pr", "123") == list(gcp.ROLES_QUE_SOBRAN))
 
+llamadas_cuota = []
+
+
+def cuota_agotada(cmd, **kw):
+    """La primera vez, el 429 que da gcloud cuando se agota la cuota compartida."""
+    llamadas_cuota.append(cmd)
+    if len(llamadas_cuota) == 1:
+        return subprocess.CompletedProcess(cmd, 1, "", "ERROR: ... 'status': 429 ... RESOURCE_EXHAUSTED")
+    return subprocess.CompletedProcess(cmd, 0, "0A0A0A-1B1B1B-2C2C2C\tCuenta\n", "")
+
+
+esperas = []
+ej = Ejecutor(correr_proceso=cuota_agotada, escribir=lambda t: None)
+ej.dormir = esperas.append
+cuentas, _ = gcp.cuentas_facturacion(ej)
+check("un 429 de cuota de gcloud se reintenta después de esperar",
+      cuentas == [("0A0A0A-1B1B1B-2C2C2C", "Cuenta")] and len(llamadas_cuota) == 2 and esperas == [20],
+      (cuentas, esperas))
+ej = Ejecutor(correr_proceso=lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, "", "PERMISSION_DENIED"),
+              escribir=lambda t: None)
+ej.dormir = prohibido
+check("otro error de gcloud no se reintenta", gcp.cuentas_facturacion(ej)[0] is None)
+turno = []
+
+
+def rol_recien_creado(cmd, **kw):
+    """Lo que respondió Google un minuto después de crear el proyecto (21/11/2026)."""
+    turno.append(cmd)
+    if len(turno) < 3:
+        return subprocess.CompletedProcess(cmd, 1, "", "ERROR: (gcloud.billing.budgets.list) ... "
+                                           "reason: USER_PROJECT_DENIED")
+    return subprocess.CompletedProcess(cmd, 0, "", "")
+
+
+ej = Ejecutor(correr_proceso=rol_recien_creado, escribir=lambda t: None)
+esperas = []
+ej.dormir = esperas.append
+check("el rol de dueño que todavía no rige (USER_PROJECT_DENIED) se reintenta",
+      ej.correr(["gcloud", "billing", "budgets", "list"], puede_fallar=True).ok and esperas == [20, 40], esperas)
+r = Ejecutor(correr_proceso=lambda c, **k: subprocess.CompletedProcess(
+    c, 1, "", "WARNING: x\nERROR: (gcloud.projects.create) El id ya existe.\n  detalle: largo"))
+check("el error de gcloud que se muestra es su línea ERROR:, no la cola",
+      gcp.crear_proyecto(r, "p-1", "P")[1] == "ERROR: (gcloud.projects.create) El id ya existe.")
+
 check("versión de Node: v22.1.0 → 22, vacío → 0", _version_mayor("v22.1.0\n") == 22 and _version_mayor("") == 0)
 nvm = Path(tempfile.mkdtemp())
 (nvm / "nvm.sh").write_text("", encoding="utf-8")
@@ -1207,5 +1273,196 @@ finally:
         os.environ.pop("NVM_DIR", None)
     else:
         os.environ["NVM_DIR"] = nvm_antes
+
+# ---------------------------------------------------------------- 17. el cuestionario
+
+titulo("17. el cuestionario: alternativas cerradas que dicen qué hace la plataforma")
+import sqlite3  # noqa: E402
+from fractions import Fraction  # noqa: E402
+
+from instalador import cuestionario  # noqa: E402
+from instalador.principal import aplicar_parametros  # noqa: E402
+from modulos import escala as modulo_escala  # noqa: E402
+
+
+def preguntas_con(respuestas):
+    cola, vista = list(respuestas), []
+
+    def leer(texto):
+        vista.append(texto)
+        if not cola:
+            raise EOFError
+        return cola.pop(0)
+
+    return Preguntador(leer=leer, escribir=vista.append), cola, vista
+
+
+OPCIONES = [("Uno", "detalle uno"), ("Dos", "detalle dos"), ("Tres", "detalle tres")]
+preg, cola, vista = preguntas_con([""])
+check("Enter toma la alternativa por defecto, que se muestra entre corchetes",
+      preg.elegir("¿?", OPCIONES, defecto=1) == [1] and any("(1 a 3) [2]" in v for v in vista), vista)
+check("cada alternativa se muestra con su explicación",
+      "  2. Dos" in vista and "     detalle dos" in vista, vista)
+preg, cola, vista = preguntas_con(["texto libre", "4", "1,2", "²", "3"])
+check("solo números: texto, fuera de rango, dos en una pregunta de una o un «²» se piden de nuevo",
+      preg.elegir("¿?", OPCIONES) == [2] and not cola
+      and sum("Escribe un número del 1 al 3." in v for v in vista) == 4, vista)
+preg, cola, vista = preguntas_con(["", "3, 1 1"])
+check("varias: sin defecto Enter no sirve; separadas por coma o espacio, sin repetir",
+      preg.elegir("¿?", OPCIONES, multiple=True) == [0, 2] and not cola
+      and any("uno o más números" in v for v in vista), vista)
+preg, cola, vista = preguntas_con(["1"])
+try:
+    preg.elegir("¿?", OPCIONES, revisar=lambda e: "esa no")
+    check("una entrada que se corta no deja la pregunta colgada", False)
+except Falla:
+    check("una entrada que se corta no deja la pregunta colgada", True)
+
+check("cada pregunta tiene al menos tres alternativas y una nota",
+      all(len(p.opciones) >= 3 and p.nota for p in cuestionario.PREGUNTAS))
+check("la primera dice lo que la plataforma no hace",
+      cuestionario.PREGUNTAS[0].clave == "usos"
+      and cuestionario.PREGUNTAS[0].nota.startswith("Lo que no hace:"))
+# Lo que el cuestionario nombra del sitio tiene que existir con ese nombre.
+js = "\n".join(f.read_text(encoding="utf-8") for f in (RAIZ / "web" / "public").glob("*.js"))
+nombres = ["Revisar", "Responder dudas", "Notas y correo", "Probar criterio", "Entregas", "Alumnos",
+           "Preguntas", "Prompts", "Parámetros", "Pendientes", "Originalidad", "Correlaciones",
+           "Grupos", "Descargar datos", "Nuevo semestre", "el feedback sale solo"]
+textos = " ".join(" ".join([p.texto, p.nota, *(o.titulo + " " + o.detalle for o in p.opciones)])
+                  for p in cuestionario.PREGUNTAS)
+textos += " " + " ".join(cuestionario.Perfil({
+    "usos": tuple(o.clave for o in cuestionario.PREGUNTAS[0].opciones), "revision": ("revisar",),
+    "correo": ("nota",), "escala": ("60",), "tutoria": ("diaria",)}).guia())
+usados = [n for n in nombres if n in textos]
+faltan = [n for n in usados if n not in js]
+check("las pestañas y botones que nombra el cuestionario existen en el sitio",
+      len(usados) >= 12 and not faltan, (usados, faltan))
+
+env = Entorno(Path(tempfile.mkdtemp()) / ".env")
+preg, cola, vista = preguntas_con(["3,4", "2", ""])
+salida = []
+perfil = cuestionario.preguntar(preg, env, salida.append)
+check("sin Tests ni Tareas no se puede: lo dice y vuelve a pedir el número sin repetir la pregunta",
+      not cola and sum(v.startswith("¿Qué quieres hacer") for v in vista) == 1
+      and any("marca también la 1 o la 2" in v for v in vista), vista)
+check("solo Tareas: no pregunta lo que es de Tests (revisión, correo, tutoría)",
+      perfil.respuestas == {"usos": ("tareas",), "escala": ("60",)}, perfil.respuestas)
+check("las respuestas quedan en el .env",
+      env.get("CUESTIONARIO_USOS") == "tareas" and env.get("CUESTIONARIO_ESCALA") == "60")
+check("solo Tareas: tutoría apagada, un grupo y notas de Tareas de 1,0 a 7,0; la plantilla no cambia",
+      perfil.parametros() == {"TUTORIA_AUTOMATICA": "false", "GRUPO_CONTROL_TRATAMIENTO": "false",
+                              "NOTA_MIN": "1.0", "NOTA_MAX": "7.0"} and perfil.archivos() == {},
+      perfil.parametros())
+preg, cola, vista = preguntas_con([])
+salida = []
+otra = cuestionario.preguntar(preg, Entorno(env.ruta), salida.append)
+check("al correr de nuevo no vuelve a preguntar: muestra lo respondido",
+      otra.respuestas == perfil.respuestas and not vista
+      and any("Ya respondido" in s for s in salida) and any("Tareas grupales" in s for s in salida), salida)
+preg, cola, vista = preguntas_con(["1", "3", "3", "4", "1"])
+otra = cuestionario.preguntar(preg, Entorno(env.ruta), [].append, de_nuevo=True)
+check("con de_nuevo pregunta todo otra vez",
+      not cola and otra.respuestas == {"usos": ("tests",), "revision": ("auto",), "correo": ("nada",),
+                                       "escala": ("4a7",), "tutoria": ("diaria",)}, otra.respuestas)
+env2 = Entorno(env.ruta)
+env2.set("CUESTIONARIO_ESCALA", "99")
+check("una respuesta del .env que no se entiende obliga a responder de nuevo",
+      cuestionario.Perfil.desde_env(env2) is None)
+
+
+def perfil_tests(**cambios):
+    r = {"usos": ("tests",), "revision": ("revisar",), "correo": ("nota",), "escala": ("60",),
+         "tutoria": ("manual",)}
+    return cuestionario.Perfil({**r, **{k: (v,) for k, v in cambios.items()}})
+
+
+notas_ok = []
+for clave, logro in (("60", Fraction(3, 5)), ("50", Fraction(1, 2)), ("70", Fraction(7, 10)), ("4a7", 0)):
+    datos = json.loads(perfil_tests(escala=clave).archivos()["escala_notas.json"])
+    e = modulo_escala.desde_dict(datos)
+    notas_ok.append(e.nota(logro) == 4 and e.nota(1) == 7)
+check("cada escala del cuestionario es válida y da 4,0 donde dice y 7,0 con todo", all(notas_ok), notas_ok)
+check("«las primeras semanas» parte en revisión; «salen solas» es auto",
+      json.loads(perfil_tests(revision="primero").archivos()["configuracion.json"])["revision"] == "revisar"
+      and json.loads(perfil_tests(revision="auto").archivos()["configuracion.json"]) ==
+      {"revision": "auto", "correo_muestra": "nota"})
+check("tutoría diaria y experimento quedan encendidos",
+      cuestionario.Perfil({**perfil_tests(tutoria="diaria").respuestas,
+                           "usos": ("tests", "experimento")}).parametros()
+      == {"TUTORIA_AUTOMATICA": "true", "GRUPO_CONTROL_TRATAMIENTO": "true"})
+
+
+class D1Falsa:
+    def __init__(self):
+        self.consultas = []
+
+    def consulta_d1(self, base, sql, params=None, lectura=False):
+        self.consultas.append((sql, params))
+        return []
+
+
+ctx, salida, cola = contexto_real({"CLOUDFLARE_D1_ID": "uuid-1"})
+d1 = D1Falsa()
+aplicar_parametros(ctx, d1, perfil)
+aplicar_parametros(ctx, d1, perfil_tests(tutoria="diaria"), reemplazar=True)
+(sql_instalar, p_instalar), (sql_cambiar, p_cambiar) = d1.consultas
+check("al instalar: INSERT OR IGNORE con una fila por parámetro; el comando cuestionario reemplaza",
+      sql_instalar.startswith("INSERT OR IGNORE") and "ON CONFLICT" not in sql_instalar
+      and p_instalar[0::3] == ["TUTORIA_AUTOMATICA", "GRUPO_CONTROL_TRATAMIENTO", "NOTA_MIN", "NOTA_MAX"]
+      and "ON CONFLICT(clave) DO UPDATE" in sql_cambiar, d1.consultas)
+base = sqlite3.connect(":memory:")
+base.execute("CREATE TABLE parametros (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
+             "actualizado TEXT NOT NULL, por TEXT)")
+base.execute("INSERT INTO parametros VALUES ('TUTORIA_AUTOMATICA', 'true', 'antes', 'profe@x.cl')")
+base.execute(sql_instalar, p_instalar)
+antes = dict(base.execute("SELECT clave, valor FROM parametros"))
+base.execute(sql_cambiar, p_cambiar)
+despues = dict(base.execute("SELECT clave, valor FROM parametros"))
+check("en SQLite: instalar no pisa la tutoría que el profesor prendió; el cuestionario sí la cambia",
+      antes["TUTORIA_AUTOMATICA"] == "true" and antes["NOTA_MIN"] == "1.0"
+      and despues["TUTORIA_AUTOMATICA"] == "true" and despues["GRUPO_CONTROL_TRATAMIENTO"] == "false",
+      (antes, despues))
+
+VALORES_PLANTILLA = {"CURSO": "ZZ9999", "NOMBRE_CURSO": "Curso de Prueba", "FIRMA": "Equipo ZZ9999"}
+archivos_cuestionario = perfil_tests(correo="nada").archivos()
+
+
+def subir_con(pisar):
+    red = Red([("GET", r"/api/motor/archivos/_template$", 200,
+                [{"ruta": "configuracion.json"}, {"ruta": "tests_semanales/prompts/tutoria.md"}]),
+               ("PUT", r"/api/motor/archivo/_template/", 201, {"ok": True})])
+    r = cfl.subir_plantilla(Ejecutor(abrir=red, escribir=lambda *a: None), "https://zz.workers.dev", "t",
+                            VALORES_PLANTILLA, espera=0, reemplazos=archivos_cuestionario, pisar=pisar)
+    puts = {u.rsplit("/_template/", 1)[1]: (d, {k.lower(): v for k, v in h.items()})
+            for m, u, d, h in red.pedidos if m == "PUT"}
+    return r, puts
+
+
+r, puts = subir_con(pisar=False)
+check("al instalar: la escala nueva sube; configuracion.json que ya estaba no se toca",
+      "escala_notas.json" in puts and "configuracion.json" not in puts
+      and puts["escala_notas.json"][1].get("if-none-match") == "*"
+      and "configuracion.json" in r["ya_estaban"], sorted(puts))
+r, puts = subir_con(pisar=True)
+check("el comando cuestionario reemplaza configuracion.json (sin If-None-Match) y nada más de lo que estaba",
+      r["reemplazados"] == ["configuracion.json"] and "if-none-match" not in puts["configuracion.json"][1]
+      and json.loads(puts["configuracion.json"][0]) == {"revision": "revisar", "correo_muestra": "nada"}
+      and "tests_semanales/prompts/tutoria.md" not in puts, r)
+rutas = [ruta for ruta, _ in plantilla.archivos(VALORES_PLANTILLA, reemplazos=archivos_cuestionario)]
+check("la plantilla con reemplazos: configuracion.json una vez y escala_notas.json agregado, en orden",
+      rutas.count("configuracion.json") == 1 and "escala_notas.json" in rutas and rutas == sorted(rutas))
+
+ctx, salida = contexto_simulado({"CURSO": "ZZ9999"}, ["1", "3", "3", "4", "3"])
+codigo = main(["cuestionario", "--simular"], ctx)
+check("cuestionario sin instalar: guarda las respuestas y no pide nada a la nube",
+      codigo == 0 and ctx.env.get("CUESTIONARIO_USOS") == "tests" and not ctx.ej.registro
+      and any("Se aplican al instalar" in str(s) for s in salida), salida)
+ctx, salida = contexto_simulado(COMPLETO, ["1,5", "2", "1", "1", "2"])
+codigo = main(["cuestionario", "--simular"], ctx)
+reg = "\n".join(ctx.ej.registro)
+check("cuestionario con el curso instalado: cambia los parámetros y la plantilla de los semestres nuevos",
+      codigo == 0 and re.search(r"POST .*/query", reg)
+      and re.search(r"PUT .*/_template/configuracion\.json", reg)
+      and any("Los semestres nuevos nacen con estas respuestas" in str(s) for s in salida), reg[-600:])
 
 sys.exit(resultado())

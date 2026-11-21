@@ -45,7 +45,7 @@ Google anula todas las contraseñas de aplicación cuando se cambia la contrase�
 3. Haz clic en «Add payment details», ingresa la tarjeta y elige el monto inicial del saldo.
 4. Deja apagada la recarga automática («auto recharge»). Con el saldo prepagado y sin recarga, el gasto nunca pasa de lo que cargaste. Cuando el saldo se acaba, las correcciones fallan hasta que cargues más.
 
-El instalador prueba la clave con una respuesta de 1 token del modelo, así que la cuenta necesita saldo antes de la página 3: si está en cero, la prueba falla y el instalador espera a que lo cargues.
+El instalador prueba la clave con una respuesta corta del modelo, así que la cuenta necesita saldo antes de la página 3: si está en cero, la prueba falla y el instalador espera a que lo cargues.
 
 ### Durante la instalación: la clave
 
@@ -68,10 +68,10 @@ Nada más por ahora. El instalador encuentra solo el Account ID de la cuenta, ac
 
 ### Durante la instalación: el token
 
-El instalador usa un token de la API para crear y publicar el sitio. Muestra un enlace largo que empieza con `https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=`. Ese enlace abre el formulario «Create Token» con los cinco permisos ya marcados.
+El instalador usa un token de la API para crear y publicar el sitio. Muestra un enlace largo que empieza con `https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=`. Ese enlace abre el formulario «Create Token» con los permisos ya marcados.
 
 1. Abre el enlace en la ventana donde está la sesión de Cloudflare del curso. En Cloud Shell, mantén presionada la tecla Ctrl y haz clic en el enlace.
-2. Revisa que en «Permissions» haya estas cinco filas, todas con «Edit»:
+2. Revisa que en «Permissions» haya estas seis filas:
 
    | Primera lista | Segunda lista | Tercera lista |
    |---|---|---|
@@ -80,11 +80,13 @@ El instalador usa un token de la API para crear y publicar el sitio. Muestra un 
    | Account | Workers R2 Storage | Edit |
    | Account | Access: Apps and Policies | Edit |
    | Account | Access: Organizations, Identity Providers, and Groups | Edit |
+   | Account | Account Settings | Read |
 
+   Las cinco primeras son las que usa el instalador para crear el sitio. La sexta, de solo lectura, le permite encontrar la cuenta sin preguntar el Account ID.
 3. Baja hasta el final y haz clic en «Continue to summary», luego en «Create Token».
 4. Copia el token y pégalo en el instalador. Cloudflare no lo vuelve a mostrar.
 
-**No verificado.** Este enlace sigue el formato que documenta Cloudflare, pero no se ha probado en una cuenta nueva. Si el formulario se abre sin las cinco filas, ármalas a mano: en «Create Token», al final de la lista de plantillas, haz clic en «Get started» de «Custom token». Para cada fila elige «Account» en la primera lista, el permiso en la segunda y «Edit» en la tercera; para agregar una fila, haz clic en «+ Add more». En «Account Resources» deja «Include» y la cuenta del curso. El instalador revisa uno por uno los cinco permisos y dice cuál falta.
+Las claves de los permisos del enlace están confirmadas en la documentación de Cloudflare. Si aun así el formulario se abre sin alguna fila, agrégala a mano: haz clic en «+ Add more» y elige «Account» en la primera lista, el permiso en la segunda y «Edit» (o «Read» para Account Settings) en la tercera. Si el formulario se abre vacío, ve a «Create Token», haz clic en «Get started» de «Custom token» al final de la lista de plantillas y arma las seis filas; en «Account Resources» deja «Include» y la cuenta del curso. El instalador revisa uno por uno los cinco permisos de edición y dice cuál falta.
 
 ### Durante la instalación: Zero Trust y R2
 
