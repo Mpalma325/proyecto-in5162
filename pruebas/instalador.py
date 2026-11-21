@@ -100,6 +100,42 @@ class Procesos:
         return any(re.search(patron, l) for l, _ in self.llamadas)
 
 
+class RedPorTurnos(Red):
+    """Como Red, pero una ruta puede responder distinto cada vez (la última respuesta se repite)."""
+
+    def __init__(self, turnos, fijas=()):
+        super().__init__(list(fijas))
+        self.turnos = turnos  # {(método, regex): [(estado, cuerpo), ...]}
+
+    def __call__(self, req, timeout=None):
+        for (metodo, patron), respuestas in self.turnos.items():
+            if metodo == req.get_method() and re.search(patron, req.full_url):
+                estado, cuerpo = respuestas.pop(0) if len(respuestas) > 1 else respuestas[0]
+                self.rutas.insert(0, (metodo, patron, estado, cuerpo))
+                try:
+                    return super().__call__(req, timeout)
+                finally:
+                    self.rutas.pop(0)
+        return super().__call__(req, timeout)
+
+
+class ProcesosPorTurnos(Procesos):
+    """Como Procesos, pero un comando puede responder distinto cada vez."""
+
+    def __init__(self, turnos, fijas=()):
+        super().__init__(fijas)
+        self.turnos = turnos  # {regex: [(código, salida), ...]}
+
+    def __call__(self, cmd, **kw):
+        linea = " ".join([Path(cmd[0]).stem, *map(str, cmd[1:])])
+        for patron, respuestas in self.turnos.items():
+            if re.search(patron, linea):
+                self.llamadas.append((linea, kw.get("input")))
+                codigo, salida = respuestas.pop(0) if len(respuestas) > 1 else respuestas[0]
+                return subprocess.CompletedProcess(cmd, codigo, salida, "")
+        return super().__call__(cmd, **kw)
+
+
 def prohibido(*a, **k):
     raise AssertionError("en simulación no se corre ni se pide nada")
 
@@ -438,13 +474,23 @@ with tempfile.TemporaryDirectory() as tmp:
                ("GET", A + r"/r2/buckets/", 404, cf_error(10006, "The specified bucket does not exist")),
                ("POST", A + r"/r2/buckets$", 200, cf_ok({}))])
     ej = Ejecutor(abrir=red, escribir=lambda *a: None)
-    preg, cola = preguntador([""])
+    preg, cola = preguntador([])
     ctx = Contexto(ej=ej, env=env, preg=preg, escribir=lambda *a: None)
     preparar_cloudflare(ctx, cfl.Cloudflare(ej, "token-cf-falso", CUENTA))
-    check("cuenta nueva: registra el subdominio propuesto", red.hubo("PUT", r"/workers/subdomain$")
+    check("cuenta nueva: registra el subdominio del curso sin preguntar", red.hubo("PUT", r"/workers/subdomain$")
           and json.loads(next(d for mt, u, d, _ in red.pedidos if mt == "PUT")) == {"subdomain": "zz9999-cursos"})
     check("crea la base y el bucket", red.hubo("POST", r"/d1/database$") and red.hubo("POST", r"/r2/buckets$"))
     check("y anota el id nuevo", env.get("CLOUDFLARE_D1_ID") == "uuid-nuevo")
+
+    tomado = RedPorTurnos({("PUT", A + r"/workers/subdomain$"): [
+        (400, cf_error(10032, "subdomain unavailable")), (200, cf_ok({"subdomain": "otro-nombre"}))]},
+        [r for r in red.rutas if r[0] != "PUT"])
+    ej = Ejecutor(abrir=tomado, escribir=lambda *a: None)
+    preg, cola = preguntador(["otro-nombre"])
+    ctx = Contexto(ej=ej, env=env, preg=preg, escribir=lambda *a: None)
+    preparar_cloudflare(ctx, cfl.Cloudflare(ej, "token-cf-falso", CUENTA))
+    check("si el subdominio del curso está tomado: recién ahí pregunta otro",
+          not cola and env.get("WEB_URL") == "https://zz9999.otro-nombre.workers.dev", env.get("WEB_URL"))
 
     # Un 5xx o un permiso que falta no es «no existe»: leerlo así crearía un duplicado.
     caida = Red([("GET", A + r"/(d1/database|workers/scripts|access/apps)", 503, cf_error(10013, "unavailable")),
@@ -678,9 +724,11 @@ with tempfile.TemporaryDirectory() as tmp:
 # ---------------------------------------------------------------- 12. --simular
 
 titulo("12. --simular no corre nada y muestra todo lo que haría")
+# Sin Account ID (sale del token), región (us-central1) ni subdominio (el del
+# curso): solo Enter en el proyecto, que se crea.
 RESPUESTAS = ["zz9999", "Curso de Prueba", "", "curso@ejemplo.cl", "clave-correo-falsa",
-              "sk-falsa-de-prueba", CUENTA, "token-cf-falso", "curso-motor", "",
-              "profe@ejemplo.cl, ayudante@ejemplo.cl", ""]
+              "sk-falsa-de-prueba", "token-cf-falso", "",
+              "profe@ejemplo.cl, ayudante@ejemplo.cl"]
 with tempfile.TemporaryDirectory() as tmp:
     ruta_env = Path(tmp) / ".env"
     salida = []
@@ -718,8 +766,17 @@ with tempfile.TemporaryDirectory() as tmp:
           "wrangler login" not in reg and reg.count("--remote") == 1)
     check("las claves no aparecen en la salida ni en los comandos",
           not any(s in texto or s in reg for s in SECRETOS_FALSOS))
-    check("muestra (sin correr) cómo quitar roles a la cuenta por defecto",
-          "remove-iam-policy-binding" in texto and "remove-iam-policy-binding" not in reg)
+    check("un proyecto nuevo: nada que quitarle a la cuenta por defecto, ni se muestra ni se corre",
+          "remove-iam-policy-binding" not in texto + reg)
+    for patron in (r"gcloud projects create zz9999-cursos", r"gcloud billing projects link zz9999-cursos",
+                   r"gcloud billing budgets create .*--filter-projects=projects/zz9999-cursos",
+                   r"GET .*/accounts\?per_page=50"):
+        check(f"muestra: {patron[:70]}", re.search(patron, reg, re.M), "")
+    check("muestra el enlace del token con los permisos marcados",
+          "dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=" in texto)
+    check("la cuenta de Cloudflare sale del token, sin preguntarla",
+          "cuenta de Cloudflare: Cuenta del curso" in texto)
+    check("la región queda en us-central1 sin preguntarla", "Región: us-central1" in texto)
     check("la tutoría automática parte apagada",
           re.search(r"POST .*/query", reg) and "tutoría automática apagada" in texto)
 
@@ -952,5 +1009,203 @@ p = Procesos([NODE, (r"scripts/acceso\.mjs", 1, "")])
 codigo, env, lineas, _ = correr_acceso(["solo@ejemplo.cl"], p)
 check("si acceso.mjs falla, el .env sigue con la lista anterior",
       codigo == 1 and env.get("ACCESO_CORREOS") == EQUIPO["ACCESO_CORREOS"], (codigo, lineas[-4:]))
+
+# ---------------------------------------------------------------- 16. lo que antes era a mano
+
+titulo("16. lo que antes era a mano: token por enlace, cuenta, Zero Trust, proyecto, facturación, Node")
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+from instalador.principal import (_version_mayor, activar_facturacion, elegir_cuenta_cf,  # noqa: E402
+                                  elegir_proyecto, preguntar_cloudflare, revisar_programas)
+
+
+def contexto_real(valores, respuestas=(), red=None, procesos=None):
+    """Un Contexto que sí «corre», contra la red y los programas falsos."""
+    ruta = Path(tempfile.mkdtemp()) / ".env"
+    ruta.write_text("".join(f"{k}={v}\n" for k, v in valores.items()), encoding="utf-8")
+    salida = []
+    ej = Ejecutor(correr_proceso=procesos or Procesos(), abrir=red or Red([]), escribir=salida.append)
+    preg, cola = preguntador(respuestas)
+    ctx = Contexto(ej=ej, env=Entorno(ruta), preg=preg, escribir=salida.append, esperar=lambda s: None,
+                   smtp=prohibido, imap=prohibido)
+    return ctx, salida, cola
+
+
+enlace = validar.enlace_token_cf("zz9999")
+q = parse_qs(urlsplit(enlace).query)
+permisos = json.loads(q["permissionGroupKeys"][0])
+check("el enlace del token abre el formulario con los cinco permisos en Edit",
+      enlace.startswith("https://dash.cloudflare.com/profile/api-tokens?")
+      and [p["key"] for p in permisos] == list(validar.CLAVES_TOKEN_CF)
+      and all(p["type"] == "edit" for p in permisos)
+      and q["accountId"] == ["*"] and q["zoneId"] == ["all"] and q["name"] == ["Instalador ZZ9999"], enlace)
+check("una clave del enlace por cada permiso que se revisa",
+      len(validar.CLAVES_TOKEN_CF) == len(validar.PERMISOS_CF))
+
+OTRA = "f" * 32
+CUENTAS = r"/accounts\?per_page=50$"
+red = Red([("GET", CUENTAS, 200, cf_ok([{"id": CUENTA, "name": "Curso"}]))])
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, [], red=red)
+check("el token alcanza una sola cuenta: se usa sin preguntar",
+      elegir_cuenta_cf(ctx, "t") == CUENTA and ctx.env.get("CLOUDFLARE_ACCOUNT_ID") == CUENTA
+      and any("Curso" in s for s in salida), salida)
+red = Red([("GET", CUENTAS, 200, cf_ok([{"id": CUENTA, "name": "Curso"}, {"id": OTRA, "name": "Personal"}]))])
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, ["9", "2"], red=red)
+check("varias cuentas: se elige de la lista, y un número fuera de rango se pide de nuevo",
+      elegir_cuenta_cf(ctx, "t") == OTRA and not cola and any("del 1 al 2" in s for s in salida), salida)
+red = Red([("GET", CUENTAS, 403, cf_error(9109, "Unauthorized"))])
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, [CUENTA], red=red)
+check("si no se pueden listar las cuentas: pregunta el Account ID",
+      elegir_cuenta_cf(ctx, "t") == CUENTA and not cola)
+
+ORG = A + r"/access/organizations$"
+R2 = A + r"/r2/buckets$"
+fijas = base_cf + [("GET", CUENTAS, 200, cf_ok([{"id": CUENTA, "name": "Curso"}]))]
+red = RedPorTurnos({
+    ("GET", ORG): [(404, cf_error(9999)), (200, cf_ok({"auth_domain": "zz9999-curso.cloudflareaccess.com"}))],
+    ("POST", ORG): [(400, cf_error(12130, "auth_domain is taken")),
+                    (200, cf_ok({"auth_domain": "zz9999-curso.cloudflareaccess.com"}))],
+    ("GET", R2): [(403, cf_error(10042, "Please enable R2")), (200, cf_ok({"buckets": []}))],
+}, fijas)
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, ["token-cf-falso", ""], red=red)
+preguntar_cloudflare(ctx)
+dominios = [json.loads(d)["auth_domain"] for m, u, d, _ in red.pedidos if m == "POST"]
+check("cuenta nueva: activa Zero Trust por la API, con otro nombre si el primero está tomado",
+      dominios == ["zz9999.cloudflareaccess.com", "zz9999-curso.cloudflareaccess.com"]
+      and any("+ Zero Trust activado" in s for s in salida), (dominios, salida))
+check("R2 sin activar: da el enlace directo, espera y vuelve a revisar sin pedir el token",
+      any(validar.enlace_r2(CUENTA) in s for s in salida) and not cola
+      and any("✓ El token de Cloudflare sirve" in s for s in salida), salida)
+check("el enlace del token se muestra antes de pedirlo", any("permissionGroupKeys" in s for s in salida))
+
+red = RedPorTurnos({
+    ("GET", ORG): [(404, cf_error(9999)), (404, cf_error(9999)),
+                   (200, cf_ok({"auth_domain": "equipo.cloudflareaccess.com"}))],
+    ("POST", ORG): [(403, cf_error(10000, "Authentication error"))],
+}, fijas)
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, ["token-cf-falso", ""], red=red)
+preguntar_cloudflare(ctx)
+check("si la API no activa Zero Trust: prueba tres nombres, da el enlace al panel y espera",
+      sum(1 for m, *_ in red.pedidos if m == "POST") == 3 and not cola
+      and any(validar.enlace_zero_trust(CUENTA) in s for s in salida), salida)
+
+p = Procesos([(r"projects describe", 1, ""), (r"projects create zz9999-cursos --", 1, "")])
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, ["", ""], procesos=p)
+proyecto = elegir_proyecto(ctx)
+check("Enter crea el proyecto; si el id está tomado, propone otro y lo crea",
+      re.fullmatch(r"zz9999-cursos-[0-9a-f]{4}", proyecto) and ctx.env.get("GCP_PROYECTO") == proyecto
+      and p.hubo(rf"projects create {proyecto} --name=ZZ9999 cursos") and not cola, (proyecto, salida))
+p = Procesos([(r"projects describe", 0, "123\n")])
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999", "GCP_PROYECTO": "mi-proyecto-1"}, [], procesos=p)
+check("con el proyecto en el .env: no pregunta ni crea",
+      elegir_proyecto(ctx) == "mi-proyecto-1" and not p.hubo("projects create"))
+
+p = ProcesosPorTurnos({r"billing projects describe": [(0, "False\n"), (0, "False\n"), (0, "True\n")],
+                       r"billing accounts list": [(0, ""), (0, "0000-AAAA-BBBB\tCuenta del curso\n")]})
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, [""], procesos=p)
+activar_facturacion(ctx, "zz9999-cursos")
+check("sin cuenta de facturación: da el enlace para crearla, espera y después vincula",
+      any(gcp.ENLACE_CREAR_FACTURACION in s for s in salida)
+      and p.hubo(r"billing projects link zz9999-cursos --billing-account=0000-AAAA-BBBB") and not cola, salida)
+p = ProcesosPorTurnos({r"billing projects describe": [(0, "False\n"), (0, "True\n")]},
+                      [(r"billing accounts list", 0, "0000-AAAA\tUna\n1111-BBBB\tOtra\n")])
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, ["2"], procesos=p)
+activar_facturacion(ctx, "zz9999-cursos")
+check("varias cuentas de facturación: se elige", p.hubo(r"--billing-account=1111-BBBB") and not cola)
+p = Procesos([(r"billing projects describe", 0, "True\n")])
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, [], procesos=p)
+activar_facturacion(ctx, "zz9999-cursos")
+check("con la facturación activa: no vincula nada", not p.hubo("billing projects link"))
+
+p = Procesos([(r"billingAccountName", 0, "billingAccounts/0000-AAAA\n"), (r"budgets list", 0, ""),
+              (r"currencyCode", 0, "CLP\n")])
+ok, detalle = gcp.crear_presupuesto(Ejecutor(correr_proceso=p), "zz9999-cursos", "zz9999")
+check("alerta de presupuesto: 1000 CLP solo sobre el proyecto del curso",
+      ok and p.hubo(r"budgets create --billing-account=0000-AAAA --billing-project=zz9999-cursos "
+                    r"--display-name=ZZ9999 motor --budget-amount=1000CLP "
+                    r"--filter-projects=projects/zz9999-cursos"), (detalle, p.llamadas))
+p = Procesos([(r"billingAccountName", 0, "billingAccounts/0000-AAAA\n"), (r"budgets list", 0, "ZZ9999 motor\n")])
+ok, detalle = gcp.crear_presupuesto(Ejecutor(correr_proceso=p), "zz9999-cursos", "zz9999")
+check("si la alerta ya existe: no crea otra", ok and not p.hubo("budgets create"), detalle)
+p = Procesos([(r"billingAccountName", 0, "billingAccounts/0000-AAAA\n"), (r"currencyCode", 0, "CLP\n"),
+              (r"budgets create", 1, "")])
+ok, detalle = gcp.crear_presupuesto(Ejecutor(correr_proceso=p), "zz9999-cursos", "zz9999")
+check("si Google no crea la alerta: avisa sin detener la instalación", ok is False and p.hubo("budgets create"))
+p = Procesos([(r"billingAccountName", 0, "billingAccounts/0000-AAAA\n"), (r"currencyCode", 0, "JPY\n")])
+ok, detalle = gcp.crear_presupuesto(Ejecutor(correr_proceso=p), "zz9999-cursos", "zz9999")
+check("moneda sin monto definido: no crea la alerta y dice cuál es",
+      ok is False and "JPY" in detalle and not p.hubo("budgets create"), detalle)
+
+# Lo que encontró la revisión del 21/11.
+red = RedPorTurnos({("GET", r"/user/tokens/verify$"): [(401, cf_error(1000, "Invalid API Token")),
+                                                     (200, cf_ok({"status": "active"}))]}, fijas)
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, ["token-mal-copiado", "token-bueno"], red=red)
+preguntar_cloudflare(ctx)
+check("token mal copiado: lo pide otra vez con el enlace, sin preguntar el Account ID",
+      ctx.env.get("CLOUDFLARE_API_TOKEN") == "token-bueno" and ctx.env.get("CLOUDFLARE_ACCOUNT_ID") == CUENTA
+      and sum("permissionGroupKeys" in s for s in salida) == 2 and not cola, salida)
+
+red = RedPorTurnos({("GET", ORG): [(404, cf_error(9999)),
+                                   (200, cf_ok({"auth_domain": "zz9999.cloudflareaccess.com"}))],
+                    ("POST", ORG): [(400, cf_error(12130, "already exists"))]}, fijas)
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, ["token-cf-falso"], red=red)
+preguntar_cloudflare(ctx)
+check("Zero Trust que ya existía (los POST fallan, la lectura lo encuentra): no manda al panel",
+      any("+ Zero Trust activado: el equipo inicia sesión en zz9999.cloudflareaccess.com" in s for s in salida)
+      and not any(validar.enlace_zero_trust(CUENTA) in s for s in salida) and not cola, salida)
+
+p = ProcesosPorTurnos({r"billing projects describe": [(0, "False\n"), (0, "False\n"), (0, "True\n")],
+                       r"billing accounts list": [(1, "")]})
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, ["no-es-un-id", "0a0a0a-1b1b1b-2c2c2c"], procesos=p)
+activar_facturacion(ctx, "zz9999-cursos")
+check("si gcloud no lista las cuentas de facturación: no manda a crear otra y acepta el id a mano",
+      p.hubo(r"--billing-account=0A0A0A-1B1B1B-2C2C2C") and not cola
+      and not any(gcp.ENLACE_CREAR_FACTURACION in s for s in salida)
+      and any("tres grupos" in s for s in salida), salida)
+
+p = Procesos([(r"projects describe zz9999-cursos --", 0, "DELETE_REQUESTED\n"),
+              (r"projects create zz9999-cursos --", 1, "")])
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, ["", ""], procesos=p)
+proyecto = elegir_proyecto(ctx)
+check("un proyecto en camino a borrarse no se usa: se propone otro id",
+      proyecto.startswith("zz9999-cursos-") and not cola, (proyecto, salida))
+largo = "a" * 21
+p = Procesos([(r"projects describe", 1, ""), (rf"projects create {largo}-cursos --", 1, "")])
+ctx, salida, cola = contexto_real({"CURSO": largo.upper()}, ["", ""], procesos=p)
+proyecto = elegir_proyecto(ctx)
+check("con un código de 21 letras, el id propuesto de reemplazo cabe en 30 caracteres",
+      validar.error_proyecto(proyecto) is None and proyecto != f"{largo}-cursos" and not cola, proyecto)
+
+DEFECTO_SA = "serviceAccount:123-compute@developer.gserviceaccount.com"
+politica = {"bindings": [{"role": "roles/editor", "members": [DEFECTO_SA]},
+                         {"role": "roles/secretmanager.secretAccessor", "members": [DEFECTO_SA, "user:x@y.cl"]},
+                         {"role": "roles/cloudtasks.enqueuer", "members": ["user:x@y.cl"]}]}
+p = Procesos([(r"get-iam-policy", 0, json.dumps(politica))])
+check("cuenta por defecto: solo se muestra el rol que de verdad tiene",
+      gcp.roles_que_sobran(Ejecutor(correr_proceso=p), "pr", "123") == ["roles/secretmanager.secretAccessor"])
+p = Procesos([(r"get-iam-policy", 1, "")])
+check("si no se puede leer la política: se muestran los dos, como antes",
+      gcp.roles_que_sobran(Ejecutor(correr_proceso=p), "pr", "123") == list(gcp.ROLES_QUE_SOBRAN))
+
+check("versión de Node: v22.1.0 → 22, vacío → 0", _version_mayor("v22.1.0\n") == 22 and _version_mayor("") == 0)
+nvm = Path(tempfile.mkdtemp())
+(nvm / "nvm.sh").write_text("", encoding="utf-8")
+node22 = nvm / "versions" / "node" / "v22.1.0" / "bin" / "node"
+p = ProcesosPorTurnos({r"^node --version": [(0, "v20.18.0\n"), (0, "v22.1.0\n")]},
+                      [(r"^bash -c", 0, f"{node22}\n")])
+ctx, salida, cola = contexto_real({"CURSO": "ZZ9999"}, [], procesos=p)
+path_antes, nvm_antes = os.environ.get("PATH", ""), os.environ.get("NVM_DIR")
+os.environ["NVM_DIR"] = str(nvm)
+try:
+    revisar_programas(ctx)
+    check("Node 20 en Cloud Shell: instala 22 con nvm y lo pone primero en el PATH",
+          p.hubo(r"nvm install 22") and os.environ["PATH"].startswith(str(node22.parent))
+          and any("+ Node v22.1.0" in s for s in salida), salida)
+finally:
+    os.environ["PATH"] = path_antes
+    if nvm_antes is None:
+        os.environ.pop("NVM_DIR", None)
+    else:
+        os.environ["NVM_DIR"] = nvm_antes
 
 sys.exit(resultado())

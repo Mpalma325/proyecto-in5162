@@ -16,11 +16,11 @@ Con el uso de un curso, el sitio y el motor quedan dentro de los planes gratuito
 
 Lo que se paga es OpenAI, por cada llamada al modelo: al corregir una respuesta, al generar el resumen de una semana, al responder dudas y, en las tareas, al generar y corregir las preguntas. El monto depende de cuántos alumnos, preguntas y semanas tenga el curso y del modelo elegido; el proyecto no tiene medido el gasto de un semestre completo. Como referencia, la documentación del proyecto muestra un trabajo de 3 llamadas con el modelo por defecto (gpt-5.4-mini) que costó US$ 0,0097 con los precios de ese momento. Después de instalar, la página Inicio del sitio muestra el consumo de cada trabajo y del semestre: en dólares si cargas los precios del modelo en Configuración › La IA › Parámetros (página 4), y en tokens si no.
 
-Para que no haya sorpresas, la página 2 deja dos topes: una alerta de presupuesto en Google Cloud y un saldo prepagado en OpenAI, sin recarga automática.
+Para que no haya sorpresas hay dos topes. En OpenAI se carga un saldo prepagado sin recarga automática (página 2): el gasto no puede pasar de ese saldo. En Google Cloud el instalador crea una alerta de presupuesto de 1.000 pesos (o 1 dólar o 1 euro, según la moneda de la cuenta de facturación), que avisa por correo a la mitad y al total; la alerta no corta el gasto.
 
 ## Qué decidir antes
 
-1. **El código del curso**, por ejemplo `ABC123`. Va en el asunto de los correos que reciben los alumnos y en el nombre de todo lo que se crea: el sitio queda en `https://abc123.<subdominio>.workers.dev` y el motor se llama `abc123-motor`. Admite letras, números y guiones, empieza con una letra y tiene entre 2 y 21 caracteres. Cambiarlo después equivale a instalar de nuevo.
+1. **El código del curso**, por ejemplo `ABC123`. Va en el asunto de los correos que reciben los alumnos y en el nombre de todo lo que se crea: el sitio queda en `https://abc123.abc123-cursos.workers.dev`, el proyecto de Google Cloud se llama `abc123-cursos` y el motor `abc123-motor`. Admite letras, números y guiones, empieza con una letra y tiene entre 2 y 21 caracteres. Cambiarlo después equivale a instalar de nuevo.
 2. **El nombre del curso** («Taller de Datos») y **la firma de los correos**. El nombre va en los prompts de corrección. Los correos los manda el sistema, así que por defecto firman con el equipo y el código, «Equipo ABC123», y no con una persona; así no hay que cambiar nada cuando el curso cambia de profesor. Si prefieres otra firma, el instalador la pregunta, y en cada semestre se puede editar en los prompts de correo. Ninguno de los dos puede llevar llaves `{ }`.
 3. **Quiénes entran al sitio**: los correos del equipo docente. Todos tienen el mismo acceso, y ese acceso incluye mandar correos a los alumnos. Entran con un código que les llega al correo, así que no necesitan crear cuentas.
 4. **Qué cuenta es dueña de todo.** Usa una sola cuenta de Gmail del curso (por ejemplo curso.abc123@gmail.com) para el correo, OpenAI, Cloudflare y Google Cloud. Hay tres motivos:
@@ -32,18 +32,6 @@ Para que no haya sorpresas, la página 2 deja dos topes: una alerta de presupues
 
 El sistema guarda nombres, correos, respuestas y notas de los alumnos en Cloudflare, los procesa en Google Cloud (región us-central1, en Estados Unidos) y manda las respuestas a OpenAI para corregirlas. Si tu universidad tiene reglas sobre dónde pueden estar los datos de los estudiantes, revísalas antes de cargar la lista real del curso.
 
-## Hoja de datos
+## Qué hay que anotar
 
-El instalador pide estos datos, en este orden. En la página 2 los vas a ir obteniendo; cópialos en un archivo de texto en tu computador a medida que aparezcan, porque OpenAI y Cloudflare muestran sus claves una sola vez. Borra ese archivo al terminar la página 3: las claves quedan guardadas en la instalación.
-
-1. Código del curso (`ABC123`)
-2. Nombre del curso (`Taller de Datos`)
-3. Firma de los correos (`Equipo ABC123` si dejas la que viene)
-4. Correo del curso (`curso.abc123@gmail.com`)
-5. Contraseña de aplicación del correo (16 letras)
-6. Clave de la API de OpenAI (empieza con `sk-`)
-7. Account ID de Cloudflare (32 letras y números)
-8. Token de la API de Cloudflare
-9. ID del proyecto de Google Cloud (`abc123-motor`)
-10. Región de Google Cloud (se deja la que propone: `us-central1`)
-11. Correos del equipo docente (`profesor@ejemplo.cl, ayudante@ejemplo.cl`)
+Nada. Las claves se crean durante la instalación: cuando el instalador necesita una, muestra el enlace a la página donde se crea, y la clave se pega apenas aparece. Así no quedan claves copiadas en un archivo del computador. Si más adelante hay que cambiar una, se hace con el instalador (página 5, sección 5.3).

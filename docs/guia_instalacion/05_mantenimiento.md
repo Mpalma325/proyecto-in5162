@@ -54,7 +54,7 @@ Hace falta cuando:
 
 Pasos:
 
-1. Ten a mano la credencial nueva: una contraseña de aplicación nueva (página 2, sección 2.1), una clave de OpenAI nueva (2.2) o un token nuevo (2.3).
+1. Ten a mano la credencial nueva: una contraseña de aplicación nueva (página 2, sección 2.1), una clave de OpenAI nueva (2.2) o un token nuevo (2.3). Para el token no hace falta prepararlo antes: la opción 3 muestra el enlace que abre el formulario con los cinco permisos marcados.
 2. En Cloud Shell, desde la carpeta del sistema:
 
    ```
@@ -140,9 +140,9 @@ El archivo `.env` de la carpeta del sistema guarda todas las respuestas del inst
 
 Si la carpeta se perdió, los datos del curso no se pierden: están en Cloudflare. Para recuperar la instalación:
 
-1. Si no tienes anotadas las claves, crea otras nuevas: contraseña de aplicación (página 2, sección 2.1), clave de OpenAI (2.2) y token de Cloudflare (2.3).
-2. Abre Cloud Shell y descarga de nuevo el sistema (página 3, sección 3.1).
-3. Corre `python3 instalar.py` y responde las preguntas con los mismos datos de la instalación original: el mismo código de curso, la misma cuenta de Cloudflare y el mismo proyecto de Google Cloud.
+1. Abre Cloud Shell y descarga de nuevo el sistema (página 3, sección 3.1).
+2. Corre `python3 instalar.py`. Las claves anteriores no se pueden volver a ver, así que crea otras cuando el instalador las pida, con los enlaces que muestra: contraseña de aplicación (página 2, sección 2.1), clave de OpenAI (2.2) y token de Cloudflare (2.3).
+3. Responde el resto con los mismos datos de la instalación original: el mismo código de curso y, cuando pregunte el proyecto de Google Cloud, el id del proyecto original. Si era `abc123-cursos`, basta con Enter; si el instalador le había agregado cuatro caracteres al final, escríbelo completo (está en `console.cloud.google.com`, en el selector de proyectos). La cuenta de Cloudflare la encuentra el token.
 4. El instalador encuentra el sitio, la base, el almacenamiento, el motor y Access que ya existen y no los duplica. Genera de nuevo los tokens internos entre el sitio y el motor, y publica los dos con ellos.
 
 ## 5.7 Cada semestre nuevo

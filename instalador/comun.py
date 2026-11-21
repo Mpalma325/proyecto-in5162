@@ -234,6 +234,13 @@ class Preguntador:
                 return valor
             self.escribir("  Falta este dato.")
 
+    def esperar(self, texto: str = "Presiona Enter cuando esté listo") -> None:
+        """Una pausa mientras la persona hace algo en el navegador."""
+        try:
+            self._leer(f"{texto}: ")
+        except EOFError:
+            raise Falla("Se cortó la entrada antes de terminar las preguntas.")
+
     def si_no(self, texto: str, defecto: bool = False) -> bool:
         try:
             r = (self._leer(f"{texto} ({'S/n' if defecto else 's/N'}): ") or "").strip().lower()

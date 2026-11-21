@@ -10,10 +10,12 @@ Cada `probar_*` devuelve (ok, mensaje). `ok` es None cuando no se pudo saber
 from __future__ import annotations
 
 import imaplib
+import json
 import re
 import smtplib
 import socket
 import ssl
+from urllib.parse import quote
 
 from .comun import Ejecutor
 
@@ -80,8 +82,8 @@ def error_proyecto(proyecto: str) -> str | None:
 def error_cuenta_cf(cuenta: str) -> str | None:
     if CUENTA_CF.match(cuenta or ""):
         return None
-    return ("El Account ID son 32 letras y números. Está en dash.cloudflare.com, en la "
-            "columna derecha de la página de cualquier dominio o en Workers & Pages.")
+    return ("El Account ID son 32 letras y números. Está en la barra de direcciones de "
+            "dash.cloudflare.com, justo después de dash.cloudflare.com/.")
 
 
 # ---------------------------------------------------------------- correo
@@ -223,6 +225,38 @@ PERMISOS_CF = [
     ("Access: Apps and Policies: Edit", "/access/apps"),
     ("Access: Organizations, Identity Providers, and Groups: Edit", "/access/organizations"),
 ]
+# Los mismos cinco, con los nombres cortos que acepta el enlace que abre el
+# formulario del token ya llenado (developers.cloudflare.com, «token template»).
+# Una clave que el panel no reconoce se descarta sin aviso; por eso
+# probar_cloudflare igual revisa los cinco permisos uno por uno.
+CLAVES_TOKEN_CF = ("workers_scripts", "d1", "workers_r2", "access", "access_acct")
+
+
+def enlace_token_cf(curso: str) -> str:
+    """El formulario «Create Token» de Cloudflare con los cinco permisos marcados."""
+    permisos = json.dumps([{"key": k, "type": "edit"} for k in CLAVES_TOKEN_CF], separators=(",", ":"))
+    return ("https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys="
+            + quote(permisos, safe="") + "&accountId=%2A&zoneId=all&name="
+            + quote(f"Instalador {curso.upper()}", safe=""))
+
+
+def enlace_r2(cuenta: str) -> str:
+    return f"https://dash.cloudflare.com/{cuenta}/r2/overview"
+
+
+def enlace_zero_trust(cuenta: str) -> str:
+    return f"https://one.dash.cloudflare.com/{cuenta}/"
+
+
+def cuentas_cf(token: str, ej: Ejecutor) -> list[dict] | None:
+    """Las cuentas que alcanza el token, [{"id", "name"}], o None si no se pudo saber."""
+    estado, cuerpo = ej.pedir("GET", f"{CF_API}/accounts?per_page=50", token=token,
+                              simulado=(200, {"success": True, "result": [
+                                  {"id": "0" * 32, "name": "Cuenta del curso"}]}))
+    if estado != 200 or not isinstance(cuerpo, dict) or not cuerpo.get("success"):
+        return None
+    return [{"id": c.get("id", ""), "name": c.get("name", "")} for c in cuerpo.get("result") or []
+            if isinstance(c, dict) and CUENTA_CF.match(c.get("id", ""))]
 
 
 def _errores_cf(cuerpo) -> list[dict]:
@@ -233,6 +267,24 @@ def _codigos_cf(cuerpo) -> set[int]:
     return {e.get("code") for e in _errores_cf(cuerpo) if isinstance(e, dict)}
 
 
+def verificar_token_cf(token: str, cuenta: str, ej: Ejecutor) -> tuple[bool | None, str]:
+    """(True, "") si Cloudflare reconoce el token y está activo; (False, motivo)
+    si no; (None, motivo) si no hubo respuesta. Sin cuenta, solo se reconocen
+    los tokens de una persona, que son los que crea el enlace del instalador."""
+    estado, cuerpo = ej.pedir("GET", f"{CF_API}/user/tokens/verify", token=token)
+    if estado != 200 and CUENTA_CF.match(cuenta or ""):
+        # Los tokens que pertenecen a la cuenta (no a una persona) se verifican aparte.
+        estado, cuerpo = ej.pedir("GET", f"{CF_API}/accounts/{cuenta}/tokens/verify", token=token)
+    if estado == 0:
+        return None, f"No pude conectarme a Cloudflare ({cuerpo})."
+    activo = isinstance(cuerpo, dict) and cuerpo.get("success") and \
+        (cuerpo.get("result") or {}).get("status") == "active"
+    if not activo:
+        return False, ("Cloudflare no reconoce el token o no está activo. Revisa que lo hayas "
+                       "copiado entero, o crea otro con el enlace.")
+    return True, ""
+
+
 def probar_cloudflare(token: str, cuenta: str, ej: Ejecutor) -> tuple[bool | None, str, dict]:
     """Verifica el token y que alcance a cada cosa que el instalador toca.
 
@@ -240,17 +292,9 @@ def probar_cloudflare(token: str, cuenta: str, ej: Ejecutor) -> tuple[bool | Non
     está activado (sin él, Access no se puede configurar).
     """
     detalle = {"faltan": [], "zero_trust": None, "r2": None}
-    estado, cuerpo = ej.pedir("GET", f"{CF_API}/user/tokens/verify", token=token)
-    if estado != 200:
-        # Los tokens que pertenecen a la cuenta (no a una persona) se verifican aparte.
-        estado, cuerpo = ej.pedir("GET", f"{CF_API}/accounts/{cuenta}/tokens/verify", token=token)
-    if estado == 0:
-        return None, f"No pude conectarme a Cloudflare ({cuerpo}).", detalle
-    activo = isinstance(cuerpo, dict) and cuerpo.get("success") and \
-        (cuerpo.get("result") or {}).get("status") == "active"
+    activo, motivo = verificar_token_cf(token, cuenta, ej)
     if not activo:
-        return False, ("Cloudflare no reconoce el token o no está activo. Cópialo de nuevo: "
-                       "dash.cloudflare.com → My Profile → API Tokens."), detalle
+        return activo, motivo, detalle
 
     no_alcanza = 0
     sin_respuesta = []
@@ -285,11 +329,11 @@ def probar_cloudflare(token: str, cuenta: str, ej: Ejecutor) -> tuple[bool | Non
                        ". Edítalo en My Profile → API Tokens y agrégalos (sobre esta cuenta)."), detalle
     avisos = []
     if detalle["r2"] is False:
-        avisos.append("R2 no está activado: actívalo en dash.cloudflare.com → R2 (plan gratuito) "
+        avisos.append(f"R2 no está activado: actívalo en {enlace_r2(cuenta)} (plan gratuito) "
                       "antes de seguir")
     if detalle["zero_trust"] is False:
-        avisos.append("Zero Trust no está activado: actívalo en one.dash.cloudflare.com con el plan "
-                      "Free; sin él nadie podrá entrar al sitio")
+        avisos.append(f"Zero Trust no está activado: actívalo en {enlace_zero_trust(cuenta)} con el "
+                      "plan Free; sin él nadie podrá entrar al sitio")
     if avisos:
         return False, ". ".join(avisos) + ".", detalle
     if sin_respuesta:

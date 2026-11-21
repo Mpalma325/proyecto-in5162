@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import imaplib
 import json
+import os
 import re
 import secrets
 import smtplib
@@ -121,6 +122,11 @@ def preguntar_curso(ctx: Contexto) -> None:
 def preguntar_correo(ctx: Contexto, de_nuevo: bool = False) -> None:
     paso("El correo del curso (manda las preguntas y recibe las respuestas)", ctx.escribir)
 
+    if de_nuevo or not ctx.env.get("CORREO_APP_PASSWORD"):
+        ctx.escribir("  La contraseña de aplicación se crea en https://myaccount.google.com/apppasswords")
+        ctx.escribir("  con la sesión del correo del curso (pide la verificación en dos pasos activada).")
+        ctx.escribir(f"  Ponle de nombre «Curso {ctx.env.get('CURSO').upper()}» y copia las 16 letras.")
+
     def preguntar(otra_vez):
         correo = _valor(ctx, "CORREO_REMITENTE", "Correo del curso (Gmail o Google Workspace)",
                         revisar=validar.error_correo, normalizar=lambda v: v.strip().lower(),
@@ -137,6 +143,9 @@ def preguntar_correo(ctx: Contexto, de_nuevo: bool = False) -> None:
 
 def preguntar_openai(ctx: Contexto, de_nuevo: bool = False) -> None:
     paso("OpenAI (corrige las respuestas)", ctx.escribir)
+    if de_nuevo or not ctx.env.get("OPENAI_API_KEY"):
+        ctx.escribir("  La clave se crea en https://platform.openai.com/api-keys («Create new secret key»).")
+        ctx.escribir("  La cuenta necesita saldo: https://platform.openai.com/settings/organization/billing")
 
     def preguntar(otra_vez):
         return (_valor(ctx, "OPENAI_API_KEY", "Clave de la API de OpenAI (sk-...)", secreto=True,
@@ -147,20 +156,93 @@ def preguntar_openai(ctx: Contexto, de_nuevo: bool = False) -> None:
 
 def preguntar_cloudflare(ctx: Contexto, de_nuevo: bool = False) -> None:
     paso("Cloudflare (el sitio, la base de datos y quién entra)", ctx.escribir)
-
-    def preguntar(otra_vez):
-        cuenta = _valor(ctx, "CLOUDFLARE_ACCOUNT_ID", "Account ID de Cloudflare",
-                        revisar=validar.error_cuenta_cf, normalizar=lambda v: v.strip().lower(),
-                        de_nuevo=otra_vez)
+    enlace = de_nuevo or not ctx.env.get("CLOUDFLARE_API_TOKEN")
+    otra_vez = False
+    while True:
+        if enlace:
+            ctx.escribir("  Abre este enlace con la sesión de Cloudflare del curso iniciada. Es el")
+            ctx.escribir("  formulario del token con los cinco permisos ya marcados:")
+            ctx.escribir(f"  {validar.enlace_token_cf(ctx.env.get('CURSO') or 'curso')}")
+            ctx.escribir("  Baja hasta el final, haz clic en «Continue to summary», luego en")
+            ctx.escribir("  «Create Token», y copia el token (Cloudflare lo muestra una sola vez).")
+            enlace = False
         token = _valor(ctx, "CLOUDFLARE_API_TOKEN", "Token de la API de Cloudflare", secreto=True,
                        de_nuevo=otra_vez or de_nuevo)
-        return token, cuenta
+        if not ctx.ej.simular:
+            # Antes de buscar la cuenta: con un token mal copiado, la lista de
+            # cuentas falla y se terminaría preguntando el Account ID.
+            activo, motivo = validar.verificar_token_cf(token, ctx.env.get("CLOUDFLARE_ACCOUNT_ID"), ctx.ej)
+            if activo is False:
+                ctx.escribir(f"  ✗ {motivo}")
+                otra_vez = enlace = True
+                continue
+        cuenta = elegir_cuenta_cf(ctx, token, de_nuevo=otra_vez or de_nuevo)
+        de_nuevo = False
+        if ctx.ej.simular:
+            ctx.escribir("  [simular] no compruebo el token de Cloudflare")
+            return
+        ok, mensaje, detalle = validar.probar_cloudflare(token, cuenta, ctx.ej)
+        if ok is False and not detalle["faltan"] and False in (detalle["r2"], detalle["zero_trust"]):
+            # El token sirve; falta activar algo en la cuenta. Se vuelve a
+            # revisar con los mismos datos, sin preguntarlos de nuevo.
+            activar_en_cloudflare(ctx, token, cuenta, detalle)
+            otra_vez = False
+            continue
+        if ok:
+            ctx.escribir(f"  ✓ {mensaje}")
+            return
+        ctx.escribir(f"  ✗ {mensaje}")
+        if ok is None and ctx.preg.si_no("No pude comprobarlo. ¿Sigo de todos modos?"):
+            return
+        otra_vez = True
+        enlace = bool(detalle["faltan"])  # un token nuevo desde el enlace trae los cinco
 
-    def probar(token, cuenta):
-        ok, mensaje, _ = validar.probar_cloudflare(token, cuenta, ctx.ej)
-        return ok, mensaje
 
-    _comprobar(ctx, "el token de Cloudflare", preguntar, probar)
+def elegir_cuenta_cf(ctx: Contexto, token: str, de_nuevo: bool = False) -> str:
+    """La cuenta de Cloudflare: la que alcanza el token si es una sola; si son
+    varias, se elige de una lista; y si la API no responde, se pregunta."""
+    actual = ctx.env.get("CLOUDFLARE_ACCOUNT_ID")
+    if actual and not de_nuevo and not validar.error_cuenta_cf(actual):
+        return actual
+    cuentas = validar.cuentas_cf(token, ctx.ej)
+    if cuentas and len(cuentas) == 1:
+        elegida = cuentas[0]
+    elif cuentas:
+        ctx.escribir("  El token alcanza a varias cuentas de Cloudflare:")
+        for i, c in enumerate(cuentas, 1):
+            ctx.escribir(f"    {i}. {c['name']} ({c['id']})")
+        while True:
+            r = ctx.preg.pedir("¿Cuál es la del curso? (el número)").strip()
+            if r.isdigit() and 1 <= int(r) <= len(cuentas):
+                elegida = cuentas[int(r) - 1]
+                break
+            ctx.escribir(f"  ✗ Un número del 1 al {len(cuentas)}.")
+    else:
+        return _valor(ctx, "CLOUDFLARE_ACCOUNT_ID", "Account ID de Cloudflare",
+                      revisar=validar.error_cuenta_cf, normalizar=lambda v: v.strip().lower(),
+                      de_nuevo=de_nuevo)
+    ctx.env.set("CLOUDFLARE_ACCOUNT_ID", elegida["id"])
+    ctx.escribir(f"  ✓ cuenta de Cloudflare: {elegida['name']} ({elegida['id']})")
+    return elegida["id"]
+
+
+def activar_en_cloudflare(ctx: Contexto, token: str, cuenta: str, detalle: dict) -> None:
+    """Zero Trust se activa por la API si se puede. R2 no tiene API para
+    activarse (pide aceptar condiciones y un medio de pago): se da el enlace."""
+    if detalle["zero_trust"] is False:
+        dominio, motivo = Cloudflare(ctx.ej, token, cuenta).crear_zero_trust(ctx.env.get("CURSO"))
+        if dominio:
+            ctx.escribir(f"  + Zero Trust activado: el equipo inicia sesión en {dominio}")
+        else:
+            ctx.escribir(f"  ✗ No pude activar Zero Trust desde aquí ({motivo}).")
+            ctx.escribir(f"    Actívalo en {validar.enlace_zero_trust(cuenta)}: elige un nombre de equipo")
+            ctx.escribir("    y el plan Free. Cloudflare puede pedir una tarjeta aunque no cobre.")
+            ctx.preg.esperar("Presiona Enter cuando esté activado")
+    if detalle["r2"] is False:
+        ctx.escribir("  Falta activar R2, donde quedan los archivos de cada semestre. Actívalo")
+        ctx.escribir(f"  con el plan gratuito en {validar.enlace_r2(cuenta)}")
+        ctx.escribir("  Cloudflare puede pedir una tarjeta aunque no cobre. No crees ningún bucket.")
+        ctx.preg.esperar("Presiona Enter cuando esté activado")
 
 
 def preguntar_google(ctx: Contexto) -> None:
@@ -171,15 +253,103 @@ def preguntar_google(ctx: Contexto) -> None:
             raise Falla(mensaje)
         ctx.escribir(f"  ✓ gcloud con la sesión de {mensaje}")
 
-    def preguntar(otra_vez):
-        return (_valor(ctx, "GCP_PROYECTO", "Id del proyecto de Google Cloud",
-                       revisar=validar.error_proyecto, normalizar=lambda v: v.strip().lower(),
-                       de_nuevo=otra_vez),)
+    proyecto = elegir_proyecto(ctx)
+    activar_facturacion(ctx, proyecto)
+    if not ctx.env.get("GCP_PRESUPUESTO"):
+        ok, detalle = gcp.crear_presupuesto(ctx.ej, proyecto, ctx.env.get("CURSO"))
+        if ok:
+            ctx.env.set("GCP_PRESUPUESTO", "si")
+            ctx.escribir(f"  + alerta de presupuesto {detalle}: avisa por correo, no corta el gasto")
+        else:
+            ctx.escribir(f"  ✗ No pude crear la alerta de presupuesto ({detalle}).")
+            ctx.escribir("    No es obligatoria. Si la quieres, créala en "
+                         "https://console.cloud.google.com/billing/budgets")
+    if validar.error_region(ctx.env.get("GCP_REGION") or ""):
+        ctx.env.set("GCP_REGION", DEFECTO_REGION)
+    ctx.escribir(f"  Región: {ctx.env.get('GCP_REGION')} (entra en la capa gratuita; para usar otra, "
+                 "cambia GCP_REGION en el .env antes de instalar)")
 
-    _comprobar(ctx, "el proyecto", preguntar, lambda p: validar.probar_proyecto(p, ctx.ej))
-    _valor(ctx, "GCP_REGION", "Región de Google Cloud (us-central1 entra en la capa gratuita)",
-           defecto=DEFECTO_REGION, revisar=validar.error_region,
-           normalizar=lambda v: v.strip().lower())
+
+def elegir_proyecto(ctx: Contexto) -> str:
+    """El proyecto del motor: el que ya está en el .env, uno que la persona creó,
+    o uno nuevo que crea el instalador (lo que pasa si solo presiona Enter)."""
+    c = ctx.env.get("CURSO").lower()
+    proyecto = ctx.env.get("GCP_PROYECTO")
+    if proyecto and not validar.error_proyecto(proyecto):
+        ctx.escribir(f"  Id del proyecto de Google Cloud: {proyecto}")
+    else:
+        proyecto = ""
+        ctx.escribir("  El motor va en un proyecto de Google Cloud solo para este curso. Si ya")
+        ctx.escribir("  creaste uno, escribe su id; si no, presiona Enter y lo creo.")
+    sugerido = f"{c}-cursos"
+    while True:
+        if not proyecto:
+            proyecto = ctx.preg.pedir("Id del proyecto de Google Cloud", defecto=sugerido).strip().lower()
+            error = validar.error_proyecto(proyecto)
+            if error:
+                ctx.escribir(f"  ✗ {error}")
+                proyecto = ""
+                continue
+        if gcp.proyecto_existe(ctx.ej, proyecto):
+            ctx.escribir(f"  ✓ el proyecto {proyecto} existe")
+            break
+        ok, motivo = gcp.crear_proyecto(ctx.ej, proyecto, f"{c.upper()} cursos")
+        if ok:
+            ctx.escribir(f"  + proyecto {proyecto}")
+            break
+        # El id es único entre todos los proyectos de Google: puede ser de otra persona.
+        ctx.escribir(f"  ✗ Google no creó el proyecto {proyecto} ({motivo or 'sin detalle'}).")
+        sugerido = f"{c[:15]}-cursos-{secrets.token_hex(2)}"  # el id admite 30 caracteres
+        proyecto = ""
+    ctx.env.set("GCP_PROYECTO", proyecto)
+    return proyecto
+
+
+def activar_facturacion(ctx: Contexto, proyecto: str) -> None:
+    """Vincula el proyecto a la cuenta de facturación. Crear esa cuenta (con la
+    tarjeta) es lo único que queda para el navegador."""
+    while not gcp.facturacion_activa(ctx.ej, proyecto):
+        cuentas, error = gcp.cuentas_facturacion(ctx.ej)
+        if cuentas is None:
+            # Que gcloud falle no quiere decir que no haya cuentas: no se manda a crear otra.
+            ctx.escribir(f"  ✗ No pude listar las cuentas de facturación ({error or 'sin detalle'}).")
+            ctx.escribir("    Su id está en console.cloud.google.com/billing (tiene la forma XXXXXX-XXXXXX-XXXXXX).")
+            r = ctx.preg.pedir("Id de la cuenta de facturación (Enter para volver a intentar)").strip().upper()
+            if not r:
+                continue
+            if not gcp.ID_FACTURACION.match(r):
+                ctx.escribir("  ✗ El id tiene tres grupos de 6 letras o números separados por guiones.")
+                continue
+            cuentas = [(r, "")]
+        if not cuentas:
+            ctx.escribir("  Google Cloud pide una cuenta de facturación con tarjeta, aunque el uso de un")
+            ctx.escribir("  curso quede dentro de la capa gratuita. Créala con la cuenta del curso en")
+            ctx.escribir(f"  {gcp.ENLACE_CREAR_FACTURACION}")
+            ctx.preg.esperar("Presiona Enter cuando esté creada")
+            continue
+        if len(cuentas) == 1:
+            cuenta, nombre = cuentas[0]
+        else:
+            ctx.escribir("  Hay varias cuentas de facturación:")
+            for i, (cid, cnombre) in enumerate(cuentas, 1):
+                ctx.escribir(f"    {i}. {cnombre} ({cid})")
+            r = ctx.preg.pedir("¿Con cuál se paga este curso? (el número)").strip()
+            if not (r.isdigit() and 1 <= int(r) <= len(cuentas)):
+                ctx.escribir(f"  ✗ Un número del 1 al {len(cuentas)}.")
+                continue
+            cuenta, nombre = cuentas[int(r) - 1]
+        ok, motivo = gcp.vincular_facturacion(ctx.ej, proyecto, cuenta)
+        if ok:
+            ctx.escribir(f"  + facturación: {proyecto} quedó con la cuenta «{nombre or cuenta}»")
+            if not ctx.ej.simular and not gcp.facturacion_activa(ctx.ej, proyecto):
+                # Sin esta salida, una consulta que falla volvería a vincular sin fin.
+                ctx.escribir("  No pude confirmar que la facturación quedó activa; sigo. Si el motor")
+                ctx.escribir("  no se puede construir, revísala en console.cloud.google.com/billing.")
+            return
+        ctx.escribir(f"  ✗ No pude vincular la facturación ({motivo or 'sin detalle'}). Vincúlala en")
+        ctx.escribir(f"    https://console.cloud.google.com/billing/linkedaccount?project={proyecto}")
+        ctx.preg.esperar("Presiona Enter cuando esté vinculada")
+    ctx.escribir(f"  ✓ {proyecto} tiene la facturación activada")
 
 
 def preguntar_equipo(ctx: Contexto) -> list[str]:
@@ -221,19 +391,41 @@ def tokens_internos(ctx: Contexto) -> None:
 def revisar_programas(ctx: Contexto, git: bool = False) -> None:
     paso("Revisando los programas", ctx.escribir)
     r = ctx.ej.correr(["node", "--version"], lectura=True, puede_fallar=True, simulado="v22.0.0")
-    if not r.ok:
-        raise Falla("Falta Node.js 22 o más nuevo. En Cloud Shell: nvm install 22")
-    try:
-        mayor = int(r.salida.strip().lstrip("v").split(".")[0])
-    except ValueError:
-        mayor = 0
-    if mayor < 22:
-        raise Falla(f"Node.js {r.salida.strip()} es muy antiguo para wrangler (pide 22 o más). "
-                    "En Cloud Shell: nvm install 22 && nvm use 22, y corre de nuevo.")
+    if _version_mayor(r.salida if r.ok else "") < 22:
+        antes = r.salida.strip() if r.ok else "sin Node"
+        ctx.escribir(f"  Node.js {antes}: wrangler pide 22 o más. Lo instalo con nvm (un minuto)...")
+        r = instalar_node_22(ctx)
+        if _version_mayor(r.salida if r.ok else "") < 22:
+            raise Falla("No pude instalar Node.js 22. En Cloud Shell: nvm install 22 && nvm use 22, "
+                        "y corre de nuevo.")
+        ctx.escribir(f"  + Node {r.salida.strip()}, instalado con nvm")
     for programa in (["npx", "--version"], ["gcloud", "--version"]) + ((["git", "--version"],) if git else ()):
         if not ctx.ej.correr(programa, lectura=True, puede_fallar=True, simulado="ok").ok:
             raise Falla(f"Falta {programa[0]}. Cloud Shell lo trae; si corres en otro equipo, instálalo.")
     ctx.escribir(f"  ✓ Python {sys.version.split()[0]}, Node {r.salida.strip()}, npx y gcloud")
+
+
+def _version_mayor(texto: str) -> int:
+    try:
+        return int(texto.strip().lstrip("v").split(".")[0])
+    except ValueError:
+        return 0
+
+
+def instalar_node_22(ctx: Contexto):
+    """Instala Node 22 con nvm, que Cloud Shell trae, y lo pone primero en el PATH
+    de este proceso: así npx y wrangler lo usan sin abrir otra terminal. Devuelve
+    el resultado de `node --version` ya con ese PATH."""
+    carpetas = [os.environ.get("NVM_DIR", ""), str(Path.home() / ".nvm"), "/usr/local/nvm"]
+    nvm = next((d for d in carpetas if d and (Path(d) / "nvm.sh").exists()), None)
+    if not nvm or ctx.ej.simular:
+        return ctx.ej.correr(["node", "--version"], lectura=True, puede_fallar=True, simulado="v22.0.0")
+    r = ctx.ej.correr(["bash", "-c", f'. "{nvm}/nvm.sh" && nvm install 22 >&2 '
+                                     "&& nvm alias default 22 >&2 && nvm which 22"], puede_fallar=True)
+    ruta = r.salida.strip().splitlines()[-1] if r.ok and r.salida.strip() else ""
+    if ruta:
+        os.environ["PATH"] = str(Path(ruta).parent) + os.pathsep + os.environ.get("PATH", "")
+    return ctx.ej.correr(["node", "--version"], lectura=True, puede_fallar=True)
 
 
 def dependencias_web(ctx: Contexto, siempre: bool = False) -> None:
@@ -280,19 +472,25 @@ def preparar_cloudflare(ctx: Contexto, cf: Cloudflare) -> None:
     paso("Cloudflare: dirección del sitio, base de datos y archivos", ctx.escribir)
     sub = cf.subdominio()
     if not sub:
-        ctx.escribir("  La cuenta todavía no tiene un subdominio de workers.dev. Es parte de la")
-        ctx.escribir(f"  dirección del sitio: https://{c}.<subdominio>.workers.dev")
-        while True:
-            pedido = ctx.preg.pedir("Subdominio (minúsculas, números y guiones)",
-                                    defecto=f"{c}-cursos").strip().lower()
-            if not validar.SUBDOMINIO.match(pedido):
-                ctx.escribir("  ✗ Solo minúsculas, números y guiones.")
-                continue
-            ok, detalle = cf.registrar_subdominio(pedido)
-            if ok:
-                sub = pedido
-                break
-            ctx.escribir(f"  ✗ Cloudflare no lo aceptó ({detalle}). Prueba con otro.")
+        # La cuenta es del curso: el subdominio sale del código, sin preguntar.
+        # Solo si Cloudflare lo rechaza (es único entre todas las cuentas) se pide otro.
+        ok, detalle = cf.registrar_subdominio(f"{c}-cursos")
+        if ok:
+            sub = f"{c}-cursos"
+        else:
+            ctx.escribir(f"  ✗ Cloudflare no aceptó el subdominio {c}-cursos ({detalle}). Es parte")
+            ctx.escribir(f"  de la dirección del sitio: https://{c}.<subdominio>.workers.dev")
+    while not sub:
+        pedido = ctx.preg.pedir("Subdominio (minúsculas, números y guiones)",
+                                defecto=f"{c}-cursos-{secrets.token_hex(2)}").strip().lower()
+        if not validar.SUBDOMINIO.match(pedido):
+            ctx.escribir("  ✗ Solo minúsculas, números y guiones.")
+            continue
+        ok, detalle = cf.registrar_subdominio(pedido)
+        if ok:
+            sub = pedido
+            break
+        ctx.escribir(f"  ✗ Cloudflare no lo aceptó ({detalle}). Prueba con otro.")
     web_url = f"https://{c}.{sub}.workers.dev"
     ctx.env.set("WEB_URL", web_url)
     ctx.escribir(f"  ✓ el sitio quedará en {web_url}")
@@ -392,15 +590,18 @@ def instalar(ctx: Contexto, args) -> int:
     ctx.escribir(f"Motor:   {ctx.env.get('MOTOR_URL')}")
     ctx.escribir(f"Entran:  {', '.join(correos)}")
     m = _motor(ctx)
-    gcp.explicar_cuenta_por_defecto(m.proyecto, gcp.numero_proyecto(ctx.ej, m.proyecto), ctx.escribir)
-    ctx.escribir("\nLo que sigue:")
-    ctx.escribir("  1. Entrar al sitio (llega un código al correo), abrir Configuración y crear")
-    ctx.escribir("     el semestre con «Nuevo semestre…»: queda activo.")
+    numero = gcp.numero_proyecto(ctx.ej, m.proyecto)
+    gcp.explicar_cuenta_por_defecto(m.proyecto, numero, ctx.escribir,
+                                    gcp.roles_que_sobran(ctx.ej, m.proyecto, numero))
+    ctx.escribir("\nLo que sigue, en el sitio:")
+    ctx.escribir("  1. Entrar (llega un código al correo), abrir Configuración y crear el semestre")
+    ctx.escribir("     con «Nuevo semestre…»: queda activo.")
     ctx.escribir("  2. Subir la lista de alumnos (columnas Nombre y Correo) y las preguntas.")
     ctx.escribir("  3. Revisar los prompts: ahí está la política de corrección del curso.")
     ctx.escribir("  4. Probar en modo prueba antes del primer envío real.")
     ctx.escribir(f"  5. La tutoría diaria de las 18:00 quedó apagada: se prende en {validar.PARAMETROS}.")
-    ctx.escribir("  6. Crear una alerta de presupuesto en console.cloud.google.com/billing.")
+    if not ctx.env.get("GCP_PRESUPUESTO"):
+        ctx.escribir("  6. Crear una alerta de presupuesto en console.cloud.google.com/billing/budgets.")
     return 0
 
 

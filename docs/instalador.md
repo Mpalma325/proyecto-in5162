@@ -31,14 +31,29 @@ El estado vive en el `.env` de la raíz, el mismo que usan la app y el motor. Ca
 
 | Dato | Prueba (sin efectos, salvo el token de OpenAI) |
 |---|---|
-| Código, nombre del curso y profesor | Formato. Rechaza `in5162`, que ya está montado a mano. |
+| Código, nombre del curso y firma | Formato. Rechaza `in5162`, que ya está montado a mano. |
 | Gmail y contraseña de aplicación | SMTP a `smtp.gmail.com:587`, STARTTLS, login y QUIT; después IMAP a `imap.gmail.com:993` con SSL, login y LOGOUT. No manda ni lee nada. El mensaje dice cuál de los dos falló: un Workspace puede aceptar SMTP con IMAP desactivado. |
 | Clave de OpenAI | `POST /v1/chat/completions` al modelo por defecto con `max_completion_tokens: 1`. `GET /v1/models` responde 200 aunque la cuenta no tenga saldo; esta llamada no. Traduce `insufficient_quota` y `billing_not_active`, 401, permisos restringidos, 429, `model_not_found` y 403 a qué hacer. |
-| Account ID y token de Cloudflare | `GET /user/tokens/verify` (o el de tokens de cuenta) y un GET por permiso: Workers Scripts, D1, R2, Access Apps y Access Organizations, todos Edit. Detecta R2 o Zero Trust sin activar. |
-| Proyecto de Google Cloud y región | `gcloud projects describe` y `gcloud billing projects describe`. Región por defecto `us-central1`. |
+| Token de Cloudflare | `GET /user/tokens/verify` (o el de tokens de cuenta, si ya hay una cuenta en el `.env`) antes de buscar la cuenta; después un GET por permiso: Workers Scripts, D1, R2, Access Apps y Access Organizations, todos Edit. Detecta R2 o Zero Trust sin activar. |
+| Proyecto de Google Cloud | No se prueba: se crea o se usa el que se escribe (ver abajo). |
 | Correos del equipo | Formato. |
 
-Si la prueba no puede concluir (sin red, `gcloud billing` sin permiso), pregunta si seguir igual.
+Si la prueba no puede concluir (sin red, Cloudflare con un 5xx), pregunta si seguir igual.
+
+## Lo que hace solo y antes era a mano
+
+La meta es que la persona solo cree las cuentas (Gmail con verificación en dos pasos, OpenAI con saldo, Cloudflare, y la consola y la cuenta de facturación de Google Cloud) y corra el instalador.
+
+- **Claves con enlace.** Antes de cada clave el instalador muestra la página donde se crea: `myaccount.google.com/apppasswords`, `platform.openai.com/api-keys` y la de saldo. El token de Cloudflare sale de una plantilla por URL (`validar.enlace_token_cf`): `dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=...&accountId=*&zoneId=all&name=...`, con las claves `workers_scripts`, `d1`, `workers_r2`, `access` y `access_acct` en Edit. Las claves se confirmaron el 21/11/2026 contra la página «API token template URLs» de la documentación de Cloudflare. En los tokens de usuario una clave que el panel no reconoce se descarta sin aviso, así que `probar_cloudflare` sigue revisando los cinco permisos. El enlace se vuelve a mostrar si el token no se reconoce o le faltan permisos.
+- **Cuenta de Cloudflare.** `GET /accounts?per_page=50` con el token (`validar.cuentas_cf`): con una cuenta la usa, con varias da a elegir y, si la API falla, pregunta el Account ID. Wrangler usa el mismo `GET /accounts` cuando el token no tiene permiso de membresías, así que no hace falta un permiso más.
+- **Zero Trust.** `POST /accounts/{id}/access/organizations` con `auth_domain` `<curso>.cloudflareaccess.com`, después `<curso>-curso` y uno al azar (`Cloudflare.crear_zero_trust`). Si los tres fallan, lee la organización por si ya existía; si tampoco, da el enlace a `one.dash.cloudflare.com/{id}/` y espera Enter.
+- **R2.** No tiene API para activarse (pide aceptar condiciones y a veces un medio de pago): da el enlace a `dash.cloudflare.com/{id}/r2/overview` y espera Enter.
+- **Proyecto.** Enter crea `<curso>-cursos` con `gcloud projects create`. El id es único en todo Google: si lo rechaza, propone `<curso, hasta 15>-cursos-<4 hex>`. Un proyecto existente se acepta si `lifecycleState` no es `DELETE_*`.
+- **Facturación.** `gcloud billing accounts list --filter=open=true`: sin cuentas da el enlace para crearla y espera; con una la vincula (`billing projects link`); con varias da a elegir. Si `list` falla, no lo toma como «no hay cuentas»: muestra el error y deja escribir el id.
+- **Presupuesto.** Habilita `billingbudgets.googleapis.com` y crea «`<CURSO>` motor» sobre el proyecto, en la moneda de la cuenta (`currencyCode`): 1000 CLP, 1 USD o 1 EUR, con avisos al 50 % y al 100 %. Con otra moneda no lo crea. Si sale bien anota `GCP_PRESUPUESTO=si`; si no, la instalación sigue y el resumen final lo recuerda.
+- **Región.** No se pregunta: `us-central1`, salvo que el `.env` traiga otra válida en `GCP_REGION`.
+- **Node.** Si `node --version` es menor que 22, instala la 22 con el `nvm.sh` de `NVM_DIR`, `~/.nvm` o `/usr/local/nvm`, la deja como `default` y antepone su carpeta al `PATH` del proceso, para que `npx` y wrangler la usen sin abrir otra terminal.
+- **Subdominio de workers.dev.** Registra `<curso>-cursos` sin preguntar; solo si Cloudflare lo rechaza pide otro.
 
 ## Qué crea, en orden
 
@@ -51,7 +66,7 @@ Si la prueba no puede concluir (sin red, `gcloud billing` sin permiso), pregunta
 7. `wrangler deploy --config wrangler.<curso>.toml --secrets-file <temporal>`. El archivo temporal lleva `TOKEN_MOTOR` y `TOKEN_WEB`, queda con permisos 600 y se borra al terminar.
 8. La plantilla de semestre a R2 por la API del sitio (`PUT /api/motor/archivo/_template/...` con `If-None-Match: *`). Solo sube lo que falta, así que `actualizar` no pisa los prompts que el curso ya editó.
 
-Al final muestra, sin correrlos, los comandos para quitarle a la cuenta de servicio por defecto (`<número>-compute@developer.gserviceaccount.com`) los roles `secretmanager.secretAccessor` y `cloudtasks.enqueuer`. No los corre porque no sabe qué más usa esa cuenta en el proyecto.
+Al final muestra, sin correrlos, los comandos para quitarle a la cuenta de servicio por defecto (`<número>-compute@developer.gserviceaccount.com`) los roles `secretmanager.secretAccessor` y `cloudtasks.enqueuer`, solo los que de verdad tiene según `gcloud projects get-iam-policy` (si no puede leer la política, muestra los dos). En un proyecto creado por el instalador no tiene ninguno y el párrafo no aparece. No los corre porque no sabe qué más usa esa cuenta en el proyecto.
 
 ## Decisiones
 
@@ -100,9 +115,12 @@ El último comando debe responder que no hay migraciones pendientes. Si se olvid
 
 Nada de esto se corrió contra cuentas reales. Pendiente de una primera instalación de prueba:
 
-- Que Cloud Shell traiga Node 22 o más (wrangler 4.136 lo exige). Si no, el instalador sugiere `nvm install 22`.
-- Los GET que prueban los permisos del token de Cloudflare, en especial con tokens de cuenta, y el `GET /accounts` de respaldo en `acceso.mjs`.
+- Qué Node trae Cloud Shell y dónde deja nvm (wrangler 4.136 exige 22). Si la instalación con nvm falla, el instalador pide `nvm install 22 && nvm use 22`.
+- El enlace del token abierto en el panel real: que aparezcan las cinco filas marcadas.
+- Los GET que prueban los permisos del token de Cloudflare, en especial con tokens de cuenta, y el `GET /accounts` con un token creado desde el enlace (aquí y en `acceso.mjs`).
+- El `POST /access/organizations` en una cuenta nueva, sin haber elegido el plan Free en el panel.
 - El registro del subdominio de workers.dev por API con un token limitado a esos permisos.
+- `gcloud projects create` con una cuenta nueva (condiciones del servicio, cuota de proyectos), `billing projects link` y `billing budgets create` con `--billing-project` y la moneda de la cuenta.
 - `gcloud billing projects describe` en un proyecto recién creado, sin el rol de facturación.
 - Una organización con *Domain Restricted Sharing* impide `--allow-unauthenticated`. Las cuentas universitarias de Google Workspace pueden tenerla.
 - La espera de 15 segundos después de crear la cuenta de servicio, y los permisos por secreto y por cola hechos antes del primer `run deploy`.

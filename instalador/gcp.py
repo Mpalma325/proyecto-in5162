@@ -10,6 +10,7 @@ Cada paso revisa si ya está hecho, así que se puede correr de nuevo.
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 
@@ -124,20 +125,134 @@ def numero_proyecto(ej: Ejecutor, proyecto: str) -> str:
     return numero
 
 
-def comandos_cuenta_por_defecto(proyecto: str, numero: str) -> list[str]:
+# ---------------------------------------------------------------- proyecto y facturación
+# Lo que antes se hacía a mano en console.cloud.google.com. Solo la cuenta de
+# facturación (pide una tarjeta) sigue siendo del navegador.
+
+ENLACE_CREAR_FACTURACION = "https://console.cloud.google.com/billing/create"
+ID_FACTURACION = re.compile(r"^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$")
+# La alerta de presupuesto, en la moneda de la cuenta de facturación. Avisa por
+# correo; no corta el gasto. Con otra moneda no se crea: el monto tendría que
+# elegirlo alguien.
+MONTO_PRESUPUESTO = {"CLP": "1000", "USD": "1", "EUR": "1"}
+
+
+def proyecto_existe(ej: Ejecutor, proyecto: str) -> bool:
+    """Si el proyecto existe y no está en camino a borrarse (un proyecto
+    borrado sigue respondiendo a describe durante 30 días)."""
+    r = ej.correr(_g("projects", "describe", proyecto, "--format=value(lifecycleState)"),
+                  lectura=True, puede_fallar=True)  # al simular no existe: se muestra cómo se crea
+    return r.ok and "DELETE" not in r.salida
+
+
+def crear_proyecto(ej: Ejecutor, proyecto: str, nombre: str) -> tuple[bool, str]:
+    r = ej.correr(_g("projects", "create", proyecto, f"--name={nombre}", "--quiet"), puede_fallar=True)
+    return r.ok, (r.error or r.salida).strip()[-300:]
+
+
+def facturacion_activa(ej: Ejecutor, proyecto: str) -> bool:
+    r = ej.correr(_g("billing", "projects", "describe", proyecto, "--format=value(billingEnabled)"),
+                  lectura=True, puede_fallar=True)
+    return r.ok and r.salida.strip() == "True"
+
+
+def cuentas_facturacion(ej: Ejecutor) -> tuple[list[tuple[str, str]] | None, str]:
+    """Las cuentas de facturación abiertas que ve la sesión, [(id, nombre)], y
+    el error. None si gcloud falló: no es lo mismo que no tener cuentas."""
+    r = ej.correr(_g("billing", "accounts", "list", "--filter=open=true",
+                     "--format=value(name.basename(),displayName)"), lectura=True, puede_fallar=True,
+                  simulado="000000-AAAAAA-BBBBBB\tMi cuenta de facturación")
+    if not r.ok:
+        return None, (r.error or r.salida).strip()[-300:]
+    cuentas = []
+    for linea in r.salida.splitlines():
+        partes = linea.split("\t", 1)
+        if partes[0].strip():
+            cuentas.append((partes[0].strip(), partes[1].strip() if len(partes) > 1 else ""))
+    return cuentas, ""
+
+
+def vincular_facturacion(ej: Ejecutor, proyecto: str, cuenta: str) -> tuple[bool, str]:
+    r = ej.correr(_g("billing", "projects", "link", proyecto, f"--billing-account={cuenta}"),
+                  puede_fallar=True)
+    return r.ok, (r.error or r.salida).strip()[-300:]
+
+
+def crear_presupuesto(ej: Ejecutor, proyecto: str, curso: str) -> tuple[bool, str]:
+    """Una alerta de presupuesto baja sobre el proyecto, si no hay una ya.
+
+    Devuelve (ok, detalle). No es obligatoria: si falla, la instalación sigue.
+    """
+    r = ej.correr(_g("billing", "projects", "describe", proyecto, "--format=value(billingAccountName)"),
+                  lectura=True, puede_fallar=True, simulado="billingAccounts/000000-AAAAAA-BBBBBB")
+    cuenta = r.salida.strip().rsplit("/", 1)[-1] if r.ok else ""
+    if not cuenta:
+        return False, "no pude leer la cuenta de facturación del proyecto"
+    # La API de presupuestos se cobra (en cuota, no en dinero) al proyecto del curso.
+    ej.correr(_g("services", "enable", "billingbudgets.googleapis.com", "--project", proyecto),
+              puede_fallar=True)
+    nombre = f"{curso.upper()} motor"
+    lista = ej.correr(_g("billing", "budgets", "list", f"--billing-account={cuenta}",
+                         f"--billing-project={proyecto}", "--format=value(displayName)"),
+                      lectura=True, puede_fallar=True, simulado="")
+    if lista.ok and nombre in lista.salida.splitlines():
+        return True, f"«{nombre}» ya existía"
+    moneda = ej.correr(_g("billing", "accounts", "describe", cuenta, "--format=value(currencyCode)"),
+                       lectura=True, puede_fallar=True, simulado="USD").salida.strip().upper()
+    monto = MONTO_PRESUPUESTO.get(moneda)
+    if not monto:
+        return False, f"la cuenta cobra en {moneda or 'una moneda que no pude leer'}; el monto lo eliges tú"
+    creado = ej.correr(_g("billing", "budgets", "create", f"--billing-account={cuenta}",
+                          f"--billing-project={proyecto}", f"--display-name={nombre}",
+                          f"--budget-amount={monto}{moneda}", f"--filter-projects=projects/{proyecto}",
+                          "--threshold-rule=percent=0.5", "--threshold-rule=percent=1.0"),
+                       puede_fallar=True)
+    if creado.ok:
+        return True, f"«{nombre}», {monto} {moneda}".rstrip()
+    return False, (creado.error or creado.salida).strip()[-300:]
+
+
+# ---------------------------------------------------------------- la cuenta por defecto
+
+ROLES_QUE_SOBRAN = ("roles/secretmanager.secretAccessor", "roles/cloudtasks.enqueuer")
+
+
+def roles_que_sobran(ej: Ejecutor, proyecto: str, numero: str) -> list[str]:
+    """Cuáles de ROLES_QUE_SOBRAN tiene la cuenta por defecto del proyecto. En un
+    proyecto nuevo, ninguno: el instalador nunca se los da. Si no se puede leer
+    la política, se muestran los dos, como antes."""
+    r = ej.correr(_g("projects", "get-iam-policy", proyecto, "--format=json"), lectura=True,
+                  puede_fallar=True, simulado='{"bindings": []}')
+    try:
+        politica = json.loads(r.salida) if r.ok else None
+    except json.JSONDecodeError:
+        politica = None
+    if not isinstance(politica, dict):
+        return list(ROLES_QUE_SOBRAN)
+    miembro = f"serviceAccount:{numero}-compute@developer.gserviceaccount.com"
+    tiene = {b.get("role") for b in politica.get("bindings") or [] if miembro in (b.get("members") or [])}
+    return [rol for rol in ROLES_QUE_SOBRAN if rol in tiene]
+
+
+def comandos_cuenta_por_defecto(proyecto: str, numero: str,
+                                roles: tuple[str, ...] | list[str] = ROLES_QUE_SOBRAN) -> list[str]:
     cuenta = f"{numero}-compute@developer.gserviceaccount.com"
     return [f"gcloud projects remove-iam-policy-binding {proyecto} --member "
             f"serviceAccount:{cuenta} --role {rol} --condition None"
-            for rol in ("roles/secretmanager.secretAccessor", "roles/cloudtasks.enqueuer")]
+            for rol in roles]
 
 
-def explicar_cuenta_por_defecto(proyecto: str, numero: str, escribir=print) -> None:
-    """Se muestra, no se corre: otro servicio del proyecto podría depender de esos roles."""
+def explicar_cuenta_por_defecto(proyecto: str, numero: str, escribir=print,
+                                roles: tuple[str, ...] | list[str] = ROLES_QUE_SOBRAN) -> None:
+    """Se muestra, no se corre: otro servicio del proyecto podría depender de esos roles.
+    Sin roles que sobren (un proyecto nuevo), no hay nada que decir."""
+    if not roles:
+        return
     escribir("\nEl motor corre con su propia cuenta de servicio, que solo lee sus 5 secretos y")
     escribir("crea tareas en sus 2 colas. La cuenta por defecto del proyecto")
     escribir(f"({numero}-compute@developer.gserviceaccount.com) no los necesita. Si nada más")
     escribir("en este proyecto la usa para leer secretos o crear tareas, quítale esos roles:")
-    for c in comandos_cuenta_por_defecto(proyecto, numero):
+    for c in comandos_cuenta_por_defecto(proyecto, numero, roles):
         escribir(f"  {c}")
     escribir("No los quito yo porque no sé qué más hay en el proyecto. cloudbuild.builds.builder")
     escribir("se queda: con ella se construye el contenedor. Si la cuenta por defecto tiene")

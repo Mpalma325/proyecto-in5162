@@ -1,6 +1,6 @@
 # 3. Instalar
 
-Necesitas la hoja de datos completa de la página 2. Usa la misma ventana del navegador donde está abierta la cuenta del curso: Cloud Shell trabaja con la cuenta de Google que tenga la sesión abierta, y el proyecto tiene que ser de esa cuenta.
+Necesitas las cuatro cuentas de la página 2, con la sesión iniciada en la misma ventana del navegador. Cloud Shell trabaja con la cuenta de Google que tenga la sesión abierta, y el proyecto de Google Cloud queda a nombre de esa cuenta. Las claves se crean en esa misma ventana a medida que el instalador las pide.
 
 ## 3.1 Abrir Cloud Shell con el sistema
 
@@ -38,26 +38,26 @@ Escribe `ls instalar.py` y presiona Enter. La terminal debe responder `instalar.
 
 - Para pegar, usa Ctrl+V o clic derecho y «Pegar» (Paste).
 - Cada comando se ejecuta al presionar Enter.
+- Para abrir un enlace que muestra el instalador, haz clic en él con la tecla Ctrl presionada; se abre en otra pestaña de la misma ventana. Si no se abre, selecciónalo con el mouse, haz clic derecho, elige «Copiar» (Copy) y pégalo en una pestaña nueva.
 - Cuando el instalador pide una clave, lo que escribes o pegas no aparece en pantalla. Es lo normal: pega una sola vez y presiona Enter.
 - Ctrl+C detiene el instalador. Se puede volver a correr y retoma donde quedó.
 - Deja la pestaña abierta mientras dura la instalación. Si Cloud Shell se desconecta, vuelve a abrirlo, entra a la carpeta con `cd` y corre el mismo comando: el instalador retoma.
 
-## 3.2 Revisar la versión de Node
+## 3.2 Node.js
 
-**No verificado.** El instalador necesita Node.js 22 o más nuevo, y no se ha comprobado qué versión trae Cloud Shell. Revísalo antes de empezar:
+El instalador necesita Node.js 22 o más nuevo. Si Cloud Shell trae uno más antiguo, el instalador instala la versión 22 con nvm, el programa de versiones de Node que trae Cloud Shell, y muestra algo así:
 
 ```
-node --version
+  Node.js v20.19.0: wrangler pide 22 o más. Lo instalo con nvm (un minuto)...
+  + Node v22.12.0, instalado con nvm
 ```
 
-Si la respuesta empieza con `v22`, `v23` o un número mayor, sigue a 3.3. Si empieza con un número menor (por ejemplo `v20.18.0`), escribe:
+**No verificado.** No se ha comprobado qué versión de Node trae Cloud Shell ni dónde guarda nvm. Si el instalador responde `No pude instalar Node.js 22`, escribe estas dos líneas y corre de nuevo el instalador:
 
 ```
 nvm install 22
 nvm use 22
 ```
-
-y comprueba con `node --version` que ahora diga `v22` o más. Si otro día el instalador avisa que Node es muy antiguo, repite estos dos comandos.
 
 ## 3.3 Correr el instalador
 
@@ -85,7 +85,7 @@ Los números de versión pueden ser otros. Cada etapa empieza con una línea `==
 
 El instalador pregunta en este orden y comprueba cada dato apenas lo escribes. Cada respuesta queda guardada en el archivo `.env` de la carpeta del sistema: si vuelves a correr el instalador, no pregunta de nuevo lo que ya está bien, solo lo muestra (las claves aparecen como `(ya guardada)`).
 
-Cuando una pregunta trae un valor entre corchetes, como `[us-central1]`, presionar Enter sin escribir nada acepta ese valor.
+Cuando una pregunta trae un valor entre corchetes, como `[abc123-cursos]`, presionar Enter sin escribir nada acepta ese valor.
 
 ### El curso
 
@@ -112,11 +112,14 @@ Enter deja la firma que aparece entre corchetes: «Equipo» y el código del cur
 
 ```
 === El correo del curso (manda las preguntas y recibe las respuestas)
+  La contraseña de aplicación se crea en https://myaccount.google.com/apppasswords
+  con la sesión del correo del curso (pide la verificación en dos pasos activada).
+  Ponle de nombre «Curso ABC123» y copia las 16 letras.
 Correo del curso (Gmail o Google Workspace):
 Contraseña de aplicación de ese correo (las 16 letras; los espacios no importan):
 ```
 
-Escribe el correo y pega la contraseña de aplicación. El instalador inicia sesión en los dos servidores de Gmail que usa el sistema, el de envío (SMTP) y el de lectura del buzón (IMAP), y sale sin mandar ni leer ningún correo. Si funciona, responde:
+Escribe el correo. Abre el enlace, crea la contraseña de aplicación (página 2, sección 2.1) y pégala. El instalador inicia sesión en los dos servidores de Gmail que usa el sistema, el de envío (SMTP) y el de lectura del buzón (IMAP), y sale sin mandar ni leer ningún correo. Si funciona, responde:
 
 ```
   ✓ curso.abc123@gmail.com inició sesión en smtp.gmail.com (envío) y en imap.gmail.com (lectura).
@@ -128,10 +131,12 @@ Si Gmail rechaza los datos, el instalador dice en cuál de los dos servidores fa
 
 ```
 === OpenAI (corrige las respuestas)
+  La clave se crea en https://platform.openai.com/api-keys («Create new secret key»).
+  La cuenta necesita saldo: https://platform.openai.com/settings/organization/billing
 Clave de la API de OpenAI (sk-...):
 ```
 
-Pega la clave. El instalador le pide al modelo una respuesta de 1 token, que gasta una fracción de centavo del saldo. Así comprueba que la clave sirve y que la cuenta tiene saldo. Si funciona, responde:
+Abre el primer enlace, crea la clave (página 2, sección 2.2) y pégala. El instalador le pide al modelo una respuesta de 1 token, que gasta una fracción de centavo del saldo. Así comprueba que la clave sirve y que la cuenta tiene saldo. Si funciona, responde:
 
 ```
   ✓ La clave de OpenAI sirve y la cuenta tiene saldo (una respuesta de 1 token de gpt-5.4-mini).
@@ -145,17 +150,33 @@ También puede responder `✓ La clave sirve, pero la cuenta no tiene el modelo 
 
 ```
 === Cloudflare (el sitio, la base de datos y quién entra)
-Account ID de Cloudflare:
+  Abre este enlace con la sesión de Cloudflare del curso iniciada. Es el
+  formulario del token con los cinco permisos ya marcados:
+  https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=...
+  Baja hasta el final, haz clic en «Continue to summary», luego en
+  «Create Token», y copia el token (Cloudflare lo muestra una sola vez).
 Token de la API de Cloudflare:
 ```
 
-Pega el Account ID y luego el token. El instalador revisa el token, la cuenta y los cinco permisos, y que R2 y Zero Trust estén activados. Si todo está bien, responde:
+Abre el enlace, crea el token (página 2, sección 2.3) y pégalo. Desde ahí el instalador sigue solo:
 
 ```
+  ✓ cuenta de Cloudflare: Curso.abc123@gmail.com's Account (0123456789abcdef0123456789abcdef)
+  + Zero Trust activado: el equipo inicia sesión en abc123.cloudflareaccess.com
   ✓ El token de Cloudflare sirve y tiene los permisos que hacen falta.
 ```
 
-Si responde que falta activar R2 o Zero Trust, actívalo en el navegador (página 2), vuelve a la terminal y presiona Enter dos veces: el instalador deja los mismos datos y los revisa de nuevo. Si faltan permisos, agrégalos al token como dice la página 6 y haz lo mismo.
+La primera línea es la cuenta que encontró con el token; el nombre lo pone Cloudflare. La segunda aparece si Zero Trust no estaba activado y el instalador lo activó. El nombre del equipo sale del código del curso; si ya lo usa otra cuenta de Cloudflare, el instalador prueba con `abc123-curso` y luego con uno al azar. La dirección que muestra es donde el equipo docente inicia sesión.
+
+Otras cosas que pueden pasar en este paso:
+
+- Si Cloudflare no reconoce el token, el instalador responde `✗ Cloudflare no reconoce el token o no está activo...`, muestra de nuevo el enlace y vuelve a pedir el token. Suele pasar cuando el token se copió incompleto.
+- Si el token alcanza a más de una cuenta de Cloudflare, el instalador las muestra numeradas y pregunta `¿Cuál es la del curso? (el número)`.
+- Si no puede listar las cuentas, pregunta `Account ID de Cloudflare:`. Son 32 letras y números; están en la barra de direcciones de `dash.cloudflare.com`, justo después de `dash.cloudflare.com/`.
+- Si no puede activar Zero Trust, responde `✗ No pude activar Zero Trust desde aquí (...)`, muestra un enlace a `one.dash.cloudflare.com` y espera. Actívalo como dice la página 2 (2.3) y presiona Enter.
+- Si R2 no está activado, muestra el enlace y espera: `Falta activar R2, donde quedan los archivos de cada semestre...`. Actívalo como dice la página 2 (2.3) y presiona Enter.
+
+**No verificado.** La activación de Zero Trust desde el instalador no se ha probado en una cuenta nueva. Si Cloudflare exige elegir el plan en el panel antes, el instalador cae en el enlace del punto anterior.
 
 ### Google Cloud
 
@@ -164,25 +185,35 @@ Si responde que falta activar R2 o Zero Trust, actívalo en el navegador (págin
   ✓ gcloud con la sesión de curso.abc123@gmail.com
 ```
 
-Esta línea dice con qué cuenta de Google trabaja Cloud Shell. Tiene que ser la cuenta dueña del proyecto. Si muestra otra cuenta, presiona Ctrl+C, cierra Cloud Shell y vuelve a abrirlo desde una ventana privada donde solo esté abierta la cuenta del curso.
+Esta línea dice con qué cuenta de Google trabaja Cloud Shell. Tiene que ser la cuenta del curso, porque el proyecto queda a su nombre. Si muestra otra cuenta, presiona Ctrl+C, cierra Cloud Shell y vuelve a abrirlo desde una ventana privada donde solo esté abierta la cuenta del curso.
 
 Al llegar aquí, Cloud Shell puede abrir una ventana «Autorizar Cloud Shell» (Authorize Cloud Shell). Haz clic en «Autorizar».
 
 ```
-Id del proyecto de Google Cloud:
+  El motor va en un proyecto de Google Cloud solo para este curso. Si ya
+  creaste uno, escribe su id; si no, presiona Enter y lo creo.
+Id del proyecto de Google Cloud [abc123-cursos]:
 ```
 
-Escribe el ID del proyecto, por ejemplo `abc123-motor`. El instalador revisa que exista y que tenga la facturación activada:
+Presiona Enter. El instalador crea el proyecto, lo vincula a la cuenta de facturación y crea la alerta de presupuesto:
 
 ```
-  ✓ El proyecto abc123-motor existe y tiene la facturación activada.
+  + proyecto abc123-cursos
+  + facturación: abc123-cursos quedó con la cuenta «Mi cuenta de facturación»
+  + alerta de presupuesto «ABC123 motor», 1000 CLP: avisa por correo, no corta el gasto
+  Región: us-central1 (entra en la capa gratuita; para usar otra, cambia GCP_REGION en el .env antes de instalar)
 ```
 
-```
-Región de Google Cloud (us-central1 entra en la capa gratuita) [us-central1]:
-```
+El monto de la alerta va en la moneda de la cuenta de facturación: 1000 si es CLP, 1 si es USD o EUR. Con otra moneda el instalador no la crea y lo dice; en ese caso, o si la creación falla, la instalación sigue y el aviso final recuerda crearla a mano.
 
-Presiona Enter.
+Otras cosas que pueden pasar en este paso:
+
+- El id de un proyecto es único entre todos los proyectos de Google. Si `abc123-cursos` ya existe en otra cuenta, el instalador responde `✗ Google no creó el proyecto abc123-cursos (...)` y propone otro id con cuatro caracteres al final, por ejemplo `[abc123-cursos-7f3a]`. Presiona Enter.
+- Si la cuenta del curso no tiene una cuenta de facturación, el instalador muestra el enlace para crearla (`console.cloud.google.com/billing/create`) y espera. Créala como dice la página 2 (2.4) y presiona Enter.
+- Si hay más de una cuenta de facturación, las muestra numeradas y pregunta `¿Con cuál se paga este curso? (el número)`.
+- Si ya tenías un proyecto, escribe su id en vez de presionar Enter. El instalador lo usa y solo lo vincula a la facturación si no lo estaba.
+
+**No verificado.** Crear el proyecto, vincularlo y crear la alerta desde Cloud Shell no se ha probado con una cuenta nueva. Si el instalador muestra `✗ No pude vincular la facturación (...)`, da el enlace a la página del proyecto donde se vincula y espera a que presiones Enter.
 
 ### Quién puede entrar al sitio
 
@@ -211,23 +242,18 @@ Descarga lo que necesita el sitio para publicarse. Solo ocurre la primera vez.
 
 ```
 === Cloudflare: dirección del sitio, base de datos y archivos
-```
-
-Si la cuenta de Cloudflare todavía no tiene un subdominio de workers.dev, el instalador hace aquí su única pregunta extra:
-
-```
-  La cuenta todavía no tiene un subdominio de workers.dev. Es parte de la
-  dirección del sitio: https://abc123.<subdominio>.workers.dev
-Subdominio (minúsculas, números y guiones) [abc123-cursos]:
-```
-
-Presiona Enter para aceptar `abc123-cursos` o escribe otro nombre. El subdominio vale para toda la cuenta de Cloudflare y no se puede repetir entre cuentas: si otra cuenta ya lo usa, Cloudflare lo rechaza y el instalador pide otro. Luego muestra:
-
-```
   ✓ el sitio quedará en https://abc123.abc123-cursos.workers.dev
   + base D1 abc123
   + bucket abc123-semestres
 ```
+
+Si la cuenta de Cloudflare todavía no tiene un subdominio de workers.dev, el instalador registra `abc123-cursos`. El subdominio vale para toda la cuenta y no se puede repetir entre cuentas. Si otra cuenta ya lo usa, el instalador responde `✗ Cloudflare no aceptó el subdominio abc123-cursos (...)` y pregunta otro, con uno propuesto entre corchetes:
+
+```
+Subdominio (minúsculas, números y guiones) [abc123-cursos-7f3a]:
+```
+
+Presiona Enter o escribe otro nombre.
 
 **No verificado.** El registro del subdominio con un token limitado a los cinco permisos de la página 2 no se ha probado. Si el instalador responde `✗ Cloudflare no lo aceptó (...). Prueba con otro.` con todos los nombres que pruebas, presiona Ctrl+C y créalo desde el panel: en `dash.cloudflare.com`, abre «Workers & Pages» y, en la columna derecha, la opción para elegir o cambiar el subdominio («Subdomain»). Después corre de nuevo `python3 instalar.py`: encuentra el subdominio y no vuelve a preguntar.
 
@@ -248,7 +274,7 @@ La tutoría automática responde por correo, todos los días a las 18:00, las du
 ### El motor en Google Cloud
 
 ```
-=== Google Cloud: activando las APIs en abc123-motor
+=== Google Cloud: activando las APIs en abc123-cursos
 === Colas de trabajos
 === Secretos (Secret Manager)
 === Permisos
@@ -262,13 +288,15 @@ Activa los servicios de Google Cloud que usa el motor, crea las dos colas (`abc1
   ✓ motor en https://abc123-motor-xxxxxxxxxx-uc.a.run.app
 ```
 
-**No verificado.** Si el proyecto pertenece a una organización (por ejemplo, la de una universidad) con la política *Domain Restricted Sharing*, Google no deja publicar el motor con acceso abierto, y el sitio no puede llamarlo. Se detecta así: durante esta etapa aparece un aviso o error de `gcloud` que menciona la política IAM o `allUsers`, o al final `python3 instalar.py estado` muestra `✗ motor responde` (sección 3.7). Si pasa, sigue la página 6, «El motor no responde»: ahí está cómo confirmarlo y cómo mover el motor a un proyecto «Sin organización» creado con una cuenta @gmail.com.
+Un proyecto creado por el instalador con una cuenta @gmail.com no pertenece a ninguna organización, así que este paso no tiene restricciones. Si en cambio escribiste el id de un proyecto de una organización (por ejemplo, la de una universidad), lee esto:
+
+**No verificado.** Si la organización tiene la política *Domain Restricted Sharing*, Google no deja publicar el motor con acceso abierto, y el sitio no puede llamarlo. Se detecta así: durante esta etapa aparece un aviso o error de `gcloud` que menciona la política IAM o `allUsers`, o al final `python3 instalar.py estado` muestra `✗ motor responde` (sección 3.7). Si pasa, sigue la página 6, «El motor no responde»: ahí está cómo mover el motor a un proyecto «Sin organización».
 
 ### Access
 
 ```
 === Cloudflare Access: quién puede entrar
-Equipo de Access: abc123-curso.cloudflareaccess.com
+Equipo de Access: abc123.cloudflareaccess.com
 Agregado el inicio de sesión con código al correo.
 Creada: ABC123 sitio (abc123.abc123-cursos.workers.dev)
 Creada: ABC123 motor (abc123.abc123-cursos.workers.dev/api/motor)
@@ -296,7 +324,7 @@ Publica el sitio y sube la plantilla con la que se crea cada semestre: los promp
 Es normal. Termina con:
 
 ```
-  ✓ 17 archivos nuevos, 0 ya estaban (esos no se tocan)
+  ✓ 20 archivos nuevos, 0 ya estaban (esos no se tocan)
 ```
 
 ## 3.6 El final
@@ -312,9 +340,9 @@ Entran:  profesor@ejemplo.cl, ayudante@ejemplo.cl
 
 Guarda la dirección del sitio en tus marcadores y compártela con el equipo. La del motor la usa el sitio; solo se abre para diagnosticar un problema (página 6).
 
-Después viene un párrafo que empieza con `El motor corre con su propia cuenta de servicio` y muestra dos comandos `gcloud projects remove-iam-policy-binding ...`. Es un paso de seguridad opcional: le quita a la cuenta de servicio por defecto del proyecto permisos que el motor no usa. El sistema funciona sin hacerlo. Si el proyecto es solo para este curso, puedes copiar cada uno de los dos comandos, pegarlo en la terminal y presionar Enter. Si un comando responde con un error de que ese vínculo no existe («not found»), esa cuenta no tenía ese permiso y no hay nada que quitar.
+Después viene «Lo que sigue, en el sitio», con cinco puntos. Son los pasos de la página 4. Si la alerta de presupuesto no se pudo crear, aparece un sexto punto con la dirección donde se crea a mano: `console.cloud.google.com/billing/budgets`.
 
-Al final aparece «Lo que sigue», con seis puntos. Son los pasos de la página 4. El último, la alerta de presupuesto, ya quedó hecho en la página 2.
+Si usaste un proyecto que ya existía, puede aparecer antes un párrafo que empieza con `El motor corre con su propia cuenta de servicio` y muestra uno o dos comandos `gcloud projects remove-iam-policy-binding ...`. Es un paso de seguridad opcional: le quita a la cuenta de servicio por defecto del proyecto permisos que el motor no usa. El sistema funciona sin hacerlo. Si el proyecto es solo para este curso, copia cada comando, pégalo en la terminal y presiona Enter. En un proyecto creado por el instalador ese párrafo no aparece, porque la cuenta por defecto no tiene esos permisos.
 
 ## 3.7 Comprobar la instalación
 
@@ -338,7 +366,7 @@ Solo consulta; no crea ni cambia nada. Con la instalación completa responde:
   ✓ proyecto de Google Cloud
   ✓ cola abc123-trabajos
   ✓ cola abc123-simulaciones
-  ✓ cuenta del motor  (abc123-motor@abc123-motor.iam.gserviceaccount.com)
+  ✓ cuenta del motor  (abc123-motor@abc123-cursos.iam.gserviceaccount.com)
   ✓ secreto abc123-openai
   ✓ secreto abc123-correo-remitente
   ✓ secreto abc123-correo-clave
@@ -346,7 +374,7 @@ Solo consulta; no crea ni cambia nada. Con la instalación completa responde:
   ✓ secreto abc123-token-web
   ✓ motor desplegado  (https://abc123-motor-xxxxxxxxxx-uc.a.run.app)
   ✓ motor responde  (HTTP 200)
-  ✓ plantilla de semestre en el sitio  (HTTP 200, 17 archivos)
+  ✓ plantilla de semestre en el sitio  (HTTP 200, 20 archivos)
 
 Todo en su lugar.
 ```
@@ -358,10 +386,10 @@ Si alguna línea tiene `✗`, corre de nuevo `python3 instalar.py`: crea lo que 
 ## 3.8 Entrar al sitio
 
 1. Abre la dirección del sitio (`https://abc123.abc123-cursos.workers.dev`).
-2. Aparece la página de inicio de sesión de Cloudflare Access, con el nombre del equipo que elegiste en Zero Trust. Escribe tu correo, que tiene que ser uno de la lista del equipo, y pide el código («Send me a code»).
+2. Aparece la página de inicio de sesión de Cloudflare Access, en la dirección del equipo (`abc123.cloudflareaccess.com`). Escribe tu correo, que tiene que ser uno de la lista del equipo, y pide el código («Send me a code»).
 3. Cloudflare manda un código a ese correo. Si no llega en unos minutos, revisa la carpeta de spam.
-4. Escribe el código en la página. Se abre el sitio en la página Inicio, con el menú «Inicio», «Tests semanales», «Tareas», «Resultados», «Configuración» y «Cerrar sesión».
+4. Escribe el código en la página. Se abre el sitio en la página Inicio, con el menú «Inicio», «Tests», «Tareas», «Resultados», «Configuración» y «Cerrar sesión».
 
 La sesión dura 24 horas; después Cloudflare vuelve a pedir el código.
 
-Con esto la instalación está completa. Borra el archivo de texto con la hoja de datos: las claves quedaron guardadas en el `.env` de Cloud Shell y en Secret Manager.
+Con esto la instalación está completa. Las claves quedaron guardadas en el `.env` de Cloud Shell y en Secret Manager; si alguna vez hay que cambiar una, la página 5 dice cómo.

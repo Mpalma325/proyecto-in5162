@@ -18,6 +18,7 @@ import contextlib
 import json
 import os
 import re
+import secrets
 import stat
 import tempfile
 import time
@@ -166,6 +167,32 @@ class Cloudflare:
         if isinstance(cuerpo, dict) and cuerpo.get("errors"):
             return "; ".join(f"{e.get('code')}: {e.get('message')}" for e in cuerpo["errors"])
         return f"respondió {estado} {str(cuerpo)[:200]}"
+
+    def crear_zero_trust(self, curso: str) -> tuple[str | None, str]:
+        """Activa Zero Trust (la organización de Access) con un nombre de equipo libre.
+
+        Devuelve (dominio de inicio de sesión, motivo si no se pudo). El nombre
+        del equipo es único entre todas las cuentas de Cloudflare: si el código
+        del curso ya está tomado, se prueba con otros dos. No probado contra una
+        cuenta nueva: si la API pide antes elegir el plan en el panel, el
+        instalador manda al panel.
+        """
+        c = curso.lower()
+        motivo = ""
+        for equipo in (c, f"{c}-curso", f"{c}-{secrets.token_hex(2)}"):
+            dominio = f"{equipo}.cloudflareaccess.com"
+            estado, cuerpo = self._api("POST", "/access/organizations",
+                                       {"name": curso.upper(), "auth_domain": dominio}, lectura=False,
+                                       simulado=(200, {"success": True, "result": {"auth_domain": dominio}}))
+            if self._ok(cuerpo):
+                return dominio, ""
+            motivo = self._texto_error(estado, cuerpo)
+        # Puede que ya estuviera creada y Cloudflare tardara en mostrarla: los
+        # POST fallan por eso y la lectura de ahora sí la encuentra.
+        _, cuerpo = self._api("GET", "/access/organizations")
+        if self._ok(cuerpo) and (cuerpo.get("result") or {}).get("auth_domain"):
+            return cuerpo["result"]["auth_domain"], ""
+        return None, motivo
 
     def subdominio(self) -> str | None:
         """El subdominio de workers.dev de la cuenta, o None si todavía no tiene."""

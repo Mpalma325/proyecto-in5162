@@ -36,7 +36,7 @@ Esta página sigue el orden de la instalación. Busca el mensaje con Ctrl+F.
 
 **`Este instalador necesita Python 3.11 o más nuevo (tienes ...).`** Cloud Shell trae una versión más nueva, así que este mensaje no debería aparecer ahí. Si aparece, escribe `python3 --version` y manda el resultado a quien mantiene el sistema.
 
-**`Falta Node.js 22 o más nuevo. En Cloud Shell: nvm install 22`** o **`Node.js v... es muy antiguo para wrangler (pide 22 o más). En Cloud Shell: nvm install 22 && nvm use 22, y corre de nuevo.`** Escribe `nvm install 22`, luego `nvm use 22`, y corre de nuevo el instalador. Ver página 3, sección 3.2.
+**`No pude instalar Node.js 22. En Cloud Shell: nvm install 22 && nvm use 22, y corre de nuevo.`** Cloud Shell trae una versión de Node más antigua y el instalador no logró instalar la 22 con nvm. Escribe `nvm install 22`, luego `nvm use 22`, y corre de nuevo el instalador. Ver página 3, sección 3.2.
 
 **`Falta npx. Cloud Shell lo trae; si corres en otro equipo, instálalo.`**, lo mismo con `gcloud`, o **`No encontré el programa «...». ¿Está instalado y en el PATH?`** Estás corriendo el instalador fuera de Cloud Shell. Ábrelo en Cloud Shell (página 3, sección 3.1).
 
@@ -85,51 +85,63 @@ El instalador prueba la clave pidiéndole al modelo una respuesta de 1 token. As
 
 **`No pude conectarme a OpenAI (...)`** o **`OpenAI respondió ...: ...`** OpenAI no respondió bien. Presiona Enter para reintentar; si después del número viene un mensaje de OpenAI, ese mensaje dice la causa.
 
-## Cloudflare: Account ID y token
+## Cloudflare: token, cuenta, Zero Trust y R2
 
-**`El Account ID son 32 letras y números. Está en dash.cloudflare.com, en la columna derecha de la página de cualquier dominio o en Workers & Pages.`** Lo que pegaste no tiene el formato. Cópialo de nuevo (página 2, sección 2.3).
+**`Cloudflare no reconoce el token o no está activo. Revisa que lo hayas copiado entero, o crea otro con el enlace.`** El token se copió incompleto, venció o se borró. El instalador muestra de nuevo el enlace: crea otro token (página 2, sección 2.3) y pégalo. Cloudflare no vuelve a mostrar un token, así que el anterior no se puede recuperar.
 
-**`Cloudflare no reconoce el token o no está activo. Cópialo de nuevo: dash.cloudflare.com → My Profile → API Tokens.`** El token se copió incompleto, venció o se borró. Cloudflare no vuelve a mostrar un token: crea otro con los cinco permisos y pégalo.
+**`El Account ID son 32 letras y números. Está en la barra de direcciones de dash.cloudflare.com, justo después de dash.cloudflare.com/.`** El instalador pregunta el Account ID solo si no pudo listar las cuentas con el token. Lo que pegaste no tiene el formato: abre `dash.cloudflare.com` con la cuenta del curso y copia de la barra de direcciones las 32 letras y números que siguen a `dash.cloudflare.com/`.
 
-**`El token es válido pero no encuentro la cuenta .... Revisa el Account ID.`** El Account ID es de otra cuenta, o el token se creó con «Account Resources» apuntando a otra cuenta. Revisa los dos.
+**`El token es válido pero no encuentro la cuenta .... Revisa el Account ID.`** La cuenta guardada no es la que alcanza el token, o el token se creó apuntando a otra cuenta en «Account Resources». El instalador vuelve a pedir el token: presiona Enter para dejar el mismo, y busca de nuevo la cuenta con él. Si el mensaje se repite, crea un token nuevo con el enlace.
 
-**`Al token le faltan permisos: ... Edítalo en My Profile → API Tokens y agrégalos (sobre esta cuenta).`** El mensaje nombra los permisos que faltan. Para agregarlos:
+**`Al token le faltan permisos: ... Edítalo en My Profile → API Tokens y agrégalos (sobre esta cuenta).`** El mensaje nombra los permisos que faltan, y el instalador muestra de nuevo el enlace del token. Lo más simple es crear un token nuevo con ese enlace, que trae los cinco permisos marcados, y pegarlo. También puedes agregar los permisos al token que ya tienes:
 
 1. Entra a `dash.cloudflare.com/profile/api-tokens`.
 2. En la fila del token, abre el menú «...» y elige «Edit».
 3. Agrega una fila por cada permiso que falta, con «Account» en la primera lista y «Edit» en la tercera.
 4. Haz clic en «Continue to summary» y luego en «Update token». El token sigue siendo el mismo.
-5. Vuelve a la terminal y presiona Enter dos veces para que el instalador lo revise de nuevo.
+5. Vuelve a la terminal y presiona Enter: el instalador deja el mismo token y lo revisa de nuevo.
 
-**`R2 no está activado: actívalo en dash.cloudflare.com → R2 (plan gratuito) antes de seguir.`** Activa R2 (página 2, sección 2.3) y presiona Enter dos veces en la terminal.
+**`Falta activar R2, donde quedan los archivos de cada semestre. Actívalo con el plan gratuito en ...`** Abre el enlace, activa R2 (página 2, sección 2.3), vuelve a la terminal y presiona Enter. Si R2 todavía no aparece activado, el instalador muestra el mismo mensaje y espera otra vez.
 
-**`Zero Trust no está activado: actívalo en one.dash.cloudflare.com con el plan Free; sin él nadie podrá entrar al sitio.`** Activa Zero Trust (página 2, sección 2.3) y presiona Enter dos veces.
+**`✗ No pude activar Zero Trust desde aquí (...). Actívalo en ...: elige un nombre de equipo y el plan Free.`** El instalador intentó activar Zero Trust con tres nombres de equipo y Cloudflare no lo aceptó; entre paréntesis viene el motivo. Abre el enlace, actívalo (página 2, sección 2.3), vuelve a la terminal y presiona Enter.
 
 **`Cloudflare no respondió al revisar: ... No pude comprobar esos permisos.`** Presiona Enter para reintentar.
 
-**No verificado.** La revisión de permisos no se ha probado con tokens creados como tokens de la cuenta («Account API Tokens»). Si usaste uno de esos y el instalador lo rechaza, crea el token desde «My Profile», como dice la página 2.
+**No verificado.** La revisión del token no se ha probado con tokens creados como tokens de la cuenta («Account API Tokens»). El enlace del instalador crea un token de usuario; si usaste otro tipo y el instalador no lo reconoce, crea el token con el enlace.
 
-## Google Cloud: proyecto y región
+## Google Cloud: proyecto y facturación
 
 **`gcloud no tiene una sesión iniciada. En Cloud Shell viene iniciada; si no, corre: gcloud auth login`** Cierra Cloud Shell y vuelve a abrirlo. Si sigue igual, escribe `gcloud auth login`, abre el enlace que muestra, elige la cuenta del curso, copia el código que da Google, pégalo en la terminal y corre de nuevo el instalador.
 
 **`✓ gcloud con la sesión de ...` muestra otra cuenta.** Presiona Ctrl+C y abre Cloud Shell con la cuenta del curso (ver «Al abrir Cloud Shell»).
 
-**`El id del proyecto (no el nombre): 6 a 30 minúsculas, números y guiones, como aparece en console.cloud.google.com.`** Escribiste el nombre del proyecto. Copia el ID desde el selector de proyectos de la consola.
+**`El id del proyecto (no el nombre): 6 a 30 minúsculas, números y guiones, como aparece en console.cloud.google.com.`** Escribiste el nombre de un proyecto, o un id con caracteres no permitidos. Presiona Enter para aceptar el id que propone el instalador, o copia el id desde el selector de proyectos de la consola.
 
-**`No encuentro el proyecto ..., o tu cuenta no tiene acceso. Revisa el id en console.cloud.google.com (arriba, al lado del logo).`** El ID tiene un error, o Cloud Shell está abierto con una cuenta que no es la dueña del proyecto. Revisa la línea `✓ gcloud con la sesión de ...` y el ID.
+**`✗ Google no creó el proyecto ... (...)`** Entre paréntesis viene el motivo que dio Google, y el instalador propone otro id. Según el motivo:
 
-**`El proyecto ... no tiene la facturación activada. Actívala en console.cloud.google.com/billing/linkedaccount?project=....`** Abre esa dirección, vincula la cuenta de facturación (página 2, sección 2.4), vuelve a la terminal y presiona Enter: el ID aparece entre corchetes y se revisa de nuevo.
+- Si dice que el id ya existe o está en uso, es de otra cuenta de Google. Presiona Enter para aceptar el id nuevo.
+- Si habla de las condiciones del servicio (Terms of Service), la cuenta del curso nunca entró a la consola. Entra a `console.cloud.google.com` con esa cuenta, acepta las condiciones (página 2, sección 2.4), vuelve a la terminal y presiona Enter.
+- Si habla de una cuota de proyectos («quota»), la cuenta llegó al máximo de proyectos que Google le permite. Borra un proyecto que no uses en `console.cloud.google.com` o escribe el id de uno que ya exista.
 
-**`No pude revisar la facturación del proyecto (...).`** **No verificado:** en un proyecto recién creado, esta revisión puede fallar si la cuenta no tiene permiso para leer la facturación. Si tú vinculaste la facturación y la página «Facturación» del proyecto la muestra vinculada, responde `s`.
+**`Google Cloud pide una cuenta de facturación con tarjeta, aunque el uso de un curso quede dentro de la capa gratuita. Créala con la cuenta del curso en ...`** La cuenta del curso no tiene ninguna cuenta de facturación abierta. Créala como dice la página 2, sección 2.4, vuelve a la terminal y presiona Enter.
 
-**`Una región de Google Cloud, como us-central1.`** Presiona Enter para usar `us-central1`.
+**`✗ No pude listar las cuentas de facturación (...).`** Google no respondió a la consulta. Presiona Enter para reintentar, o escribe el id de la cuenta de facturación: está en `console.cloud.google.com/billing`, en la columna «ID de la cuenta de facturación», y tiene la forma `XXXXXX-XXXXXX-XXXXXX`. Si lo escribes con otra forma, el instalador responde `✗ El id tiene tres grupos de 6 letras o números separados por guiones.` y pregunta de nuevo.
+
+**`✗ No pude vincular la facturación (...). Vincúlala en ...`** Abre el enlace, elige la cuenta de facturación del curso, vuelve a la terminal y presiona Enter. Entre paréntesis viene el motivo que dio Google; si habla de permisos, Cloud Shell está abierto con una cuenta que no administra esa cuenta de facturación.
+
+**`No pude confirmar que la facturación quedó activa; sigo.`** El vínculo se hizo, pero Google todavía no lo muestra. No hay que hacer nada. Si después falla `gcloud services enable` y el mensaje habla de facturación, espera unos minutos y corre de nuevo.
+
+**`✗ No pude crear la alerta de presupuesto (...).`** La alerta no es obligatoria y la instalación sigue. Si el motivo dice `la cuenta cobra en ...`, la cuenta de facturación usa una moneda para la que el instalador no tiene un monto. Para crearla a mano, entra a `console.cloud.google.com/billing/budgets`, haz clic en «Crear presupuesto», elige como alcance el proyecto del curso, escribe un monto bajo y deja los umbrales en 50 % y 100 %.
+
+La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. Para usar otra, cambia la línea `GCP_REGION=` del `.env` antes de instalar.
 
 ## Quién entra
 
 **`Escribe al menos un correo.`** o **`No parecen correos: ...`** Revisa los correos que nombra el mensaje. Se separan con coma. Los mismos mensajes aparecen en `python3 instalar.py acceso`, que vuelve a preguntar la lista.
 
 ## Cloudflare: sitio, base y archivos
+
+**`✗ Cloudflare no aceptó el subdominio abc123-cursos (...).`** El instalador intentó registrar el subdominio que sale del código del curso y Cloudflare lo rechazó, casi siempre porque ya es de otra cuenta. Pregunta otro, con uno propuesto entre corchetes: presiona Enter.
 
 **`✗ Solo minúsculas, números y guiones.`** El subdominio tiene un carácter no permitido. Escribe otro.
 
@@ -145,7 +157,7 @@ El instalador prueba la clave pidiéndole al modelo una respuesta de 1 token. As
 
 ## Google Cloud: el motor
 
-**`Falló: gcloud services enable ...`** Lee las últimas líneas. Si hablan de facturación («billing»), revisa que el proyecto tenga la facturación vinculada (página 2, sección 2.4); si la acabas de vincular, espera unos minutos y corre de nuevo.
+**`Falló: gcloud services enable ...`** Lee las últimas líneas. Si hablan de facturación («billing»), revisa que el proyecto tenga la facturación vinculada en `console.cloud.google.com/billing/linkedaccount?project=` seguido del id del proyecto; si la acabas de vincular, espera unos minutos y corre de nuevo.
 
 **`Falló: gcloud secrets add-iam-policy-binding ...`** o **`Falló: gcloud tasks queues add-iam-policy-binding ...`** con un mensaje de que la cuenta de servicio no existe. **No verificado:** el instalador espera 15 segundos después de crear la cuenta del motor, y no se ha comprobado si alcanza. Espera un minuto y corre de nuevo.
 
@@ -177,9 +189,9 @@ Se detecta porque `python3 instalar.py estado` muestra `✗ motor responde`, o p
 
 Para resolver el caso `Forbidden`, el motor tiene que ir en un proyecto sin organización:
 
-1. Con una cuenta @gmail.com (la del curso), crea un proyecto nuevo con la facturación vinculada (página 2, sección 2.4). Comprueba que en «Ubicación» diga «Sin organización».
-2. Si esa cuenta es la misma con la que abres Cloud Shell, entra a la carpeta del sistema, abre el `.env` con `nano .env`, borra la línea completa que empieza con `GCP_PROYECTO=` (Ctrl+K borra la línea donde está el cursor), guarda con Ctrl+O y Enter, sal con Ctrl+X, y corre `python3 instalar.py`. Va a preguntar el ID del proyecto: escribe el nuevo.
-3. Si esa cuenta es otra, su Cloud Shell no tiene la carpeta del sistema. Ábrelo con esa cuenta, descarga el sistema (página 3, sección 3.1) y corre `python3 instalar.py` con los mismos datos de antes y el ID del proyecto nuevo (si no tienes anotadas las claves, ver página 5, sección 5.6). El instalador encuentra lo que ya existe en Cloudflare y no lo duplica.
+1. Usa una cuenta @gmail.com (la del curso) con una cuenta de facturación (página 2, sección 2.4). Los proyectos que crea una cuenta @gmail.com quedan «Sin organización».
+2. Si esa cuenta es la misma con la que abres Cloud Shell, entra a la carpeta del sistema y abre el `.env` con `nano .env`. Borra la línea completa que empieza con `GCP_PROYECTO=` y, si está, la que empieza con `GCP_PRESUPUESTO=` (Ctrl+K borra la línea donde está el cursor). Guarda con Ctrl+O y Enter, sal con Ctrl+X, y corre `python3 instalar.py`. Cuando pregunte el id del proyecto, escribe uno nuevo, por ejemplo `abc123-motor`: no presiones Enter, porque el id propuesto puede ser el del proyecto anterior. El instalador lo crea y lo vincula a la facturación.
+3. Si esa cuenta es otra, su Cloud Shell no tiene la carpeta del sistema. Ábrelo con esa cuenta, descarga el sistema (página 3, sección 3.1) y corre `python3 instalar.py` con los mismos datos de antes; las claves, créalas de nuevo cuando las pida (página 5, sección 5.6). Cuando pregunte el id del proyecto, escribe uno nuevo. El instalador encuentra lo que ya existe en Cloudflare y no lo duplica.
 
 En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve a publicar el sitio con la dirección nueva del motor.
 
@@ -196,6 +208,12 @@ En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve
 **`Hay archivos del repositorio cambiados en este equipo; git no puede traer la versión nueva encima:`** seguido de una lista de archivos. Alguien editó archivos del sistema en Cloud Shell. Si no fue a propósito, descarta esos cambios con `git checkout -- .` y corre de nuevo `python3 instalar.py actualizar`. Esto no toca el `.env`.
 
 **`Elige 1, 2 o 3.`** En `credenciales`, escribe solo el número.
+
+**`estado` muestra `✗ proyecto de Google Cloud` con `No encuentro el proyecto ..., o tu cuenta no tiene acceso.`** Cloud Shell está abierto con una cuenta que no es la dueña del proyecto, o el proyecto se borró. Abre Cloud Shell con la cuenta del curso y vuelve a consultar. Si el proyecto ya no aparece en `console.cloud.google.com`, sigue los pasos de «El motor no responde» para usar uno nuevo.
+
+**`estado` muestra `✗ proyecto de Google Cloud` con `El proyecto ... no tiene la facturación activada. Actívala en ...`.** La facturación se desvinculó, por ejemplo porque se cerró la cuenta de facturación o terminó la prueba gratuita sin pasar a cuenta pagada (página 2, sección 2.4). Abre el enlace, vincula una cuenta de facturación abierta y vuelve a consultar. Mientras tanto, el motor no funciona.
+
+**`estado` muestra `? proyecto de Google Cloud` con `No pude revisar la facturación del proyecto (...).`** La cuenta de Cloud Shell no puede leer la facturación. Si la página «Facturación» del proyecto la muestra vinculada, no hay nada que hacer.
 
 ## En el sitio
 
