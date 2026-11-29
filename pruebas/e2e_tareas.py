@@ -336,6 +336,38 @@ with semestre_desechable(base="_template", sid="_tmp_tareas") as (sid, tmp), sin
           not any(f["feedback_pendiente"] for f in storage.leer_csv("T4"))
           and len(datos.log.leer(sid, item="T4", evento="feedback")) == 1)
 
+    titulo("12b. T1: la corrección que ya salió y cuyo CSV no se guardó vuelve del log")
+    # Como la T2 de 2026-2: notas.csv y el log tienen la nota, y el CSV de la
+    # tarea quedó sin nota ni comentario porque el de ese trabajo no se guardó.
+    columnas = ("nota", "comentario", "justificacion", "senales_ia", "feedback_pendiente")
+    antes = {f["alumno_correo"]: {k: f.get(k, "") for k in columnas} for f in storage.leer_csv("T1")}
+    for nombre in ("Ana Perez", "Beto Soto"):
+        storage.actualizar_fila("T1", "g1.html", nombre, {"nota": "", "comentario": "", "justificacion": ""})
+    evaluaciones = len(datos.log.leer(sid, item="T1", evento="evaluacion"))
+    enviados.clear()
+    texto = salida_de(feedback.main, "T1", dry_run=True)
+    check("simular lo avisa y no escribe el CSV",
+          "al mandar de verdad se copia del registro" in texto and enviados == []
+          and not any(f["nota"] for f in storage.leer_csv("T1")), texto)
+    with patch("modulos.tareas.corregir._corregir_una", return_value=resultado_modelo) as corregir_una:
+        texto = salida_de(corregir.main, "T1", dry_run=False, enviar=True)
+    ahora = {f["alumno_correo"]: {k: f.get(k, "") for k in columnas} for f in storage.leer_csv("T1")}
+    check("corregir la completa al empezar, con la nota y el comentario que salieron",
+          ahora == antes and ahora["ana@x.cl"]["nota"] == "6.0" and ahora["ana@x.cl"]["comentario"] == "Bien."
+          and texto.count("se copió del registro") == 2, (antes, ahora, texto))
+    check("sin llamar al modelo ni mandar ni registrar nada",
+          corregir_una.call_count == 0 and enviados == []
+          and len(datos.log.leer(sid, item="T1", evento="evaluacion")) == evaluaciones, enviados)
+    storage.actualizar_fila("T1", "g1.html", "Beto Soto", {"nota": "", "comentario": "Escrito a mano."})
+    feedback.main("T1")
+    beto = next(f for f in storage.leer_csv("T1") if f["alumno_correo"] == "beto@x.cl")
+    check("feedback.py también la completa, sin pisar lo que alguien escribió en la fila",
+          beto["nota"] == "6.0" and beto["comentario"] == "Escrito a mano." and enviados == [], beto)
+    storage.actualizar_fila("T4", "g1.html", "Juan Paz", {"nota": ""})
+    feedback.main("T4")
+    juan = next(f for f in storage.leer_csv("T4") if f["alumno_correo"] == "juan@x.cl")
+    check("las filas de 2026-2 (sin Message-ID) quedan como están", juan["nota"] == "" and enviados == [], juan)
+
     titulo("10. T4: respuestas raras (prueba de punta a punta del 19/11/2026)")
     from modulos.mail.limpieza import _limpiar_respuesta
     alumnos_t4 = (("Ana Perez", "ana@x.cl"), ("Beto Soto", "beto@x.cl"), ("Carla Diaz", "carla@x.cl"),

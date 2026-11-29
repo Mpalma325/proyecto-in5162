@@ -70,6 +70,18 @@ al CSV la corrección que el log tiene y el CSV no. Las filas de 2026-2 no
 tienen `correccion`; para esas decide `feedback_pendiente`, salvo que el log ya
 tenga su evento `feedback` de entonces.
 
+La nota que cuenta es la de `notas.csv`: la leen Resultados, la sábana, el
+reporte y la segunda oportunidad. La columna `nota` de `feedback_<T>.csv` es la
+propuesta mientras espera revisión y, después, la que salió en el correo. Si
+un trabajo manda correos y su `feedback_<T>.csv` no se guarda (otro lo cambió
+en la nube mientras corría y el etag lo rechazó), la fila queda sin nota ni
+comentario aunque el alumno los recibió. `corregir` y `feedback` la completan
+al empezar con la nota y el comentario de su `evaluacion` con Message-ID, sin
+pisar lo que alguien escribió. En la T2 de 2026-2 quedaron 28 filas sin nota
+ni comentario; son de antes del Message-ID y se quedan como están: su nota
+está en `notas.csv` y su comentario, en el `EvaluacionIA` de su `evaluacion`
+en el log.
+
 El correo de quien no calzó con la lista de alumnos se elige en el chequeo de
 la página y queda en `entregas/<T>/correos_<T>.csv`; generar y enviar lo leen
 de ahí. El chequeo también avisa a quien aparece en dos entregas, que recibe
