@@ -1508,7 +1508,9 @@ function vistaSemestre() {
     }
     const datos = conf.datos || {};
     const muestra = el("select", {}, MUESTRAS.map(([v, t]) => el("option", { value: v, selected: conf.muestra === v }, t)));
-    const guardar = el("button", { class: "primario", type: "button", disabled: true }, "Guardar");
+    // Un archivo o un horario que no se entienden se pueden reemplazar sin cambiar nada antes.
+    const guardar = el("button", { class: "primario", type: "button",
+      disabled: !(conf.ilegible || conf.errorHorario) }, "Guardar");
     const mensaje = el("div");
     const cambiaMuestra = () => muestra.value !== conf.muestra || conf.ilegible;
     // Un horario que no se entendía también cuenta como cambio: Guardar lo reemplaza.
@@ -1549,8 +1551,8 @@ function vistaSemestre() {
     nodo.replaceChildren(...[
       conf.ilegible ? caja("aviso", "configuracion.json no se puede leer: las instancias que no dicen si se revisan "
         + "esperan revisión. Guardar lo reemplaza.") : null,
-      conf.errorHorario ? caja("aviso", `El horario de configuracion.json no se entiende (${conf.errorHorario}): las `
-        + "instancias nuevas parten sin fechas. Guardar lo reemplaza.") : null,
+      conf.errorHorario ? caja("aviso", `El horario de configuracion.json no se entiende: ${conf.errorHorario} Mientras `
+        + "tanto, las instancias nuevas parten sin fechas. Guardar lo reemplaza.") : null,
       el("p", { class: "nota-pie" }, "Si las correcciones de Tests se revisan antes de enviarlas se elige en cada "
         + "instancia, en Configuración › Preguntas o en Tests › Evaluar."),
       el("h4", {}, "Horario de los tests"),
