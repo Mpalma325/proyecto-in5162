@@ -10,6 +10,7 @@ import {
   api, caja, confirmar, el, esOscuro, evaluacionDeTexto, navegacion, normalizar, pedirTrabajo, respuestaLegible,
   seguirTrabajo, vistaCorreo,
 } from "./comun.js";
+import { listaDeAjustes } from "./ajustes.js";
 import { descargar, exportarCsv, leerCsv } from "./csv.js";
 import {
   ARCHIVO as ARCHIVO_ESCALA, dominioNotas as dominioEscala, leerEscala, limitesAjuste, POR_DEFECTO, problemaNota,
@@ -36,7 +37,7 @@ const rampa = () => (esOscuro() ? RAMPA_OSCURA : RAMPA_CLARA);
 
 const PESTANAS = [
   { id: "Alumnos" }, { id: "Curso" }, { id: "Originalidad" }, { id: "Grupos" }, { id: "Correlaciones" },
-  { id: "Pendientes" },
+  { id: "Pendientes" }, { id: "Ajustes", etiqueta: "Ajustes de nota" },
   { id: "Descargar", etiqueta: "Descargar datos" },
 ];
 
@@ -1261,6 +1262,52 @@ function seccionPendientes() {
   ];
 }
 
+// Las notas cambiadas a mano, de todo el semestre (sin los filtros de arriba).
+// Salen de log_envios.csv, que pesa: se baja una vez por semestre, al abrir la pestaña.
+let ajustes = { semestre: null, lista: null, error: null };
+
+function seccionAjustes() {
+  const id = estado.semestre;
+  if (ajustes.semestre !== id) {
+    ajustes = { semestre: id, lista: null, error: null };
+    const nombres = new Map(estado.filas.map((f) => [String(f.Correo).toLowerCase(), f.Nombre]));
+    fetch(`/api/archivo/${encodeURIComponent(id)}/log_envios.csv`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.text() : r.status === 404 ? "" : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((texto) => { if (ajustes.semestre === id) ajustes.lista = listaDeAjustes(texto, nombres); })
+      .catch((e) => { if (ajustes.semestre === id) ajustes.error = e.message; })
+      .finally(() => { if (ajustes.semestre === id && estado.pestana === "Ajustes") dibujarPestana(); });
+  }
+  const intro = el("p", { class: "nota-pie" },
+    "Las notas que se cambiaron a mano después de la corrección, por alumno y en orden alfabético: la nota que tenía, "
+    + "la que quedó, cuánto cambió y por qué. Muestra todo el semestre, sin los filtros de arriba. Una nota se ajusta "
+    + "en la ficha del alumno (pestaña Alumnos).");
+  if (ajustes.error) return [intro, caja("aviso", `No pude leer el registro del semestre: ${ajustes.error}`)];
+  if (!ajustes.lista) return [intro, el("p", { class: "tenue" }, "Cargando los ajustes…")];
+  if (!ajustes.lista.length) return [intro, caja("info", "Este semestre no tiene notas ajustadas a mano.")];
+
+  const enRoster = new Set(estado.filas.map((f) => String(f.Correo).toLowerCase()));
+  const dondeFue = (a) => (a.Flujo === "test" ? rotuloItem(a.Item) : `Tarea ${a.Item}`);
+  const fecha = (a) => { const d = fechaValida(a.Cuando); return d ? fechaHora(d) : a.Cuando; };
+  const filas = ajustes.lista.map((a) => ({
+    Alumno: a.Flujo === "test" && enRoster.has(a.Correo)
+      ? el("button", { class: "enlace", type: "button", onclick: () => irAFicha(a.Correo) }, a.Nombre) : a.Nombre,
+    "En": dondeFue(a), Antes: a.Antes || "sin nota", Ahora: a.Despues, Cambio: a.Cambio,
+    Motivo: a.Motivo + (a.Avisado ? " (se le avisó por correo)" : ""), "Lo pidió": a.Por, Fecha: fecha(a),
+  }));
+  const descargarAjustes = () => {
+    const cols = ["Alumno", "Correo", "En", "Antes", "Ahora", "Cambio", "Motivo", "Lo pidió", "Fecha"];
+    descargar(`ajustes_${id}.csv`, exportarCsv(cols, ajustes.lista.map((a) => [
+      a.Nombre, a.Correo, dondeFue(a), a.Antes, a.Despues, a.Cambio, a.Motivo, a.Por, a.Cuando])));
+  };
+  return [
+    intro,
+    el("p", {}, plural(ajustes.lista.length, "ajuste", "ajustes"), " · ",
+      plural(new Set(ajustes.lista.map((a) => a.Correo)).size, "alumno", "alumnos")),
+    tabla(filas),
+    el("button", { class: "descarga", type: "button", onclick: descargarAjustes }, "Descargar los ajustes (CSV)"),
+  ];
+}
+
 function seccionDescargar() {
   return [
     el("section", { class: "opcion-descarga" },
@@ -1274,7 +1321,7 @@ function seccionDescargar() {
 
 const SECCIONES = {
   Curso: seccionCurso, Originalidad: seccionOriginalidad, Grupos: seccionGrupos, Correlaciones: seccionCorrelaciones,
-  Alumnos: seccionAlumnos, Pendientes: seccionPendientes, Descargar: seccionDescargar,
+  Alumnos: seccionAlumnos, Pendientes: seccionPendientes, Ajustes: seccionAjustes, Descargar: seccionDescargar,
 };
 
 // ---------------------------------------------------------------- pantalla

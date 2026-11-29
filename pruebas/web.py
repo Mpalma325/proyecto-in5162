@@ -497,6 +497,23 @@ with _tempfile2.TemporaryDirectory() as tmp:
         _subir._pedir, _semestre_mod.raiz = _pedir_real, _raiz_real
         _semestre_mod.datos_del_curso = _datos_del_curso_real
 
+titulo("7c2. Resultados › Ajustes: las notas cambiadas a mano, con la anterior y cuánto cambió")
+if shutil.which("node"):
+    r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-ajustes.mjs")],
+                       capture_output=True, text=True, encoding="utf-8")
+    for linea in (r.stdout or "").splitlines():
+        estado, _, nombre = linea.partition("	")
+        check(nombre, estado == "OK", linea)
+    if r.returncode and not r.stdout:
+        check("probar-ajustes.mjs corre", False, r.stderr[-300:])
+    # El formato del Detalle que lee la página es el que escribe ajustar.py.
+    _fuente_ajustar = (RAIZ / "modulos" / "datos" / "ajustar.py").read_text(encoding="utf-8")
+    check("ajustar.py sigue escribiendo «motivo (antes: …; por …)», que lee ajustes.js",
+          'Detalle=f"{motivo} (antes: {nota_antes or \'sin nota\'}; por {por}"' in _fuente_ajustar
+          and '"; avisado por correo"' in _fuente_ajustar)
+else:
+    print("  (sin node en el PATH: no se prueba ajustes.js)")
+
 titulo("7d. la sábana se vuelve a armar sola cuando cambió algo de lo que lee")
 if shutil.which("node"):
     r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-sabana.mjs")],
