@@ -26,7 +26,7 @@ Antes de nada hay que decirle de dónde saca las credenciales. No las busca solo
 
 ```python
 from modulos import mail
-mail.configurar(config.cargar_correo_config)   # función -> {remitente, password}
+mail.configurar(config.cargar_correo_config)   # función -> {remitente, password, nombre}
 ```
 
 ### Enviar
@@ -39,6 +39,8 @@ message_id = mail.enviar_correo(destinatario, asunto, cuerpo,
 `html=False` por defecto (texto plano, como lo usa tareas). Tests pasa
 `html=True`. `in_reply_to` hace que el correo salga como respuesta en el mismo
 hilo. Devuelve el Message-ID, que hay que guardar para reconocer la respuesta.
+Si las credenciales traen `nombre` (`NOMBRE_REMITENTE` en config), el `From`
+lleva ese nombre, codificado con `formataddr`; vacío, va la dirección sola.
 
 ### Leer
 

@@ -231,6 +231,22 @@ check("los valores por defecto de la página son los de config.py",
       set(defecto) == set(trabajo.PARAMETROS) and all(en_config.get(k) == v for k, v in defecto.items()),
       {k: (v, en_config.get(k)) for k, v in defecto.items() if en_config.get(k) != v})
 
+# NOMBRE_REMITENTE va al encabezado From de cada correo: el Worker no deja
+# guardar lo que lo rompería, y acepta el vacío que manda la página al borrarlo.
+validador = re.search(r"^  NOMBRE_REMITENTE: (\(v\) => .*),$", ts, re.M)
+check("el Worker valida NOMBRE_REMITENTE", validador is not None)
+if validador and shutil.which("node"):
+    casos = {"": True, "Coordinación IN5162": True, "Equipo IN5162, FCFM": True, "ñ" * 80: True,
+             "x" * 81: False, " Coordinación": False, "Coordinación ": False, "Ana\nBcc: x@y.cl": False,
+             "Ana\rB": False, "Ana\tB": False, "Equipo <x@y.cl>": False, 'Equipo "IN5162"': False}
+    r = subprocess.run(["node", "-e", f"const f = {validador.group(1)};"
+                        "console.log(JSON.stringify(JSON.parse(process.argv[1]).map((v) => f(v))))",
+                        json.dumps(list(casos))], capture_output=True, text=True, encoding="utf-8")
+    vistos = json.loads(r.stdout) if r.returncode == 0 else []
+    check("NOMBRE_REMITENTE: vacío o de 1 a 80 caracteres, sin bordes en blanco, saltos de línea ni <>\"",
+          vistos == list(casos.values()),
+          (r.stderr or "")[-300:] or [k for k, v, o in zip(casos, casos.values(), vistos) if v != o])
+
 titulo("7a. la página no muestra nodos como texto ('[object HTMLDivElement]')")
 if shutil.which("node"):
     r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-el.mjs")],

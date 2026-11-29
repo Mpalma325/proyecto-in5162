@@ -94,6 +94,11 @@ const PARAMETROS: Record<string, (v: string) => boolean> = {
   // Si el cron responde las dudas todos los días (programado()). Sin valor, sí:
   // así siguió IN5162. instalar.py lo deja en "false" en los cursos nuevos.
   TUTORIA_AUTOMATICA: (v) => v === "true" || v === "false",
+  // El nombre con que se ven los correos automáticos («Coordinación IN5162»).
+  // Va en el encabezado From: de 1 a 80 caracteres, sin espacios en los bordes
+  // ni saltos de línea u otros de control, ni <>". Vacío vuelve a la dirección
+  // sola, como antes: así se puede borrar desde la página.
+  NOMBRE_REMITENTE: (v) => v === "" || (v.length <= 80 && v.trim() === v && !/[\u0000-\u001f\u007f<>"]/.test(v)),
 };
 
 // Material del curso que el modelo usa como contexto (modulos/tareas/contexto.py).

@@ -27,7 +27,8 @@ def configurar(proveedor, servidores: dict | None = None) -> None:
     """Registra de dónde salen las credenciales y, opcionalmente, los servidores.
 
     `proveedor` es una función sin argumentos que devuelve
-    {'remitente': ..., 'password': ...}.
+    {'remitente': ..., 'password': ...} y, si se quiere, 'nombre': el nombre
+    con que se ven los correos en la bandeja del alumno (vacío, la dirección).
 
     `servidores` puede traer SMTP_HOST, SMTP_PORT, IMAP_HOST, IMAP_PORT y
     MSGID_DOMINIO. Lo que no venga conserva el default de Gmail. Antes estos

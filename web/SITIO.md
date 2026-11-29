@@ -17,7 +17,7 @@ Cuando alguien aprieta "Evaluar", el Worker anota el trabajo y le avisa al motor
 | CSV, prompts y entregas de cada semestre | R2, con las mismas rutas que en disco: `semestres/2026-2/alumnos.csv` |
 | La tabla de la reportería | D1, tabla `panel` |
 | Los trabajos pedidos y su salida | D1, tabla `trabajos` |
-| Modelo, temperatura, escala de notas de Tareas, grupos | D1, tabla `parametros`. El motor se los pasa a cada script como variables de entorno |
+| Modelo, temperatura, escala de notas de Tareas, grupos, nombre del remitente | D1, tabla `parametros`. El motor se los pasa a cada script como variables de entorno |
 | La escala de notas de Tests | R2, `escala_notas.json` del semestre. Sin el archivo, 4,0 a 7,0 con un decimal |
 | Quién cambió cada archivo, y la versión anterior | D1, tabla `ediciones`; las versiones en R2, bajo `historial/` |
 | Clave de OpenAI, correo y su contraseña | Solo en el motor (Secret Manager). Nunca pasan por el sitio |
