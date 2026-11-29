@@ -390,7 +390,9 @@ if shutil.which("node"):
         _fila("1", "Regresión", "lunes 10/08, 10:15", [comun, ("Explique, con un ejemplo:\nla lealtad.", "Costos de cambio.")],
               [comun, ("¿Qué resuelve un logit anidado?", "Correlación dentro del nido.")]),
         _fila("2", "Sin grupos", "", [("Una sola pregunta.", "Una pauta.")], []),
-        _fila("3", "Tres", "viernes", [("A", "a"), ("B", "b"), ("C", "c")], [("A", "a"), ("B", "b"), ("C", "c")]),
+        # «x<y» pegado a una letra: como HTML se comía el resto del enunciado.
+        _fila("3", "Tres", "viernes", [("A", "a"), ("B si x<y & a>b", "b"), ("C <b>sin negrita</b>", "c")],
+              [("A", "a"), ("B si x<y & a>b", "b"), ("C <b>sin negrita</b>", "c")]),
         _fila("", "", "", [], []),
     ]
     buf = _io.StringIO()
@@ -405,8 +407,16 @@ if shutil.which("node"):
         info = _parsear_fila({c: f.get(c, "") for c in columnas}, int(f["Semana"]))
         correos[f["Semana"]] = {g: _enviar._construir_cuerpo(plantilla, {"Nombre": "Ana Pérez", "Grupo": g}, info)
                                 for g in ("control", "tratamiento")}
+    check("el correo muestra «x<y» y la etiqueta escrita, y corta la línea con <br>",
+          "B si x&lt;y &amp; a&gt;b" in correos["3"]["control"] and "C &lt;b&gt;sin negrita&lt;/b&gt;" in
+          correos["3"]["control"] and "Explique, con un ejemplo:<br>\nla lealtad." in correos["1"]["control"],
+          correos["3"]["control"][-300:])
+    # Lo que enviar.py hace con cada enunciado; la página tiene que hacer lo mismo.
+    enunciados = {t: _enviar._enunciado_html(t) for t in
+                  ("x<y", "a&b", "a&amp;b", "<b>negrita</b>", "Dos\nlíneas", "Excel\r\nWindows", "Mac\rantiguo",
+                   'Con "comillas" y \'apóstrofos\'', "Sin nada raro.")}
     esperado = {"plantilla": plantilla, "semanas": [1, 2, 3], "sin_tratamiento": [2], "correos": correos,
-                "iguales": {"1": [True, False], "2": [True], "3": [True, True, True]}}
+                "iguales": {"1": [True, False], "2": [True], "3": [True, True, True]}, "enunciados": enunciados}
 
     with _tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "preguntas.csv").write_text(buf.getvalue(), encoding="utf-8", newline="")

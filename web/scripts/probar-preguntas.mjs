@@ -56,6 +56,13 @@ for (const n of esperado.semanas) {
   }
 }
 
+// El enunciado va como texto: lo mismo que _enunciado_html() de enviar.py, caso por caso.
+check("web.py manda los enunciados de enviar.py", Object.keys(esperado.enunciados || {}).length > 0);
+for (const [texto, html] of Object.entries(esperado.enunciados || {})) {
+  check(`el enunciado ${JSON.stringify(texto)} sale igual que en enviar.py`, P.enunciadoHtml(texto) === html,
+    `${JSON.stringify(P.enunciadoHtml(texto))} vs ${JSON.stringify(html)}`);
+}
+
 // Editar una semana cambia esa fila y nada más.
 const n = esperado.semanas.find((x) => !esperado.sin_tratamiento.includes(x));
 const s = P.leerSemana(datos, n);

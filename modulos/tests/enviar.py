@@ -6,6 +6,7 @@ falta por recibirla lo dice `datos.notas`; el envío queda registrado ahí y en
 el log.
 """
 
+import html
 import sys
 
 from modulos import datos
@@ -24,6 +25,14 @@ def _cargar_template_correo() -> str:
     return (config.PROMPTS / "correo_pregunta.md").read_text(encoding="utf-8")
 
 
+def _enunciado_html(texto: str) -> str:
+    """El enunciado tal como se escribió: «x<y» no abre una etiqueta que se
+    coma el resto, y cada salto de línea se ve. La vista previa de la página
+    hace lo mismo (enunciadoHtml en web/public/preguntas.js)."""
+    texto = texto.replace("\r\n", "\n").replace("\r", "\n")
+    return html.escape(texto, quote=False).replace("\n", "<br>\n")
+
+
 def _construir_bloque_preguntas(preguntas: list[str], legado: bool = True) -> str:
     estilo = ('border-left: 3px solid #ccc; margin: 10px 0; '
               'padding-left: 12px; color: #555;')
@@ -31,10 +40,10 @@ def _construir_bloque_preguntas(preguntas: list[str], legado: bool = True) -> st
     de = " de la semana" if legado else ""
     if len(preguntas) == 1:
         return (f'<p>La pregunta{de} es:</p>\n'
-                f'<blockquote style="{estilo}">\n  {preguntas[0]}\n</blockquote>')
+                f'<blockquote style="{estilo}">\n  {_enunciado_html(preguntas[0])}\n</blockquote>')
     bloques = [f'<p>Las preguntas{de} son:</p>']
     for i, p in enumerate(preguntas, start=1):
-        bloques.append(f'<blockquote style="{estilo}">\n  {i}. {p}\n</blockquote>')
+        bloques.append(f'<blockquote style="{estilo}">\n  {i}. {_enunciado_html(p)}\n</blockquote>')
     return "\n".join(bloques)
 
 

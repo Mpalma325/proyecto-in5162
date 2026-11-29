@@ -898,7 +898,62 @@ def instancias_nuevas():
               [m["Subject"] for m in mensajes] == ["Re: Control 2: Logit anidado"], [m["Subject"] for m in mensajes])
 
 
+def _instancia_1(tmp, control, tratamiento):
+    """preguntas.csv con una sola instancia confirmada, «Control 1», con esas preguntas."""
+    import csv
+    import io
+
+    fila = {"Instancia": "1", "Tipo": "Control", "Numero": "1", "Estado": "confirmada",
+            "Envio": "2026-11-23T10:15:00-03:00", "Cierre": "2026-11-30T10:15:00-03:00", "Tema": "Desigualdades",
+            "Control P1": control, "Control Pauta P1": "Lo esperado.",
+            "Tratamiento P1": tratamiento, "Tratamiento Pauta P1": "Lo esperado."}
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=_CABECERA_NUEVA.split(","), lineterminator="\n")
+    w.writeheader()
+    w.writerow(fila)
+    (tmp / "tests_semanales" / "data" / "preguntas.csv").write_text(buf.getvalue(), encoding="utf-8")
+
+
+def _cuerpos():
+    """Correo del alumno -> cuerpo HTML, de lo que pasó por el SMTP falso."""
+    from comun import mensajes
+    return {m["To"].strip().lower(): m.get_payload()[0].get_payload(decode=True).decode("utf-8") for m in mensajes}
+
+
+def enunciado_como_texto():
+    """Un enunciado con «<», «&», una etiqueta y saltos de línea llega como se escribió.
+
+    Alumnos y preguntas inventados (el repo es público), sobre la plantilla.
+    """
+    import io
+    from contextlib import redirect_stdout
+
+    with semestre_desechable(base="_template", sid="_tmp_enunciado") as (sid, tmp), sin_red():
+        from comun import mensajes
+        from modulos.tests import enviar
+
+        titulo("41. el enunciado va como texto: «<» y «&» a la vista, y un <br> por salto de línea")
+        (tmp / "alumnos.csv").write_text("Nombre,Correo,Grupo\n"
+                                         "Ana Prueba,ana.prueba@correo.test,control\n"
+                                         "Beto Ensayo,beto.ensayo@correo.test,tratamiento\n", encoding="utf-8")
+        _instancia_1(tmp, "Si x<y y a&b>c, ¿qué pasa?\nExplique en dos líneas.", "¿Qué hace <b>esto</b>?")
+        enviados.clear()
+        mensajes.clear()
+        with redirect_stdout(io.StringIO()):
+            enviar.main(1, dry_run=False)
+        cuerpos = _cuerpos()
+        ana, beto = cuerpos.get("ana.prueba@correo.test", ""), cuerpos.get("beto.ensayo@correo.test", "")
+        check("«x<y» y «a&b>c» escapados, y el salto de línea como <br>",
+              "Si x&lt;y y a&amp;b&gt;c, ¿qué pasa?<br>\nExplique en dos líneas." in ana, ana[-400:])
+        check("una etiqueta escrita en el enunciado se ve, no se aplica",
+              "¿Qué hace &lt;b&gt;esto&lt;/b&gt;?" in beto and "<b>esto" not in beto, beto[-300:])
+        check("un salto \\r\\n o \\r de Excel da el mismo <br>",
+              enviar._enunciado_html("a\r\nb") == enviar._enunciado_html("a\rb") == "a<br>\nb")
+        check("las comillas quedan como están", enviar._enunciado_html('Dé un "ejemplo"') == 'Dé un "ejemplo"')
+
+
 ciclo_completo()
+enunciado_como_texto()
 instancias_nuevas()
 elegir_que_evaluar()
 fallos_y_recuperacion()
