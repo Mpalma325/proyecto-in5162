@@ -51,6 +51,25 @@ cuántas correcciones esperan; esas no salen solas y se aprueban en Revisar,
 que tiene «Aprobar todas». Una instancia nueva parte con el modo de la última
 creada, y la primera del semestre parte revisando.
 
+## El horario de los Tests
+
+Se fija en Configuración › Semestre › Notas y correo: día y hora de
+envío y de cierre, por ejemplo viernes a las 12:00 y lunes a las 10:15, o «Sin
+horario por defecto». Va en la clave `horario` de `configuracion.json`; sin la
+clave, o con `null` (la plantilla), cada instancia nueva parte con Envío y
+Cierre vacíos. Solo lo lee la página (`public/horario.js`).
+
+Una instancia nueva parte con el envío del horario de la semana siguiente a la
+de la anterior, y el primer cierre después de ese envío. La semana de la
+anterior es la de su envío del horario más cercano: si se movió del viernes al
+jueves, la siguiente sigue en su viernes normal. Si esa fecha ya cerró, toma la
+primera que todavía no cierra; sin anterior con envío, el próximo envío desde
+ahora. Las cuentas van en hora de pared de Santiago, así que el cambio de hora
+de septiembre y abril no corre las 12:00. Cambiar las fechas de una instancia
+vale solo para ella, y un borrador no programa nada hasta confirmarlo. En
+Configuración › Preguntas, «Llenar fechas con el horario» completa lo que les
+falta a los borradores con la misma regla, sin tocar las fechas que ya están.
+
 ## La escala de notas de Tests
 
 Se cambia en Configuración › Semestre › Notas y correo, y solo en un semestre con

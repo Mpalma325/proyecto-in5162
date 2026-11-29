@@ -73,6 +73,10 @@ cuando sale el correo. Si la instancia pasa a automático, lo que se corrija
 desde entonces sale solo. Lo corregido antes sigue esperando en Revisar, y el
 reintento automático no lo manda.
 
+La clave `horario` de `configuracion.json` (con qué Envío y Cierre parte una
+instancia nueva) la usa solo la página; acá se ignora. Lo que corre es lo que
+quedó en `Envio` y `Cierre` al confirmar.
+
 ## Cómo se ejecuta
 
 Desde la raíz del proyecto:
