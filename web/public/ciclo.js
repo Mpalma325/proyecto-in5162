@@ -174,8 +174,23 @@ export function armarCiclo(notas, rutasResumen, preguntas, configuracion = null)
   // El modo de cada instancia; null si no se sabe (no se pudo leer configuracion.json y la fila no dice el suyo).
   const conf = configuracion === false ? null : leerConfiguracion(configuracion);
   const modoDe = (n) => modoInstancia(legado ? "" : instancia(n)?.revision, conf ? conf.modo : null);
+  // Semestre recién creado: preguntas.csv sin instancias y nada enviado.
+  const vacio = () => Boolean(tablaPreguntas) && !semanasDe(tablaPreguntas).length && !enviadas().length;
   return { porSemana, conResumen, preguntas: tablaPreguntas, estadoDe, enviadas, entregaDe, proximoPaso, sinNota,
-    porRevisar, legado, nombre, mencion, modoDe, configuracion: conf };
+    porRevisar, legado, nombre, mencion, modoDe, configuracion: conf, vacio };
+}
+
+/**
+ * Lo que se dice cuando no hay paso que dar (proximoPaso sin `paso`): que
+ * faltan las instancias, con el enlace para crearlas, o que ya se hizo todo.
+ */
+export function textoSinPaso(c) {
+  if (c.vacio?.()) {
+    return [`Todavía no hay ${c.legado ? "semanas" : "instancias"}. Créalas en `,
+      el("a", { href: "/datos#datos/preguntas" }, "Configuración › Tests › Preguntas"), "."];
+  }
+  return [c.legado ? "Todas las semanas de preguntas.csv ya se enviaron y evaluaron."
+    : "Todas las instancias de preguntas.csv ya se enviaron y evaluaron."];
 }
 
 /**

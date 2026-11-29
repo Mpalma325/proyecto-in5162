@@ -7,7 +7,7 @@ import {
   api, caja, chipSemestre, el, fallidosSinResolver, fechaCorta, historialTrabajos, modulosActivos, navegacion,
   nombreFlujo, normalizar, preciosApi, seguirTrabajo, sobreQue,
 } from "./comun.js";
-import { flechasCiclo, leerCiclo } from "./ciclo.js";
+import { flechasCiclo, leerCiclo, textoSinPaso } from "./ciclo.js";
 import { AUTO } from "./configuracion.js";
 import { leerCsv } from "./csv.js";
 import { formatoUsd, leerConsumo, notaMezcla, sumarConsumo } from "./consumo.js";
@@ -26,10 +26,7 @@ function tarjetaSemana(c) {
   const p = c.proximoPaso();
   // Formato nuevo (preguntas.csv con Instancia): sin semanas, cada una con su envío y su cierre.
   const legado = c.legado !== false;
-  if (!p?.paso) {
-    return el("p", { class: "nota-pie" }, legado ? "Todas las semanas de preguntas.csv ya se enviaron y evaluaron."
-      : "Todas las instancias de preguntas.csv ya se enviaron y evaluaron.");
-  }
+  if (!p?.paso) return el("p", { class: "nota-pie" }, textoSinPaso(c));
   const sobre = legado ? (p.paso === "enviar" ? "Próxima semana" : "Semana en curso")
     : p.paso === "enviar" ? "Próxima instancia"
       : p.abiertas > 1 ? `Abierta, y ${p.abiertas - 1} más` : "Abierta";
