@@ -405,6 +405,38 @@ if shutil.which("node"):
 else:
     print("  (sin node en el PATH: no se prueban las instancias de preguntas.js)")
 
+titulo("7c2b. el horario por defecto: con qué fechas parte una instancia nueva")
+# La clave `horario` de configuracion.json la usa solo la página
+# (web/public/horario.js). El Python la ignora: con ella, el modo de respaldo
+# y lo que muestra el correo son los mismos que sin ella.
+import tempfile as _tempfile_h
+from unittest.mock import patch as _patch_h
+
+from modulos.semestre import configuracion as _configuracion_h
+
+_horario_h = {"envio": {"dia": "viernes", "hora": "12:00"}, "cierre": {"dia": "lunes", "hora": "10:15"}}
+with _tempfile_h.TemporaryDirectory() as _tmp_h, _patch_h("modulos.semestre.raiz", return_value=Path(_tmp_h)):
+    _leidos_h = []
+    for _extra_h in ({}, {"horario": _horario_h}, {"horario": None}, {"horario": "cualquier cosa"}):
+        (Path(_tmp_h) / "configuracion.json").write_text(
+            json.dumps({"revision": "auto", "correo_muestra": "puntajes", **_extra_h}, ensure_ascii=False), encoding="utf-8")
+        _leidos_h.append((_configuracion_h.modo_revision(), _configuracion_h.correo_muestra(), _configuracion_h.modo_de("")))
+check("configuracion.py ignora la clave horario (con, sin, null o rota da lo mismo)",
+      len(set(_leidos_h)) == 1 and _leidos_h[0] == ("auto", "puntajes", "auto"), _leidos_h)
+_plantilla_conf_h = json.loads((RAIZ / "semestres" / "_template" / "configuracion.json").read_text(encoding="utf-8"))
+check("la plantilla parte sin horario por defecto (\"horario\": null)",
+      "horario" in _plantilla_conf_h and _plantilla_conf_h["horario"] is None, _plantilla_conf_h)
+if shutil.which("node"):
+    r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-horario.mjs")],
+                       capture_output=True, text=True, encoding="utf-8")
+    for linea in (r.stdout or "").splitlines():
+        estado, _, nombre = linea.partition("\t")
+        check(nombre, estado == "OK", linea)
+    if r.returncode and not r.stdout:
+        check("probar-horario.mjs corre", False, r.stderr[-300:])
+else:
+    print("  (sin node en el PATH: no se prueba el horario de horario.js)")
+
 titulo("7c3. trabajos programados a más de 30 días: esperan en D1 y el cron los encola")
 # Cloud Tasks no acepta más de 30 días; una instancia se confirma con su
 # cierre a meses. Sin red: el código del Worker sobre una D1 de mentira.
