@@ -1,0 +1,383 @@
+"""
+Rúbricas de Tests generadas desde criterios (paso 1: generar, sin corregir con ellas).
+
+Cada criterio es una dimensión con cinco niveles abstractos (criterios.json).
+La IA los proyecta sobre una pregunta y su pauta: cinco niveles concretos por
+criterio más los referentes de la pregunta (núcleo, elementos requeridos,
+respuesta esperada y respuesta típica de IA). El diseño viene del «anclador»
+de Sócrates.
+
+Lo que se genera queda como propuesta en <flujo>/rubricas/<instancia>.json,
+con las huellas de lo que se usó: si después cambia la pregunta, la pauta o los
+criterios, la rúbrica figura como desactualizada. La corrección no la usa todavía.
+
+Uso:
+    python -m modulos.tests.rubrica 3                 # las preguntas sin rúbrica o desactualizadas
+    python -m modulos.tests.rubrica 3 --pregunta 2    # solo P2, aunque ya tenga
+    python -m modulos.tests.rubrica 3 --forzar        # todas de nuevo
+    python -m modulos.tests.rubrica 3 --dry-run       # muestra qué haría, sin llamar al modelo
+"""
+
+import argparse
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+
+from modulos import ia  # noqa: E402
+from modulos.ia import versiones  # noqa: E402
+
+from . import config, preguntas  # noqa: E402
+
+ia.configurar(config.cargar_api_key, config.MODELO, config.TEMPERATURA, config.MAX_TOKENS)
+
+BASE = Path(__file__).resolve().parent / "rubrica_base"
+FLUJO = config.PROMPTS.parent
+NIVELES = ("1", "2", "3", "4", "5")
+EXTENSIONES = {
+    "lineas": "tres a cinco líneas de texto",
+    "parrafo": "un párrafo de unas ocho a doce líneas",
+    "parrafos": "dos a cuatro párrafos",
+}
+MAX_TOKENS = 8000
+GRUPOS = ("Control", "Tratamiento")
+
+
+class RubricaError(ValueError):
+    pass
+
+
+# ── Criterios ────────────────────────────────────────────────────────────────
+
+def ruta_criterios() -> Path:
+    """La del semestre si existe; si no, la base que trae el sistema."""
+    propia = FLUJO / "criterios.json"
+    return propia if propia.exists() else BASE / "criterios.json"
+
+
+def validar_criterios(datos: dict) -> list[str]:
+    problemas = []
+    lista = datos.get("criterios") if isinstance(datos, dict) else None
+    if not isinstance(lista, list) or not lista:
+        return ["no hay criterios"]
+    if datos.get("extension", "parrafo") not in EXTENSIONES:
+        problemas.append(f"extension debe ser {', '.join(EXTENSIONES)}")
+    vistos = set()
+    for i, c in enumerate(lista, 1):
+        cid = str(c.get("id", "")).strip() if isinstance(c, dict) else ""
+        nombre = cid or f"criterio {i}"
+        if not cid:
+            problemas.append(f"{nombre}: falta el id")
+        elif cid in vistos:
+            problemas.append(f"{nombre}: id repetido")
+        vistos.add(cid)
+        if not isinstance(c, dict):
+            continue
+        if len(str(c.get("descripcion", "")).strip()) < 15:
+            problemas.append(f"{nombre}: la descripción es muy corta")
+        niveles = c.get("niveles")
+        if not isinstance(niveles, dict) or set(niveles) != set(NIVELES):
+            problemas.append(f"{nombre}: necesita los niveles 1 a 5")
+        elif any(len(str(niveles[n]).strip()) < 10 for n in NIVELES):
+            problemas.append(f"{nombre}: algún nivel está vacío o muy corto")
+    return problemas
+
+
+def leer_criterios(ruta: Path | None = None) -> dict:
+    ruta = ruta or ruta_criterios()
+    try:
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise RubricaError(f"No pude leer {ruta.name}: {e}") from e
+    problemas = validar_criterios(datos)
+    if problemas:
+        raise RubricaError(f"{ruta.name}: " + "; ".join(problemas))
+    datos.setdefault("extension", "parrafo")
+    return datos
+
+
+def huella_criterios(criterios: dict) -> str:
+    util = {"extension": criterios.get("extension"),
+            "criterios": [{k: c.get(k) for k in ("id", "descripcion", "niveles", "guia")}
+                          for c in criterios["criterios"]]}
+    return versiones.huella(json.dumps(util, ensure_ascii=False, sort_keys=True))
+
+
+# ── Prompt ───────────────────────────────────────────────────────────────────
+
+def ruta_prompt() -> Path:
+    propio = config.PROMPTS / "generar_rubrica.md"
+    return propio if propio.exists() else BASE / "generar_rubrica.md"
+
+
+def prompt_sistema(criterios: dict, plantilla: str | None = None) -> str:
+    plantilla = plantilla if plantilla is not None else ruta_prompt().read_text(encoding="utf-8")
+    return plantilla.replace("{{EXTENSION}}", EXTENSIONES[criterios.get("extension", "parrafo")])
+
+
+def mensaje_usuario(criterios: dict, pregunta: str, pauta: str) -> str:
+    bloques = []
+    for c in criterios["criterios"]:
+        niveles = "\n".join(f"- Nivel {n}: {c['niveles'][n]}" for n in NIVELES)
+        guia = c.get("guia") or []
+        guia = "\n".join(f"- {g}" for g in guia) if isinstance(guia, list) else f"- {guia}"
+        bloques.append(
+            f'<criterio id="{c["id"]}" nombre="{c.get("nombre", c["id"])}">\n'
+            f"Definición: {c['descripcion']}\n"
+            f"Niveles abstractos de referencia:\n{niveles}\n"
+            + (f"Guía:\n{guia}\n" if c.get("guia") else "")
+            + "</criterio>"
+        )
+    return (
+        "Proyecta los criterios sobre la pregunta, con la pauta del docente como referencia.\n\n"
+        f"<pauta>\n{pauta.strip() or '(sin pauta)'}\n</pauta>\n\n"
+        "<criterios>\n" + "\n".join(bloques) + "\n</criterios>\n\n"
+        f"<pregunta>\n{pregunta.strip()}\n</pregunta>\n\n"
+        "Escribe los referentes y, para cada criterio, exactamente los niveles 1 al 5, "
+        "acumulativos, con la definición propia de cada criterio y siguiendo su guía. "
+        "Conserva los ids tal como aparecen arriba. Responde solo con el objeto JSON."
+    )
+
+
+REVISION = (
+    "\n\nREVISIÓN DE TU RESPUESTA ANTERIOR\n"
+    "Al revisar tu respuesta anterior se encontró este problema: {motivo}\n"
+    "Responde de nuevo con el objeto completo, corrigiendo ese problema y "
+    "manteniendo lo que estaba bien."
+)
+
+
+# ── Validación de lo que devuelve el modelo ──────────────────────────────────
+
+def _niveles(crudo) -> dict | None:
+    """Acepta {"1": "..."} o [{"nivel": 1, "descripcion": "..."}] o ["...", ...]."""
+    if isinstance(crudo, dict):
+        return {str(k).strip(): str(v).strip() for k, v in crudo.items()}
+    if isinstance(crudo, list):
+        if all(isinstance(x, dict) for x in crudo):
+            return {str(x.get("nivel", "")).strip(): str(
+                x.get("descripcion") or x.get("descripcion_contextualizada") or "").strip() for x in crudo}
+        if all(isinstance(x, str) for x in crudo):
+            return {str(i): x.strip() for i, x in enumerate(crudo, 1)}
+    return None
+
+
+def validar_salida(datos, criterios: dict) -> tuple[dict | None, list[str]]:
+    """(rúbrica normalizada, problemas). Con problemas, la rúbrica es None."""
+    if not isinstance(datos, dict):
+        return None, ["la respuesta no es un objeto JSON"]
+    problemas = []
+    ref = datos.get("referentes")
+    if not isinstance(ref, dict):
+        problemas.append("faltan los referentes")
+        ref = {}
+    nucleo = str(ref.get("nucleo", "")).strip()
+    elementos = ref.get("elementos_requeridos")
+    elementos = [str(e).strip() for e in elementos if str(e).strip()] if isinstance(elementos, list) else []
+    canonica = str(ref.get("respuesta_canonica", "")).strip()
+    modal = ref.get("respuesta_modal_ia", "")
+    modal = "; ".join(str(x).strip() for x in modal) if isinstance(modal, list) else str(modal).strip()
+    if len(nucleo) < 10:
+        problemas.append("referentes.nucleo está vacío o muy corto")
+    if not elementos:
+        problemas.append("referentes.elementos_requeridos está vacío")
+    if len(canonica) < 20:
+        problemas.append("referentes.respuesta_canonica está vacía o muy corta")
+    if len(modal) < 20:
+        problemas.append("referentes.respuesta_modal_ia está vacía o muy corta")
+
+    crudos = datos.get("criterios", datos.get("dimensiones"))
+    por_id = {}
+    if isinstance(crudos, list):
+        for x in crudos:
+            if isinstance(x, dict):
+                cid = str(x.get("id") or x.get("dimension_id") or "").strip()
+                por_id[cid] = _niveles(x.get("niveles"))
+    else:
+        problemas.append("falta la lista de criterios")
+    esperados = [c["id"] for c in criterios["criterios"]]
+    sobran = [i for i in por_id if i not in esperados]
+    if sobran:
+        problemas.append(f"criterios que no existen: {', '.join(sobran)}")
+    salida = []
+    for cid in esperados:
+        niveles = por_id.get(cid)
+        if niveles is None:
+            problemas.append(f"falta el criterio {cid}")
+            continue
+        if set(niveles) != set(NIVELES):
+            problemas.append(f"{cid}: debe tener exactamente los niveles 1 a 5 (tiene {', '.join(sorted(niveles)) or 'ninguno'})")
+            continue
+        cortos = [n for n in NIVELES if len(niveles[n]) < 15]
+        if cortos:
+            problemas.append(f"{cid}: nivel {', '.join(cortos)} vacío o muy corto")
+            continue
+        salida.append({"id": cid, "niveles": {n: niveles[n] for n in NIVELES}})
+    if problemas:
+        return None, problemas
+    return {"referentes": {"nucleo": nucleo, "elementos_requeridos": elementos,
+                           "respuesta_canonica": canonica, "respuesta_modal_ia": modal},
+            "criterios": salida}, []
+
+
+# ── Generación ───────────────────────────────────────────────────────────────
+
+def generar_una(criterios: dict, pregunta: str, pauta: str, plantilla: str | None = None) -> dict:
+    """Una rúbrica para una pregunta. Si la primera respuesta falla la validación,
+    pide una segunda con el problema; si esa también falla, levanta RubricaError."""
+    system = prompt_sistema(criterios, plantilla)
+    user = mensaje_usuario(criterios, pregunta, pauta)
+    problemas: list[str] = []
+    for intento in (1, 2):
+        mensaje = user if intento == 1 else user + REVISION.format(motivo="; ".join(problemas))
+        r = ia.completar(system, mensaje, max_tokens=MAX_TOKENS, json_mode=True)
+        try:
+            datos = json.loads(r.texto)
+        except json.JSONDecodeError:
+            datos, problemas = None, ["la respuesta no es JSON válido"]
+        else:
+            rubrica, problemas = validar_salida(datos, criterios)
+            if rubrica is not None:
+                rubrica["modelo"] = r.meta.get("modelo")
+                rubrica["intentos"] = intento
+                return rubrica
+    raise RubricaError("El modelo no devolvió una rúbrica válida: " + "; ".join(problemas))
+
+
+def preguntas_de(instancia: int) -> dict[str, dict]:
+    """{clave: {"grupos", "pregunta", "pauta"}}. Si Control y Tratamiento tienen la
+    misma pregunta y pauta (o Tratamiento está vacío), comparten una clave «P1»;
+    si no, van como «Control P1» y «Tratamiento P1»."""
+    archivo = preguntas.leer_archivo()
+    if instancia not in archivo.filas:
+        raise RubricaError(f"La instancia {instancia} no existe en preguntas.csv.")
+    fila = archivo.filas[instancia]
+    tiene_tratamiento = any((fila.get(f"Tratamiento P{i}") or "").strip() for i in (1, 2, 3))
+    salida = {}
+    for i in (1, 2, 3):
+        textos = {}
+        for g in GRUPOS:
+            fuente = g if g == "Control" or tiene_tratamiento else "Control"
+            p = (fila.get(f"{fuente} P{i}") or "").strip()
+            if p:
+                textos[g] = (p, (fila.get(f"{fuente} Pauta P{i}") or "").strip())
+        if not textos:
+            continue
+        if len(textos) == 2 and textos["Control"] == textos["Tratamiento"]:
+            p, pa = textos["Control"]
+            salida[f"P{i}"] = {"grupos": list(GRUPOS), "pregunta": p, "pauta": pa}
+        else:
+            for g, (p, pa) in textos.items():
+                salida[f"{g} P{i}"] = {"grupos": [g], "pregunta": p, "pauta": pa}
+    if not salida:
+        raise RubricaError(f"La instancia {instancia} no tiene preguntas.")
+    return salida
+
+
+def ruta_rubricas(instancia: int) -> Path:
+    return FLUJO / "rubricas" / f"{instancia}.json"
+
+
+def leer_rubricas(instancia: int) -> dict:
+    ruta = ruta_rubricas(instancia)
+    if not ruta.exists():
+        return {"instancia": instancia, "rubricas": {}}
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    datos.setdefault("rubricas", {})
+    return datos
+
+
+def huellas(item: dict, criterios: dict) -> dict:
+    return {"pregunta": versiones.huella(item["pregunta"]), "pauta": versiones.huella(item["pauta"]),
+            "criterios": huella_criterios(criterios)}
+
+
+def desactualizada(guardada: dict, item: dict, criterios: dict) -> list[str]:
+    """Qué cambió desde que se generó: pregunta, pauta o criterios."""
+    antes = guardada.get("huellas", {})
+    ahora = huellas(item, criterios)
+    return [k for k in ahora if antes.get(k) != ahora[k]]
+
+
+def generar(instancia: int, pregunta: int | None = None, forzar: bool = False,
+            dry_run: bool = False) -> dict:
+    """Genera las rúbricas que faltan (o la pedida) y las guarda como propuesta.
+    Devuelve {clave: "generada" | "al día" | "fallo: ..." | "se generaría"}."""
+    criterios = leer_criterios()
+    items = preguntas_de(instancia)
+    if pregunta is not None:
+        items = {k: v for k, v in items.items() if k.endswith(f"P{pregunta}")}
+        if not items:
+            raise RubricaError(f"La instancia {instancia} no tiene P{pregunta}.")
+    datos = leer_rubricas(instancia)
+    plantilla = ruta_prompt().read_text(encoding="utf-8")
+    version = versiones.huella(plantilla)
+    resultado = {}
+    for clave, item in items.items():
+        guardada = datos["rubricas"].get(clave)
+        if guardada and not forzar and pregunta is None:
+            cambios = desactualizada(guardada, item, criterios)
+            if not cambios:
+                resultado[clave] = "al día"
+                continue
+            # Una que el docente ya aprobó o editó no se pisa sola: hay que pedirla.
+            if guardada.get("estado") in ("aprobada", "editada"):
+                resultado[clave] = f"desactualizada ({', '.join(cambios)}), {guardada['estado']}: no se tocó"
+                continue
+        if dry_run:
+            resultado[clave] = "se generaría"
+            continue
+        try:
+            rubrica = generar_una(criterios, item["pregunta"], item["pauta"], plantilla)
+        except RubricaError as e:
+            resultado[clave] = f"fallo: {e}"
+            continue
+        datos["rubricas"][clave] = {
+            "estado": "propuesta",
+            "grupos": item["grupos"],
+            "pregunta": item["pregunta"],
+            "pauta": item["pauta"],
+            "huellas": huellas(item, criterios),
+            "prompt": f"generar_rubrica.md@{version}",
+            "generada": datetime.now().isoformat(timespec="seconds"),
+            **rubrica,
+        }
+        resultado[clave] = "generada"
+    # Las claves que ya no corresponden (p. ej. Control y Tratamiento se igualaron) se borran.
+    if pregunta is None and not dry_run:
+        for clave in [k for k in datos["rubricas"] if k not in items]:
+            del datos["rubricas"][clave]
+    if not dry_run and any(v == "generada" for v in resultado.values()):
+        versiones.guardar(FLUJO, "generar_rubrica.md", plantilla)
+        ruta = ruta_rubricas(instancia)
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        tmp = ruta.with_suffix(".tmp")
+        tmp.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(ruta)
+    return resultado
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Genera rúbricas de una instancia de Tests desde los criterios.")
+    ap.add_argument("instancia", type=int)
+    ap.add_argument("--pregunta", type=int, choices=(1, 2, 3))
+    ap.add_argument("--forzar", action="store_true", help="genera todas de nuevo")
+    ap.add_argument("--dry-run", action="store_true", help="no llama al modelo ni escribe")
+    a = ap.parse_args(argv)
+    try:
+        resultado = generar(a.instancia, a.pregunta, a.forzar, a.dry_run)
+    except RubricaError as e:
+        print(f"✗ {e}")
+        return 1
+    for clave, estado in resultado.items():
+        print(f"  {clave}: {estado}")
+    fallos = sum(v.startswith("fallo") for v in resultado.values())
+    if not a.dry_run:
+        print(f"→ {ruta_rubricas(a.instancia)}")
+    return 1 if fallos else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,84 @@
+{
+  "_nota": "Criterios con que se generan las rúbricas de Tests. Cada criterio es una dimensión con cinco niveles abstractos; la IA los proyecta sobre cada pregunta. en_nota=false: se evalúa pero no suma a la nota. extension: lineas, parrafo o parrafos (el largo esperado de una respuesta). Basado en la rúbrica maestra de Sócrates, con permiso de su autor.",
+  "extension": "parrafo",
+  "criterios": [
+    {
+      "id": "precision_conceptual",
+      "nombre": "Precisión conceptual",
+      "descripcion": "Evalúa si lo que la respuesta afirma sobre los conceptos, métodos y técnicas del curso es correcto y si cubre lo que el enunciado pide. Cuando la respuesta explica por qué ocurre algo, esta dimensión evalúa si la causa o el principio que nombra es el correcto. Si el paso desde esa causa hasta la conclusión está justificado se evalúa en solidez_argumental. No evalúa los ejemplos (aplicacion_ejemplos) ni si la elaboración es propia (originalidad).",
+      "niveles": {
+        "1": "Contiene un error de fondo que invalida la respuesta: confunde dos conceptos, atribuye a un método una propiedad que no tiene o responde una pregunta distinta a la planteada.",
+        "2": "Usa los términos del curso, pero contiene al menos una afirmación incorrecta o imprecisa sobre algo que el enunciado pide, sin que ese error invalide la respuesta completa.",
+        "3": "No contiene errores y es correcta en lo central, pero omite al menos un elemento que el enunciado pedía: una condición, un supuesto o una consecuencia.",
+        "4": "Es correcta y cubre todo lo que el enunciado pide, incluidas las condiciones o supuestos relevantes. Basta con que describa correctamente qué ocurre.",
+        "5": "Además de correcta y completa, nombra correctamente el principio o la causa que produce lo que afirma, de modo que explica por qué ocurre y no solo qué ocurre."
+      },
+      "guia": [
+        "Nivel 1: el error de fondo más probable en esta pregunta, precisando qué se confunde con qué.",
+        "Nivel 3: la respuesta de clases a la que le falta alguno de los elementos_requeridos; nombra cuál suele faltar.",
+        "Nivel 4: la respuesta que incluye todos los elementos_requeridos, nombrados explícitamente.",
+        "Nivel 5: la causa o el principio que explica lo que se afirma en esta pregunta."
+      ],
+      "en_nota": true
+    },
+    {
+      "id": "aplicacion_ejemplos",
+      "nombre": "Aplicación a casos y ejemplificación",
+      "descripcion": "Evalúa si la respuesta lleva el concepto a una situación concreta (un ejemplo propio o el caso que trae el enunciado) y muestra cómo opera el concepto en ella. Si el enunciado no pide un ejemplo, aplicar el concepto a la situación que plantea el propio enunciado cuenta como aplicación. La novedad del ejemplo se evalúa en originalidad.",
+      "niveles": {
+        "1": "Se queda en lo abstracto: no hay ejemplo ni aplicación, o el ejemplo no corresponde al concepto preguntado o lo ilustra de forma incorrecta.",
+        "2": "Menciona un ejemplo o un contexto, pero no explica cómo se manifiesta el concepto en él. El ejemplo podría eliminarse sin que la respuesta pierda contenido.",
+        "3": "El ejemplo es pertinente y la respuesta dice cómo aparece el concepto en él, pero identifica en el caso solo una parte de los componentes relevantes del concepto.",
+        "4": "Identifica en el caso cada componente relevante del concepto y muestra cómo opera el concepto en esa situación.",
+        "5": "Además, usa el caso para mostrar algo que la definición sola no entrega: una consecuencia concreta para una decisión, o una variación del caso que cambia el resultado, explicando por qué lo cambia."
+      },
+      "guia": [
+        "Indica si el enunciado pide un ejemplo o ya trae un caso; si lo trae, la aplicación esperada es sobre ese caso, o mediante un ejemplo propio o analogía pertinente que preserve los componentes del concepto.",
+        "Niveles 3 y 4: nombra los componentes del concepto que deben identificarse en el caso. El nivel 3 identifica solo una parte; el nivel 4, todos.",
+        "Nivel 5: qué consecuencia para una decisión, o qué variación del caso que cambia el resultado, mostraría algo que la definición sola no muestra.",
+        "Evalúa cómo se usa el caso, no si lo que se afirma sobre el concepto es correcto: eso es de precision_conceptual."
+      ],
+      "en_nota": true
+    },
+    {
+      "id": "solidez_argumental",
+      "nombre": "Solidez del argumento",
+      "descripcion": "Evalúa cómo se justifican y encadenan las afirmaciones desde las premisas hasta la conclusión. Una respuesta puede ser correcta y a la vez ser una lista de afirmaciones sin justificar. Una respuesta breve puede alcanzar niveles altos si sus pocos pasos están justificados, y la extensión por sí sola no sube el nivel. No evalúa si las afirmaciones, o la causa que la respuesta nombra, son correctas (precision_conceptual).",
+      "niveles": {
+        "1": "Afirmaciones sueltas sin relación entre sí, argumento circular (la conclusión se usa como justificación) o conclusión que contradice lo dicho antes.",
+        "2": "Hay premisas pertinentes, pero falta un paso necesario para llegar a la conclusión, o un paso clave se afirma sin ninguna justificación.",
+        "3": "Los pasos necesarios están presentes y en orden, pero al menos uno se justifica solo con intuición o sentido común, sin apoyarse en un principio, un resultado conocido o evidencia.",
+        "4": "Cada paso se apoya en un principio, un resultado conocido o evidencia, y se entiende por qué la conclusión se sigue de las premisas.",
+        "5": "Además de justificar cada paso, plantea una objeción o una interpretación alternativa plausible del argumento y la responde."
+      },
+      "guia": [
+        "Describe la cadena de pasos que conecta premisas y conclusión en esta pregunta.",
+        "Nivel 2: el paso que más probablemente falte o quede sin justificación.",
+        "Nivel 3: el paso que suele justificarse solo con intuición, y con qué principio o resultado debería justificarse.",
+        "Cuando la pregunta admita matices legítimos según los supuestos, los niveles superiores valoran la justificación de esas condiciones de validez, sin forzar una postura única.",
+        "Nivel 5: la objeción o interpretación alternativa plausible que una respuesta excelente plantearía y respondería."
+      ],
+      "en_nota": true
+    },
+    {
+      "id": "originalidad",
+      "nombre": "Originalidad: elaboración propia del razonamiento",
+      "descripcion": "Evalúa cuánto de la respuesta es elaboración propia del estudiante, contrastándola con dos referentes que el anclaje describe para cada enunciado: la respuesta canónica del curso y la respuesta modal de IA (la que daría un asistente de IA de uso general). La evidencia es de contenido y estructura: qué ideas, en qué orden, con qué ejemplos y qué decisiones. No se evalúa por estilo, tono, corrección gramatical, presencia de anécdotas ni corrección técnica. Los errores y la informalidad no son evidencia de elaboración propia, y una redacción pulida no es evidencia de uso de IA. Coincidir en lo que toda respuesta correcta debe decir no resta originalidad, que se observa en lo que la respuesta agrega, selecciona o decide más allá de eso.",
+      "niveles": {
+        "1": "Reproduce la estructura de la respuesta modal de IA o de la canónica: mismas ideas en el mismo orden, mismas enumeraciones y mismos ejemplos genéricos, sin ningún elemento que dependa de una decisión del estudiante.",
+        "2": "Sigue mayoritariamente alguno de los dos referentes con cambios superficiales (sinónimos, otro orden, otros nombres o cifras en el mismo ejemplo), o se limita a lo que toda respuesta correcta debe decir, sin elementos propios.",
+        "3": "Sigue el razonamiento canónico con elaboración propia verificable: selecciona y jerarquiza lo relevante para este enunciado en lugar de cubrirlo todo, usa condiciones específicas del enunciado o incorpora un elemento menor ausente en ambos referentes.",
+        "4": "Incluye al menos una contribución propia sustantiva, ausente en ambos referentes e integrada al razonamiento: una decisión justificada, un encuadre alternativo, una conexión con otro contenido del curso o un ejemplo construido para el caso.",
+        "5": "El razonamiento central es propio: el estudiante construye su camino y justifica sus elecciones, con varias contribuciones que no se podrían predecir desde ninguno de los dos referentes."
+      },
+      "guia": [
+        "Nivel 1: la huella de respuesta_modal_ia o de respuesta_canonica en esta pregunta, en tres a cinco rasgos verificables; puede extenderse hasta cuatro oraciones.",
+        "Nivel 2: cómo se ve una variación superficial de esos referentes, o una respuesta que se limita al nucleo.",
+        "Nivel 3: qué selección, jerarquización o uso de las condiciones del enunciado muestra elaboración propia sobre el nucleo.",
+        "Niveles 4 y 5: dos o tres ejemplos de contribuciones propias posibles, ausentes en ambos referentes; son ilustrativos y cualquier contribución equivalente cuenta.",
+        "Describe siempre contenido y estructura; nunca rasgos de estilo (tono, formalidad, gramática, largo)."
+      ],
+      "en_nota": false
+    }
+  ]
+}
