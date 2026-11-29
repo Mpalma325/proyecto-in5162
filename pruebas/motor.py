@@ -689,4 +689,27 @@ check("en el PC, uno sin hora entra a la cola al tiro", encolados == ["ya"], enc
 check("y uno programado espera con un temporizador",
       _timer.call_count == 1 and 7000 < _timer.call_args[0][0] <= 7200, _timer.call_args)
 
+titulo("18. rúbricas")
+_, rub = trabajo.FLUJOS["tests.rubrica"]
+check("generar rúbricas: la instancia y, sin pedir lo contrario, en prueba",
+      rub({"instancia": 3}) == ["-m", "modulos.tests.rubrica", "3", "--dry-run"], rub({"instancia": 3}))
+check("con pregunta y forzar, de verdad",
+      rub({"instancia": 3, "pregunta": 2, "forzar": True, "prueba": False})
+      == ["-m", "modulos.tests.rubrica", "3", "--pregunta", "2", "--forzar"])
+try:
+    rub({"instancia": 3, "pregunta": 4})
+    check("una pregunta fuera de 1 a 3 se rechaza", False)
+except ValueError:
+    check("una pregunta fuera de 1 a 3 se rechaza", True)
+_, probar = trabajo.FLUJOS["tests.probar_rubrica"]
+check("probar rúbrica: 10 respuestas, semilla 19, en prueba",
+      probar({"instancia": 3}) == ["-m", "modulos.tests.probar_rubrica", "3", "-n", "10", "--semilla", "19", "--dry-run"])
+check("con todas, de verdad", probar({"instancia": 3, "todas": True, "prueba": False})[-1] == "--todas")
+try:
+    probar({"instancia": 3, "n": 0})
+    check("una cantidad fuera de rango se rechaza", False)
+except ValueError:
+    check("una cantidad fuera de rango se rechaza", True)
+check("las dos se pueden cortar en seco", {"tests.rubrica", "tests.probar_rubrica"} <= trabajo.CORTABLES)
+
 sys.exit(resultado())

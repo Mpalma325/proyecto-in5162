@@ -474,6 +474,7 @@ const NOMBRE_FLUJO = {
   "tests.enviar": "Enviar preguntas", "tests.evaluar": "Evaluar respuestas", "tests.feedback": "Mandar feedback",
   "tests.resumen": "Resumen semana",
   "tests.tutoria": "Responder dudas", "tests.experimento": "Probar criterio",
+  "tests.rubrica": "Generar rúbrica", "tests.probar_rubrica": "Probar rúbrica",
   "tareas.chequeo": "Revisar entregas", "tareas.generar": "Generar preguntas", "tareas.enviar": "Enviar preguntas",
   "tareas.recolectar": "Recolectar respuestas", "tareas.corregir": "Corregir", "tareas.segunda": "Segunda oportunidad",
   "tareas.feedback": "Mandar correcciones",
@@ -589,10 +590,13 @@ function inicioDe(t) {
  * cuenta también en modo revisión: manda el correo de duplicado a quien
  * responde dos veces. El ajuste de nota escribe solo con «Avisarle al alumno».
  */
+// Llaman al modelo pero no escriben a alumnos ni cambian notas: «sin correos» aunque corran de verdad.
+const SIN_CORREOS = new Set(["tests.experimento", "tests.rubrica", "tests.probar_rubrica"]);
+
 function mandaCorreos(t) {
   if (t.flujo === "datos.ajustar") return !t.prueba && t.argumentos?.avisar === true;
   // Cambiar la escala reescribe notas, pero no le escribe a nadie.
-  if (t.prueba || !simula(t) || t.flujo === "tests.experimento" || t.flujo === "datos.escala") return false;
+  if (t.prueba || !simula(t) || SIN_CORREOS.has(t.flujo) || t.flujo === "datos.escala") return false;
   return !(t.flujo === "tareas.corregir" && t.argumentos?.no_enviar);
 }
 
@@ -601,7 +605,7 @@ function insigniaModo(t) {
   if (t.prueba && simula(t)) {
     return el("span", { class: "estado modo simulacion", title: "No mandó correos ni guardó notas" }, "simulación");
   }
-  if (!t.prueba && t.flujo !== "tests.experimento") {
+  if (!t.prueba && !SIN_CORREOS.has(t.flujo)) {
     return el("span", { class: "estado modo real", title: mandaCorreos(t) ? "Manda correos reales" : "Guarda notas reales" },
       "real");
   }

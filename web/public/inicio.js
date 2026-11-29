@@ -94,6 +94,7 @@ const NOMBRES = {
   "tests.enviar": "el envío", "tests.evaluar": "la evaluación", "tests.feedback": "el envío del feedback",
   "tests.resumen": "el resumen",
   "tests.tutoria": "la respuesta a dudas", "tests.experimento": "la prueba de criterio",
+  "tests.rubrica": "la generación de rúbricas", "tests.probar_rubrica": "la prueba de rúbrica",
   "tareas.generar": "la generación de preguntas", "tareas.enviar": "el envío", "tareas.recolectar": "la recolección",
   "tareas.corregir": "la corrección", "tareas.segunda": "la segunda oportunidad", "datos.ajustar": "el ajuste de nota",
   "datos.sabana": "el armado de la sábana", "datos.panel": "la actualización de los resultados",
@@ -108,6 +109,7 @@ const GRUPOS_FLUJO = [
   ["Dudas de alumnos", (f) => f === "tests.tutoria"],
   ["Resúmenes", (f) => f === "tests.resumen"],
   ["Pruebas de criterio", (f) => f === "tests.experimento"],
+  ["Rúbricas", (f) => f === "tests.rubrica" || f === "tests.probar_rubrica"],
   ["Tareas", (f) => f.startsWith("tareas.")],
 ];
 

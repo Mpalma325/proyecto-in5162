@@ -246,6 +246,31 @@ def _experimento(a: dict) -> list[str]:
     return cmd + _prueba(a)
 
 
+def _rubrica(a: dict) -> list[str]:
+    """Genera las rúbricas de una instancia (todas las que faltan, o la pregunta pedida)."""
+    cmd = ["-m", "modulos.tests.rubrica", _instancia(a)]
+    if a.get("pregunta") is not None:
+        p = int(a["pregunta"])
+        if p not in (1, 2, 3):
+            raise ValueError("La pregunta va de 1 a 3.")
+        cmd += ["--pregunta", str(p)]
+    if a.get("forzar") is True:
+        cmd.append("--forzar")
+    # "prueba": dice qué generaría, sin llamar al modelo.
+    return cmd + _prueba(a)
+
+
+def _probar_rubrica(a: dict) -> list[str]:
+    n, semilla = int(a.get("n", 10)), int(a.get("semilla", 19))
+    if not (1 <= n <= 300 and 0 <= semilla <= 99999):
+        raise ValueError("Cantidad o semilla fuera de rango.")
+    cmd = ["-m", "modulos.tests.probar_rubrica", _instancia(a), "-n", str(n), "--semilla", str(semilla)]
+    if a.get("todas") is True:
+        cmd.append("--todas")
+    # "prueba": muestra la muestra, sin llamar al modelo.
+    return cmd + _prueba(a)
+
+
 # flujo -> (perfil de archivos que necesita, cómo se arma el comando)
 FLUJOS = {
     # Una instancia en borrador no se envía de verdad: lo frena el script (enviar.py).
@@ -264,6 +289,11 @@ FLUJOS = {
     "tests.resumen": ("tests", lambda a: ["-m", "modulos.tests.resumen", _instancia(a)]),
     # No manda correos ni cambia notas; sin modo prueba, gasta una llamada por respuesta.
     "tests.experimento": ("tests", _experimento),
+    # Rúbricas desde los criterios: quedan como propuesta en tests_semanales/rubricas/.
+    # Llaman al modelo; no mandan correos ni tocan notas.
+    "tests.rubrica": ("tests", _rubrica),
+    # Corrige respuestas ya evaluadas con la rúbrica y compara. Deja un CSV; no cambia notas.
+    "tests.probar_rubrica": ("tests", _probar_rubrica),
     # Solo recalcula la reportería, después de editar alumnos o notas a mano.
     "datos.panel": ("tests", lambda a: ["-c", "print('Recalculando la reportería…')"]),
     # La sábana de datos del semestre, en exportes/sabana.csv. Solo lee.
@@ -457,7 +487,8 @@ VIGILANCIA_SEGUNDOS = 5
 # Los que no mandan correos se pueden cortar en seco. Los demás paran solos
 # entre un alumno y otro (modulos/progreso.py), para que ningún correo quede
 # enviado sin registrar.
-CORTABLES = {"tests.chequeo", "tests.experimento", "tareas.chequeo", "tareas.generar",
+CORTABLES = {"tests.chequeo", "tests.experimento", "tests.rubrica", "tests.probar_rubrica",
+             "tareas.chequeo", "tareas.generar",
              "datos.panel", "datos.sabana"}
 
 

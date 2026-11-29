@@ -213,7 +213,7 @@ titulo("7. el Worker, el motor y la página hablan de lo mismo")
 from motor import trabajo  # noqa: E402
 
 ts = WORKER.read_text(encoding="utf-8")
-flujos_ts = set(re.findall(r'"([a-z]+\.[a-z]+)"', re.search(r"const FLUJOS = new Set\(\[(.*?)\]\)", ts, re.S).group(1)))
+flujos_ts = set(re.findall(r'"([a-z]+\.[a-z_]+)"', re.search(r"const FLUJOS = new Set\(\[(.*?)\]\)", ts, re.S).group(1)))
 check("los flujos que acepta el Worker son los que ejecuta el motor",
       flujos_ts == set(trabajo.FLUJOS), f"{sorted(flujos_ts)} vs {sorted(trabajo.FLUJOS)}")
 params_ts = set(re.findall(r"^  ([A-Z_]+): \(v\)", ts, re.M))
