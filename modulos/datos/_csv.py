@@ -19,12 +19,22 @@ def ruta(nombre: str, semestre_id: str | None = None) -> Path:
     return _semestre.raiz(semestre_id) / nombre
 
 
+_BOM = b"\xef\xbb\xbf"
+
+
 def _decodificar(datos: bytes) -> str:
     """UTF-8 (con o sin BOM) o, si no lo es, cp1252: lo que guarda Excel en Windows."""
     try:
         return datos.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return datos.decode("cp1252", errors="replace")
+        # Un BOM de UTF-8 en un archivo que no lo es entero: leído en cp1252
+        # quedaría «ï»¿» pegado al primer encabezado.
+        return datos.removeprefix(_BOM).decode("cp1252", errors="replace")
+
+
+def _encabezado(nombre: str) -> str:
+    """« Correo», con un espacio de más o un BOM pegado, es «Correo»."""
+    return nombre.replace("\ufeff", "").strip()
 
 
 def separador(primera_linea: str) -> str:
@@ -40,11 +50,18 @@ def separador(primera_linea: str) -> str:
 
 
 def lector(p: Path) -> csv.DictReader:
-    """Un DictReader sobre el archivo, con separador y codificación detectados."""
+    """Un DictReader sobre el archivo, con separador y codificación detectados.
+
+    Los encabezados se recortan: una planilla deja fácil un espacio antes o
+    después del nombre de la columna, y sin esto « Correo» no sería «Correo».
+    """
     texto = _decodificar(Path(p).read_bytes())
     # splitlines corta también en "\r" solo (Excel para Mac antiguo).
-    return csv.DictReader(io.StringIO(texto, newline=""),
-                          delimiter=separador((texto.splitlines() or [""])[0]))
+    r = csv.DictReader(io.StringIO(texto, newline=""),
+                       delimiter=separador((texto.splitlines() or [""])[0]))
+    if r.fieldnames:
+        r.fieldnames = [_encabezado(c) for c in r.fieldnames]
+    return r
 
 
 def leer(nombre: str, semestre_id: str | None = None) -> list[dict]:
@@ -84,12 +101,16 @@ def escribir(nombre: str, filas: list[dict], columnas: list[str],
 
 
 def cabecera(p: Path) -> list[str]:
-    """Los nombres de columna del archivo, sin leerlo entero."""
+    """Los nombres de columna del archivo, sin leerlo entero, recortados como en `lector`.
+
+    Recortados también acá: `escribir` conserva las columnas de la cabecera
+    que no conoce, y « Correo» sin recortar quedaría como una columna aparte.
+    """
     if not p.exists():
         return []
     with p.open("rb") as f:
         primera = (_decodificar(f.readline()).splitlines() or [""])[0]
-    return next(csv.reader([primera], delimiter=separador(primera)), [])
+    return [_encabezado(c) for c in next(csv.reader([primera], delimiter=separador(primera)), [])]
 
 
 def _ampliar_columnas(p: Path, columnas: list[str]) -> None:

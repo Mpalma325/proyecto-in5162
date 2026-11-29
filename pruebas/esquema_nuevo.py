@@ -372,6 +372,31 @@ def csv_de_excel(tmp, sid):
           _csv.separador("Nombre;Correo") == ";" and _csv.separador("Nombre,Correo") == ","
           and _csv.separador('"Apellido; Nombre",Correo') == "," and _csv.separador("Correo") == ",")
 
+    titulo("12b. encabezados de alumnos.csv con espacios o con el BOM pegado")
+    fila_ana = "Ana Pérez Muñoz;ana.prueba@correo.test\r\n"
+    variantes = {
+        "« Correo », con espacios": ("Nombre ; Correo \r\n" + fila_ana).encode("utf-8"),
+        "« Correo», en cp1252": ("Nombre; Correo\r\n" + fila_ana).encode("cp1252"),
+        "BOM y espacio antes de Nombre": (" Nombre;Correo\r\n" + fila_ana).encode("utf-8-sig"),
+        "BOM de UTF-8 en un archivo cp1252": b"\xef\xbb\xbf" + ("Nombre;Correo\r\n" + fila_ana).encode("cp1252"),
+        "dos BOM seguidos": ("\ufeffNombre;Correo\r\n" + fila_ana).encode("utf-8-sig"),
+    }
+    for nombre, contenido in variantes.items():
+        (tmp / "alumnos.csv").write_bytes(contenido)
+        filas = datos.alumnos.leer(sid)
+        check(f"{nombre}: se reconoce Correo",
+              [(f.get("Nombre"), f.get("Correo")) for f in filas] == [("Ana Pérez Muñoz", "ana.prueba@correo.test")]
+              and datos.alumnos.correos(sid) == ["ana.prueba@correo.test"], filas)
+        check(f"{nombre}: la cabecera, recortada", _csv.cabecera(tmp / "alumnos.csv") == ["Nombre", "Correo"],
+              _csv.cabecera(tmp / "alumnos.csv"))
+
+    (tmp / "alumnos.csv").write_bytes(variantes["« Correo », con espacios"])
+    datos.alumnos.asignar_grupos_faltantes(7, sid)
+    campos, filas = _leer_csv(tmp / "alumnos.csv")
+    check("al asignar grupos, « Correo » se reescribe como Correo y no queda una columna aparte",
+          campos == ["Nombre", "Correo", "Grupo"] and filas[0]["Correo"] == "ana.prueba@correo.test"
+          and filas[0]["Grupo"], (campos, filas))
+
 
 with semestre_desechable(base="_template", sid="_tmp_esquema") as (sid, tmp):
     escritura_que_conserva(tmp, sid)
