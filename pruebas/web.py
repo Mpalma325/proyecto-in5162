@@ -514,6 +514,18 @@ if shutil.which("node"):
 else:
     print("  (sin node en el PATH: no se prueba ajustes.js)")
 
+titulo("7c3. Tareas › Puntajes: el puntaje de cada alumno, en orden alfabético, y su CSV")
+if shutil.which("node"):
+    r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-puntajes.mjs")],
+                       capture_output=True, text=True, encoding="utf-8")
+    for linea in (r.stdout or "").splitlines():
+        estado, _, nombre = linea.partition("	")
+        check(nombre, estado == "OK", linea)
+    if r.returncode and not r.stdout:
+        check("probar-puntajes.mjs corre", False, r.stderr[-300:])
+else:
+    print("  (sin node en el PATH: no se prueba puntajes.js)")
+
 titulo("7d. la sábana se vuelve a armar sola cuando cambió algo de lo que lee")
 if shutil.which("node"):
     r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-sabana.mjs")],

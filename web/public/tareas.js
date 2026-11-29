@@ -14,7 +14,8 @@ import {
   api, barraPestanas, caja, chipSemestre, confirmar, el, elegirCandidatos, fechaCorta, historialTrabajos, horaCorta,
   navegacion, pedirTrabajo, respuestaLegible, seguirTrabajo, tareasConocidas, textoProgramado, conDetalle,
 } from "./comun.js";
-import { escribirCsv, leerCsv } from "./csv.js";
+import { descargar, escribirCsv, leerCsv } from "./csv.js";
+import { csvDePuntajes, ESTADOS, puntajesDeTarea } from "./puntajes.js";
 
 document.getElementById("nav").replaceWith(navegacion());
 const app = document.getElementById("app");
@@ -62,6 +63,8 @@ const PESTANAS = [
     id: "segunda", titulo: "Segunda oportunidad", flujo: "tareas.segunda", aparte: true,
     vista: (p, d) => vistaSegunda(d),
   },
+  // Solo lee: no pide trabajos.
+  { id: "puntajes", titulo: "Puntajes", aparte: true, vista: () => vistaPuntajes() },
 ];
 
 let pestana = PESTANAS.find((p) => p.id === location.hash.slice(1)) || PESTANAS[0];
@@ -240,6 +243,7 @@ function pestanasDeTarea(d) {
         paso("recolectar", 3, "Recolectar respuestas"), paso("corregir", 4, "Corregir"),
       ] },
       { rotulo: "Si hace falta", pestanas: [{ id: "segunda", titulo: "Segunda oportunidad" }] },
+      { rotulo: "Resultado", pestanas: [{ id: "puntajes", titulo: "Puntajes" }] },
     ],
   });
 }
@@ -732,6 +736,61 @@ function vistaGenerar(destino) {
  * (en modo prueba solo arma los borradores). Después, recolectar y corregir
  * funcionan como siempre, contra la pregunta nueva.
  */
+/**
+ * Tareas › Puntajes: el puntaje de cada alumno en la tarea elegida, en orden
+ * alfabético, como queda en notas.csv al mandar el feedback (public/puntajes.js).
+ * Se descarga en CSV con la forma «Nombre;T2».
+ */
+function vistaPuntajes() {
+  const t = tarea;
+  const vista = el("div", {}, el("p", { class: "tenue" }, `Cargando los puntajes de ${t}…`));
+  const rutaFeedback = rutaFeedbackDe(t);
+  Promise.all([
+    leerTexto("notas.csv"),
+    leerRoster().catch(() => []),
+    buscar(rutaFeedback) ? leerTexto(rutaFeedback).catch(() => "") : "",
+    leerEscala(),
+  ]).then(([notas, roster, feedback, escala]) => {
+    if (t !== tarea) return;
+    // El nombre de la lista de alumnos; si no está, el que trae el feedback de la tarea.
+    const nombres = new Map();
+    if (feedback.trim()) {
+      const { columnas, filas } = leerCsv(feedback);
+      const [iN, iC] = ["alumno_nombre", "alumno_correo"].map((c) => columnas.indexOf(c));
+      if (iN >= 0 && iC >= 0) filas.forEach((f) => { if (enCsv(f[iC])) nombres.set(enCsv(f[iC]).toLowerCase(), enCsv(f[iN])); });
+    }
+    roster.forEach(([nombre, correo]) => nombres.set(correo, nombre));
+    const minimo = escala ? Math.min(...escala) : null;
+    const lista = puntajesDeTarea(notas, t, { nombres, minimo });
+    if (!lista.length) {
+      vista.replaceChildren(caja("info", `${t} todavía no tiene alumnos con la pregunta enviada.`));
+      return;
+    }
+    const cuenta = (e) => lista.filter((a) => a.Estado === e).length;
+    const resumen = [
+      `${lista.length} alumnos`, `${cuenta("nota")} con nota`,
+      cuenta("sin_respuesta") ? `${cuenta("sin_respuesta")} no respondieron` : null,
+      ...["en_plazo", "por_corregir", "por_revisar", "descartada"].filter(cuenta).map((e) => `${cuenta(e)} ${ESTADOS[e]}`),
+    ].filter(Boolean).join(" · ");
+    vista.replaceChildren(
+      el("p", { class: "nota-pie" },
+        `El puntaje que quedó registrado al mandar el feedback de ${t}, en orden alfabético.`
+        + (minimo !== null ? ` Quien recibió la pregunta y no respondió queda con ${lista.find((a) => a.Estado === "sin_respuesta")?.Puntaje
+          || String(minimo).replace(".", ",")}, el mínimo de la escala.` : "")),
+      el("p", {}, resumen),
+      el("div", { class: "tabla-envoltura" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, "Nombre"), el("th", {}, t), el("th", {}, ""))),
+        el("tbody", {}, lista.map((a) => el("tr", {},
+          el("td", {}, a.Nombre), el("td", { class: "numero" }, a.Puntaje || "—"),
+          el("td", { class: "tenue" }, a.Estado === "nota" ? "" : ESTADOS[a.Estado])))))),
+      el("button", { class: "descarga", type: "button",
+        onclick: () => descargar(`${t}_puntajes_${semestre}.csv`, csvDePuntajes(lista, t)) }, `Descargar ${t} (CSV)`));
+  }).catch((e) => {
+    if (t === tarea) vista.replaceChildren(caja("aviso", `No pude leer los puntajes de ${t}: ${e.message}`));
+  });
+  return [vista];
+}
+
 function vistaSegunda(destino) {
   const rutaCsv = `tareas/data/salidas/segunda_oportunidad_${tarea}.csv`;
   const vista = el("div");
