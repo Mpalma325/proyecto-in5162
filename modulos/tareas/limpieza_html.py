@@ -307,6 +307,17 @@ def partes_declaradas(filas: list[dict]) -> dict[str, list[str]] | None:
     return {n: sorted(p) for n, p in declaradas.items()}
 
 
+def sin_repetidos(nombres: list[str]) -> list[str]:
+    """Cada nombre una vez, sin contar mayúsculas ni espacios de más. Queda el primero."""
+    salida, vistos = [], set()
+    for nombre in nombres:
+        clave = " ".join(nombre.lower().split())
+        if clave not in vistos:
+            vistos.add(clave)
+            salida.append(nombre)
+    return salida
+
+
 def nombres_de_tabla(filas: list[dict]) -> list[str]:
     """
     Los integrantes de la tabla de roles, sin placeholders ni repetidos.
@@ -314,16 +325,8 @@ def nombres_de_tabla(filas: list[dict]) -> list[str]:
     Un alumno que entregó solo dejó su nombre una vez y columnas de largo 3;
     R lo recicló y la tabla salió con tres filas iguales (T2 de 2026-2).
     """
-    nombres, vistos = [], set()
-    for f in filas:
-        valores = list(f.values())
-        if not valores or es_nombre_placeholder(valores[0]):
-            continue
-        clave = " ".join(valores[0].lower().split())
-        if clave not in vistos:
-            vistos.add(clave)
-            nombres.append(valores[0])
-    return nombres
+    primeros = [list(f.values())[0] for f in filas if f]
+    return sin_repetidos([n for n in primeros if not es_nombre_placeholder(n)])
 
 def extraer_autores(html: str) -> list[str]:
     """

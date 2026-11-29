@@ -11,7 +11,9 @@ modelo reemplazado.
 """
 
 import csv
+import io
 import sys
+from contextlib import redirect_stdout
 from unittest.mock import patch
 
 sys.path.insert(0, "pruebas")
@@ -91,8 +93,10 @@ with semestre_desechable(base="_template", sid="_tmp_chequeo_correos") as (sid, 
     titulo("3. tabla de roles con un solo nombre repetido y todo en «-»")
     # Quien entrega solo deja su nombre una vez y columnas de largo 3: R
     # recicla el nombre y la tabla sale con tres filas iguales (T2 de 2026-2).
+    # Como la deja kable: el caption va dentro de la tabla. Con el caption en un
+    # <p> aparte la tabla no se encontraba y los nombres salían del author.
     fila_roles = "<tr><td>Elena Vidal Araya</td><td>-</td><td>—</td><td></td><td>-</td></tr>"
-    tabla = ("<p><strong>Tabla 5:</strong> Roles de los Participantes</p><table>"
+    tabla = ("<table><caption><strong>Tabla 5:</strong> Roles de los Participantes</caption>"
              "<thead><tr><th>Integrante</th><th>P1</th><th>P2</th><th>P3</th><th>P4</th></tr></thead>"
              f"<tbody>{fila_roles * 3}</tbody></table>")
     sola = entrega("Elena Vidal Araya").replace(b"</body>", tabla.encode() + b"</body>")
@@ -104,6 +108,7 @@ with semestre_desechable(base="_template", sid="_tmp_chequeo_correos") as (sid, 
 
     informe = chequeo.revisar("T9")
     g = informe["grupos"][0]
+    check("los integrantes salen de la tabla", g["origen_integrantes"] == "tabla de roles", g["origen_integrantes"])
     check("el chequeo la ve una sola vez", [i["nombre"] for i in g["integrantes"]] == ["Elena Vidal Araya"], g["integrantes"])
     check("y la trata como entrega sin roles", g["sin_roles"] and len(g["asignacion"]) == 1, g)
     check("no se avisa como duplicada", informe["duplicados"] == [], informe["duplicados"])
@@ -119,8 +124,35 @@ with semestre_desechable(base="_template", sid="_tmp_chequeo_correos") as (sid, 
     llamada = modelo.call_args_list[0]
     check("generar le pasa una sola pregunta asignada al modelo",
           llamada.args[2] is not None and list(llamada.args[2]) == ["Elena Vidal Araya"], llamada)
+    check("y lo llama una sola vez", modelo.call_count == 1, modelo.call_count)
     filas = [f for f in storage.leer_csv("T9") if f["grupo_archivo"] == "T9-Elena.html"]
     check("queda una sola fila suya en feedback", len(filas) == 1, filas)
+
+    # Si el modelo devuelve las tres copias sin pregunta, el rescate la ve una vez.
+    storage.escribir_csv("T9", [])
+
+    def _tres_vacias(secciones, roles_html, asignacion, **_):
+        if roles_html == "":  # el rescate
+            return {"integrantes": [{"nombre": n, "pregunta_tarea": p, "pregunta": "¿Qué hace modelo_2?",
+                                     "pauta": "-"} for n, p in asignacion.items()]}
+        return {"integrantes": [{"nombre": "Elena Vidal Araya", "pregunta_tarea": None, "pregunta": None,
+                                 "pauta": None, "motivo_sin_pregunta": "-"}] * 3}
+
+    salida = io.StringIO()
+    with patch.object(generar, "generar_preguntas", side_effect=_tres_vacias) as modelo, redirect_stdout(salida):
+        generar.main("T9", [carpeta / "T9-Elena.html"], interactivo=False)
+    print(salida.getvalue())
+    check("las tres copias sin pregunta se rescatan como una sola",
+          modelo.call_count == 2 and "Sin pregunta por roles: Elena Vidal Araya." in salida.getvalue(),
+          (modelo.call_count, [ln for ln in salida.getvalue().splitlines() if "Sin pregunta" in ln]))
+    filas = [f for f in storage.leer_csv("T9") if f["grupo_archivo"] == "T9-Elena.html"]
+    check("y queda una fila, con pregunta", len(filas) == 1 and filas[0]["pregunta"], filas)
+
+    # Sin tabla y con el nombre repetido en el campo author pasa lo mismo.
+    (carpeta / "T9-Elena.html").write_bytes(entrega("Elena Vidal Araya, elena  vidal araya"))
+    g = chequeo.revisar("T9")["grupos"][0]
+    check("un nombre repetido en el author cuenta una vez",
+          [i["nombre"] for i in g["integrantes"]] == ["Elena Vidal Araya"], g["integrantes"])
 
     titulo("5. el correo que ya está en feedback_<T>.csv cuenta en el chequeo")
     # En T2 de 2026-2 uno se emparejó a mano en feedback_T2.csv antes de que

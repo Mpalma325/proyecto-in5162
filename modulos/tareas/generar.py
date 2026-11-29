@@ -27,7 +27,7 @@ from .alumnos import cargar_alumnos, resolver_interactivo
 from .limpieza_html import (limpiar_html, extraer_secciones, extraer_autores,
                             secciones_desde_rmd, revisar_entrega,
                             es_nombre_placeholder, extraer_tabla_roles,
-                            nombres_de_tabla, partes_declaradas)
+                            nombres_de_tabla, partes_declaradas, sin_repetidos)
 from .ia_prompts import generar_preguntas
 
 
@@ -69,6 +69,8 @@ def _rescatar_sin_pregunta(integrantes: list[dict], secciones: dict,
 
 
 _RE_CITA = re.compile(r"`([^`\n]+)`")
+# Si el prompt de un semestre pide HTML, el código viene en <code>.
+_RE_CODE = re.compile(r"<code[^>]*>(.*?)</code>", re.S | re.I)
 _RE_IDENTIFICADOR = re.compile(r"(?<![\w.$@])[A-Za-z_.][\w.]*")
 # Fuera de comillas invertidas: cada palabra, con sus puntos (ll.sg2s, na.rm).
 # Tras '\' es un comando de LaTeX (\sum_j), tras '$' una columna, tras '@' un dominio.
@@ -86,6 +88,12 @@ def _texto_entrega(path_html: Path) -> str:
     if path_rmd.exists():
         texto += "\n" + path_rmd.read_text(encoding="utf-8", errors="replace")
     return texto
+
+
+def _citas(pregunta: str) -> list[str]:
+    """Lo que la pregunta marca como código: entre comillas invertidas o en <code>."""
+    en_code = [htmlmod.unescape(re.sub(r"<[^>]+>", "", c)) for c in _RE_CODE.findall(pregunta or "")]
+    return _RE_CITA.findall(pregunta or "") + en_code
 
 
 def _nombres_de_cita(cita: str, saltar_llamadas: bool = True):
@@ -112,7 +120,7 @@ def codigo_suelto(pregunta: str) -> list[str]:
     contrastarla con la que sí usó el grupo. Lo que va en fórmulas de LaTeX
     (\\sum_j, n_i) y los nombres de menos de cuatro letras tampoco.
     """
-    texto = _RE_LATEX.sub(" ", _RE_CITA.sub(" ", pregunta or ""))
+    texto = _RE_LATEX.sub(" ", _RE_CITA.sub(" ", _RE_CODE.sub(" ", pregunta or "")))
     nombres = []
     for m in _RE_PALABRA.finditer(texto):
         nombre = m.group().rstrip(".")
@@ -138,9 +146,9 @@ def codigo_ajeno(pregunta: str, texto: str, citados=None) -> list[str]:
     En T2 de 2026-2 una pregunta citó `ll.sg2s` y `myparam[3]`, que venían del
     material del curso y no del código del alumno. Se miran tres fuentes:
     - las citas entre comillas invertidas, que es como el prompt de 2026-2
-      marca el código. Las llamadas a función (`floor()`) no se revisan: una
-      pregunta puede nombrar una función que el grupo no usó para contrastarla
-      con la que sí usó;
+      marca el código, o en <code> si la pregunta viene en HTML. Las llamadas
+      a función (`floor()`) no se revisan: una pregunta puede nombrar una
+      función que el grupo no usó para contrastarla con la que sí usó;
     - los nombres con forma de código fuera de las comillas (`codigo_suelto`);
     - `citados`, la lista "codigo_citado" que pide el prompt de _template: los
       nombres del código del grupo que la pregunta menciona. Ahí se revisa todo,
@@ -152,7 +160,7 @@ def codigo_ajeno(pregunta: str, texto: str, citados=None) -> list[str]:
         if nombre not in ajenos and not _presente(nombre, texto):
             ajenos.append(nombre)
 
-    for cita in _RE_CITA.findall(pregunta or ""):
+    for cita in _citas(pregunta):
         for nombre in _nombres_de_cita(cita):
             revisar(nombre)
     for nombre in codigo_suelto(pregunta):
@@ -257,7 +265,8 @@ def _revisar_partes(integrantes: list[dict], secciones: dict, declaradas: dict |
                           "pauta": candidata.get("pauta") or integrante.get("pauta"),
                           "codigo_citado": candidata.get("codigo_citado")}
         else:
-            aviso = f"la pregunta es sobre {parte or '(sin parte)'}, pero declaró código en {', '.join(partes)}"
+            # La página antepone "La pregunta": el aviso empieza por el verbo.
+            aviso = f"es sobre {parte or '(sin parte)'}, pero declaró código en {', '.join(partes)}"
             print(f"    ⚠  Sigue igual: {aviso}. Revísala antes de enviar.")
             integrante = _sumar_aviso(integrante, aviso)
         salida.append(integrante)
@@ -310,7 +319,9 @@ def _leer_entrega(path_html: Path) -> tuple[dict, list[str], str]:
             autores = extraer_autores(rmd) or autores
             fuente = path_rmd.name
 
-    return secciones, [a for a in autores if not es_nombre_placeholder(a)], fuente
+    # Sin repetidos también acá: chequeo y generar toman a los integrantes del
+    # campo author cuando la tabla de roles no trae nombres.
+    return secciones, sin_repetidos([a for a in autores if not es_nombre_placeholder(a)]), fuente
 
 
 def _asignar_preguntas(nombres: list[str], semilla: str) -> dict:
@@ -379,9 +390,11 @@ def procesar_entrega(path_html: Path, tarea: str, alumnos: list[dict],
     tokens = resultado.get("_meta", {}).get("total_tokens", "?")
     print(f"  ✓ {tokens} tokens")
 
-    integrantes = resultado.get("integrantes", [])
+    # Una entrada por nombre antes del rescate: si no, las copias de un nombre
+    # repetido entraban todas al rescate y al sorteo de partes.
+    integrantes = _uno_por_nombre(resultado.get("integrantes", []))
     integrantes = _rescatar_sin_pregunta(integrantes, secciones, path_html, elegido)
-    integrantes = _revisar_partes(_uno_por_nombre(integrantes), secciones, declaradas)
+    integrantes = _revisar_partes(integrantes, secciones, declaradas)
     integrantes = _revisar_citas(integrantes, secciones, path_html)
 
     print(f"  → Resolviendo correos...")
@@ -506,6 +519,12 @@ def main(tarea: str, archivos: list[Path], interactivo: bool = True) -> None:
             print(f"\n⚠️  {len(sin_correo)} integrante(s) sin correo (elígelo en el chequeo del paso 1; enviar lo toma de ahí):")
             for f in sin_correo:
                 print(f"   - {f['alumno_nombre']} ({f['grupo_archivo']})")
+
+        con_aviso = [f for f in todas_las_filas if f.get("aviso")]
+        if con_aviso:
+            print(f"\n⚠️  {len(con_aviso)} pregunta(s) por revisar antes de enviar (la página las marca):")
+            for f in con_aviso:
+                print(f"   - {f['alumno_nombre']} ({f['grupo_archivo']}): {f['aviso']}")
 
 
 if __name__ == "__main__":

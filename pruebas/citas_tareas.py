@@ -12,7 +12,9 @@ reemplazado. Todos los nombres son inventados.
 """
 
 import csv
+import io
 import sys
+from contextlib import redirect_stdout
 from unittest.mock import patch
 
 sys.path.insert(0, "pruebas")
@@ -45,6 +47,13 @@ check("un argumento con punto inicial se encuentra (pasó con `.by_group` en T2)
       codigo_ajeno("¿Qué hace `arrange(x, .by_group = TRUE)`?", texto + "\narrange(x, .by_group = TRUE)"))
 check("una palabra suelta sin forma de código no se revisa",
       codigo_ajeno("¿Qué pasa con myparam si cambia?", texto) == [], None)
+# myalpha no tiene forma de código: fuera de <code> no se revisaría.
+html_q = "<p>¿Qué guarda <code>myalpha</code> en <code class='r'>ll.sg2s</code>?</p>"
+check("lo que va en <code> se revisa igual que entre comillas",
+      codigo_ajeno(html_q, texto) == ["myalpha", "ll.sg2s"], codigo_ajeno(html_q, texto))
+check("en <code> se leen las entidades y no se revisan las llamadas",
+      codigo_ajeno("¿Por qué <code>modelo_1 &lt;- lm(y ~ x)</code>?", texto) == [],
+      codigo_ajeno("¿Por qué <code>modelo_1 &lt;- lm(y ~ x)</code>?", texto))
 
 titulo("1b. código sin comillas invertidas (el prompt de _template prohíbe Markdown)")
 r4 = "En la función ll.sg2s, ¿qué representa myparam[3] dentro de la expresión?"
@@ -96,9 +105,15 @@ with semestre_desechable(base="_template", sid="_tmp_citas_tareas") as (sid, tmp
                                  "pauta": "-", "motivo_sin_pregunta": None}]}
 
     titulo("2. generar rehace la pregunta y avisa si sigue mal")
-    with patch.object(generar, "generar_preguntas", side_effect=modelo) as m:
+    salida = io.StringIO()
+    with patch.object(generar, "generar_preguntas", side_effect=modelo) as m, redirect_stdout(salida):
         generar.main("T9", sorted(carpeta.glob("*.html")), interactivo=False)
+    print(salida.getvalue())
     filas = {f["alumno_nombre"]: f for f in storage.leer_csv("T9")}
+    resumen = salida.getvalue().split("por revisar antes de enviar")[-1]
+    check("al final de la salida se listan las preguntas con aviso",
+          "por revisar antes de enviar" in salida.getvalue() and "Elena Vidal Araya (T9-Elena.html)" in resumen
+          and "Bruno" not in resumen, resumen)
     check("se rehízo una vez por cada pregunta ajena (2 entregas, 2 reintentos)", m.call_count == 4, m.call_count)
     check("la nota del reintento nombra lo que no estaba",
           any("ll.sg2s" in (c.kwargs.get("nota") or "") for c in m.call_args_list), m.call_args_list)
@@ -213,12 +228,31 @@ with semestre_desechable(base="_template", sid="_tmp_citas_tareas") as (sid, tmp
     check("si la rehecha calza, queda con su parte y sin aviso",
           filas["Elena Vidal Araya"]["pregunta_tarea"] == "P3" and not filas["Elena Vidal Araya"]["aviso"],
           filas["Elena Vidal Araya"])
-    check("si no calza, queda la primera con aviso",
+    check("si no calza, queda la primera con aviso (la página antepone «La pregunta»)",
           filas["Bruno Díaz Lagos"]["pregunta_tarea"] == "P1"
-          and "declaró código en P2, P4" in filas["Bruno Díaz Lagos"]["aviso"], filas["Bruno Díaz Lagos"])
+          and filas["Bruno Díaz Lagos"]["aviso"] == "es sobre P1, pero declaró código en P2, P4",
+          filas["Bruno Díaz Lagos"])
     check("quien no declaró código se rescata con una parte asignada y no se revisa contra la tabla",
           filas["Carla Rojas Mena"]["pregunta"] and not filas["Carla Rojas Mena"]["aviso"], filas["Carla Rojas Mena"])
     check("la rehecha de Bruno sabe qué se les preguntó a los demás",
           "¿Qué estima modelo_3?" in rehechas[1].get("evitar", []), rehechas[1].get("evitar"))
+
+    titulo("6. el contexto del curso sirve para entender la entrega, no para sacar la pregunta")
+    from types import SimpleNamespace
+    pedido = {}
+
+    def completar(system, user, json_mode=False):
+        pedido.update(system=system, user=user)
+        return SimpleNamespace(datos={"integrantes": []}, meta={})
+
+    material = "ll.sg2s <- function(myparam) myparam[3]"
+    with patch.object(ia_prompts.contexto, "cargar", return_value=material), \
+         patch.object(ia_prompts.ia, "completar", side_effect=completar):
+        ia_prompts.generar_preguntas({f"p{n}": "x" for n in (1, 2, 3, 4)}, "", {"Elena Vidal Araya": "P1"})
+    check("el prompt de _template dice que el material del curso nunca es fuente de la pregunta",
+          "nunca es fuente de la pregunta" in pedido.get("system", ""), pedido.get("system", "")[:700])
+    check("y el material llega marcado como contexto, con la misma advertencia",
+          material in pedido.get("user", "") and "Nunca saques de aquí la pregunta" in pedido.get("user", ""),
+          pedido.get("user", "")[:400])
 
 sys.exit(resultado())

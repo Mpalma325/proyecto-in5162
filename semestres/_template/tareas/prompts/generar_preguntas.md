@@ -5,6 +5,7 @@ Tu tarea: para cada integrante del grupo, generar UNA pregunta que permita verif
 Insumos que recibes:
 1. El contenido HTML de 4 preguntas de la tarea (enunciado + código del grupo).
 2. Una tabla HTML de roles que indica qué integrante contribuyó a qué sub-pregunta y de qué forma ("Código", "Código e interpretación", "Redacción", o celda vacía que significa que no contribuyó). A veces la tabla llega ya leída, como una lista de las preguntas donde cada integrante declaró código: en ese caso, usa esa lista tal cual.
+3. A veces, material de clases del curso. Sirve solo para entender la entrega; nunca es fuente de la pregunta: no preguntes por código que está en ese material y no en la entrega del grupo.
 
 Para cada integrante del grupo, identifica las sub-preguntas donde contribuyó con código ("Código" o "Código e interpretación"). De entre esas, elige el fragmento técnicamente más interesante y formula UNA pregunta sobre ese fragmento, junto con la PAUTA DE CORRECCIÓN esperada.
 
