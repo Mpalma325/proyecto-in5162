@@ -1277,10 +1277,7 @@ function seccionAjustes() {
       .catch((e) => { if (ajustes.semestre === id) ajustes.error = e.message; })
       .finally(() => { if (ajustes.semestre === id && estado.pestana === "Ajustes") dibujarPestana(); });
   }
-  const intro = el("p", { class: "nota-pie" },
-    "Las notas que se cambiaron a mano después de la corrección, por alumno y en orden alfabético: la nota que tenía, "
-    + "la que quedó, cuánto cambió y por qué. Muestra todo el semestre, sin los filtros de arriba. Una nota se ajusta "
-    + "en la ficha del alumno (pestaña Alumnos).");
+  const intro = el("p", { class: "nota-pie" }, "Notas cambiadas a mano. Todo el semestre, sin filtros.");
   if (ajustes.error) return [intro, caja("aviso", `No pude leer el registro del semestre: ${ajustes.error}`)];
   if (!ajustes.lista) return [intro, el("p", { class: "tenue" }, "Cargando los ajustes…")];
   if (!ajustes.lista.length) return [intro, caja("info", "Este semestre no tiene notas ajustadas a mano.")];

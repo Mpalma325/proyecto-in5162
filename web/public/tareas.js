@@ -773,11 +773,8 @@ function vistaPuntajes() {
       ...["en_plazo", "por_corregir", "por_revisar", "descartada"].filter(cuenta).map((e) => `${cuenta(e)} ${ESTADOS[e]}`),
     ].filter(Boolean).join(" · ");
     vista.replaceChildren(
-      el("p", { class: "nota-pie" },
-        `El puntaje que quedó registrado al mandar el feedback de ${t}, en orden alfabético.`
-        + (minimo !== null ? ` Quien recibió la pregunta y no respondió queda con ${lista.find((a) => a.Estado === "sin_respuesta")?.Puntaje
-          || String(minimo).replace(".", ",")}, el mínimo de la escala.` : "")),
       el("p", {}, resumen),
+      minimo !== null ? el("p", { class: "nota-pie" }, `Sin respuesta: ${String(minimo).replace(".", ",")}.`) : null,
       el("div", { class: "tabla-envoltura" }, el("table", {},
         el("thead", {}, el("tr", {}, el("th", {}, "Nombre"), el("th", {}, t), el("th", {}, ""))),
         el("tbody", {}, lista.map((a) => el("tr", {},
