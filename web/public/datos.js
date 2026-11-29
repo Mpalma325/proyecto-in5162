@@ -10,7 +10,7 @@
 
 import {
   api, avisoApagado, barraPestanas, caja, conDetalle, confirmar, el, fechaCorta, mostrarSegunModulos, navegacion,
-  pedirTrabajo, resumenCsv, seguirTrabajo, tareasConocidas, textoEdicion,
+  pedirTrabajo, problemasAlumnos, resumenCsv, seguirTrabajo, tareasConocidas, textoEdicion,
 } from "./comun.js";
 import {
   contarCambios, diffLineas, filasDelLog, huella, ordenarVersiones, textoUsos, usosPorHuella, versionesDe,
@@ -1645,7 +1645,8 @@ function vistaSemestre() {
 // van en la dirección (#datos/<id>) y otras páginas enlazan a ellos.
 const SECCIONES = [
   ["Tests", [
-    ["alumnos", "Alumnos", () => [editorCsv(RUTAS.alumnos, { alGuardar: recalcularReporteria })]],
+    ["alumnos", "Alumnos", () => [editorCsv(RUTAS.alumnos,
+      { alGuardar: recalcularReporteria, revisar: problemasAlumnos })]],
     ["preguntas", "Preguntas", vistaPreguntas],
   ]],
   ["Tareas", [

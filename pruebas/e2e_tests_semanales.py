@@ -952,8 +952,55 @@ def enunciado_como_texto():
         check("las comillas quedan como están", enviar._enunciado_html('Dé un "ejemplo"') == 'Dé un "ejemplo"')
 
 
+def correo_repetido():
+    """Un correo dos veces en alumnos.csv, una de ellas con mayúsculas y espacios.
+
+    Alumnos y preguntas inventados (el repo es público), sobre la plantilla.
+    """
+    import io
+    from contextlib import redirect_stdout
+
+    with semestre_desechable(base="_template", sid="_tmp_repetidos") as (sid, tmp), sin_red():
+        from comun import mensajes
+        from modulos.tests import enviar
+
+        titulo("42. un correo repetido en alumnos.csv recibe la pregunta una vez")
+        (tmp / "alumnos.csv").write_text("Nombre,Correo,Grupo\n"
+                                         "Ana Prueba,ana.prueba@correo.test,control\n"
+                                         "Beto Ensayo,beto.ensayo@correo.test,control\n"
+                                         "Ana Prueba,  Ana.Prueba@Correo.TEST ,tratamiento\n", encoding="utf-8")
+        _instancia_1(tmp, "¿Pregunta de control?", "¿Pregunta de tratamiento?")
+        enviados.clear()
+        mensajes.clear()
+        salida = io.StringIO()
+        with redirect_stdout(salida):
+            codigo = enviar.main(1, dry_run=False)
+        check("dos correos, uno por alumno",
+              codigo == 0 and sorted(e.strip().lower() for e in enviados)
+              == ["ana.prueba@correo.test", "beto.ensayo@correo.test"], enviados)
+        check("la salida avisa del repetido",
+              "⚠ Correo repetido en alumnos.csv" in salida.getvalue() and "ana.prueba@correo.test" in salida.getvalue(),
+              salida.getvalue()[-400:])
+        ana = _cuerpos().get("ana.prueba@correo.test", "")
+        check("vale la última fila, como en la corrección: Ana recibe la versión de tratamiento",
+              "¿Pregunta de tratamiento?" in ana and "¿Pregunta de control?" not in ana, ana[-300:])
+        enviados.clear()
+        with redirect_stdout(io.StringIO()):
+            enviar.main(1, dry_run=False)
+        check("reenviar no le manda nada a nadie", enviados == [], enviados)
+
+        titulo("42b. un correo con mayúsculas o espacios en alumnos.csv también recibe la pregunta")
+        (tmp / "alumnos.csv").write_text("Nombre,Correo,Grupo\n"
+                                         "Ceci Ejemplo, Ceci.Ejemplo@Correo.test ,control\n", encoding="utf-8")
+        enviados.clear()
+        with redirect_stdout(io.StringIO()):
+            enviar.main(1, dry_run=False)
+        check("le llega, a la dirección sin los espacios", enviados == ["Ceci.Ejemplo@Correo.test"], enviados)
+
+
 ciclo_completo()
 enunciado_como_texto()
+correo_repetido()
 instancias_nuevas()
 elegir_que_evaluar()
 fallos_y_recuperacion()

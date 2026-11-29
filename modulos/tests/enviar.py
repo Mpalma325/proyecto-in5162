@@ -70,6 +70,24 @@ def _construir_asunto(info: SemanaInfo) -> str:
     return _asunto(info)
 
 
+def _sin_repetidos(alumnos: list[dict]) -> tuple[list[dict], list[str]]:
+    """Una fila por correo (sin mayúsculas ni espacios en los bordes), y los
+    correos que venían repetidos. Sin esto, el alumno recibe dos veces la pregunta.
+
+    Vale la última fila de cada correo, como en la corrección y los reportes
+    (un diccionario por correo): así recibe la versión del grupo con que
+    después se le corrige.
+    """
+    por_correo: dict[str, dict] = {}
+    repetidos: list[str] = []
+    for a in alumnos:
+        clave = a["Correo"].strip().lower()
+        if clave in por_correo and clave not in repetidos:
+            repetidos.append(clave)
+        por_correo[clave] = a
+    return list(por_correo.values()), repetidos
+
+
 def _anunciar_semestre() -> str:
     """Deja en pantalla sobre qué semestre se está trabajando.
 
@@ -110,9 +128,13 @@ def main(semana: int, dry_run: bool = False) -> int:
     else:
         alumnos = datos.alumnos.leer()
 
-    alumnos = [a for a in alumnos if a.get("Correo", "").strip()]
-    faltan = set(datos.notas.pendientes_de_envio(
-        [a["Correo"] for a in alumnos], datos.TESTS, semana))
+    alumnos, repetidos = _sin_repetidos([a for a in alumnos if a.get("Correo", "").strip()])
+    if repetidos:
+        print(f"⚠ Correo repetido en alumnos.csv, se envía una vez (vale la última fila): {', '.join(repetidos)}")
+    # pendientes_de_envio devuelve los correos como vienen; se comparan
+    # normalizados, o quien tiene «Ana@…» o un espacio en alumnos.csv no recibía nada.
+    faltan = {c.strip().lower() for c in datos.notas.pendientes_de_envio(
+        [a["Correo"] for a in alumnos], datos.TESTS, semana)}
     pendientes = [a for a in alumnos if a["Correo"].strip().lower() in faltan]
 
     if not pendientes:
