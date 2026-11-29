@@ -130,6 +130,52 @@ with semestre_desechable(base="_template", sid="_tmp_chequeo_correos") as (sid, 
                                   "alumno_nombre": "Zoe  Quiroz", "alumno_correo": "zoe@x.cl"}])
     g = next(g for g in chequeo.revisar("T9")["grupos"] if g["archivo"] == "T9-Zoe.html")
     check("no aparece sin correo", g["integrantes"][0]["correo"] == "zoe@x.cl", g["integrantes"])
+    check("y dice de dónde salió, sin hacerlo pasar por elegido en el chequeo",
+          g["integrantes"][0]["correo_en_feedback"] and not g["integrantes"][0]["correo_a_mano"], g["integrantes"])
+
+    # El nombre de la fila es el que copió el modelo, o el que escribió quien la
+    # emparejó: sin tildes, con un apellido menos o con otro nombre.
+    (carpeta / "T9-Oscar.html").write_bytes(entrega("Óscar Muñoz"))
+    (carpeta / "T9-Hugo.html").write_bytes(entrega("Hugo Paz Lillo"))
+    (carpeta / "T9-Wilma.html").write_bytes(entrega("Carla Rojas Mena, Wilma Nadie"))
+    (carpeta / "T9-Dos.html").write_bytes(entrega("Ivo Uno, Jose Dos"))
+    storage.agregar_filas("T9", [
+        {"tarea": "T9", "grupo_archivo": "T9-Oscar.html", "alumno_nombre": "oscar munoz", "alumno_correo": "oscar@x.cl"},
+        {"tarea": "T9", "grupo_archivo": "T9-Hugo.html", "alumno_nombre": "Hugo Paz", "alumno_correo": "Hugo@X.cl"},
+        {"tarea": "T9", "grupo_archivo": "T9-Wilma.html", "alumno_nombre": "Carla Rojas Mena", "alumno_correo": "carla@x.cl"},
+        {"tarea": "T9", "grupo_archivo": "T9-Wilma.html", "alumno_nombre": "Wilhelmina Otra", "alumno_correo": "wilma@x.cl"},
+        {"tarea": "T9", "grupo_archivo": "T9-Dos.html", "alumno_nombre": "Persona A", "alumno_correo": "a@x.cl"},
+        {"tarea": "T9", "grupo_archivo": "T9-Dos.html", "alumno_nombre": "Persona B", "alumno_correo": "b@x.cl"},
+    ])
+    informe = chequeo.revisar("T9")
+    por_archivo = {g["archivo"]: {i["nombre"]: i for i in g["integrantes"]} for g in informe["grupos"]}
+    oscar = por_archivo["T9-Oscar.html"]["Óscar Muñoz"]
+    check("con tildes y mayúsculas distintas en la fila", oscar["correo"] == "oscar@x.cl" and oscar["correo_en_feedback"],
+          oscar)
+    hugo = por_archivo["T9-Hugo.html"]["Hugo Paz Lillo"]
+    check("con un apellido menos en la fila (el criterio de la lista de alumnos)", hugo["correo"] == "hugo@x.cl", hugo)
+    wilma, carla = por_archivo["T9-Wilma.html"]["Wilma Nadie"], por_archivo["T9-Wilma.html"]["Carla Rojas Mena"]
+    check("el único integrante sin correo toma la única fila de su entrega que nadie usa",
+          wilma["correo"] == "wilma@x.cl" and wilma["correo_en_feedback"] and wilma["candidatos"] == [], wilma)
+    check("quien calza con la lista y tiene esa misma fila no se marca como sacado de feedback",
+          carla["correo"] == "carla@x.cl" and not carla["correo_en_feedback"] and not carla["correo_a_mano"], carla)
+    elena = next(g for g in informe["grupos"] if g["archivo"] == "T9-Elena.html")["integrantes"][0]
+    check("después de generar, tener su fila no cambia cómo se ve el integrante",
+          elena["correo"] == "elena@x.cl" and not elena["correo_en_feedback"] and not elena["correo_a_mano"], elena)
+    dos = por_archivo["T9-Dos.html"]
+    check("con dos sin correo y dos filas sin dueño no se adivina",
+          all(i["correo"] == "" for i in dos.values()), dos)
+    impreso = __import__("io").StringIO()
+    with __import__("contextlib").redirect_stdout(impreso):
+        chequeo.imprimir(informe)
+    impreso = impreso.getvalue()
+    check("la pantalla del chequeo dice que ya estaba en feedback_T9.csv y no lo pide a mano",
+          "Wilma Nadie" in impreso and "wilma@x.cl (ya estaba en feedback_T9.csv)" in impreso
+          and not any("Wilma Nadie" in l and "SIN CORREO" in l for l in impreso.splitlines()), impreso[-1500:])
+    asignacion.escribir_correos("T9", {("T9-Oscar.html", "Óscar Muñoz"): "otro@x.cl"})
+    oscar = next(g for g in chequeo.revisar("T9")["grupos"] if g["archivo"] == "T9-Oscar.html")["integrantes"][0]
+    check("lo elegido en el chequeo (correos_<T>.csv) le gana a feedback_<T>.csv",
+          oscar["correo"] == "otro@x.cl" and oscar["correo_a_mano"] and not oscar["correo_en_feedback"], oscar)
 
     titulo("4. agregar_filas no duplica dentro del mismo lote")
     fila = {"tarea": "T8", "grupo_archivo": "a.html", "alumno_nombre": "Elena Vidal Araya"}

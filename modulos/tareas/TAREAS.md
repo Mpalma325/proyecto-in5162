@@ -75,6 +75,14 @@ la página y queda en `entregas/<T>/correos_<T>.csv`; generar y enviar lo leen
 de ahí. El chequeo también avisa a quien aparece en dos entregas, que recibe
 una sola pregunta.
 
+Quien ya tiene su fila en `feedback_<T>.csv` con un correo (por ejemplo, porque
+se emparejó a mano ahí) no sale sin correo: el chequeo toma ese correo y dice
+que ya estaba en `feedback_<T>.csv`. La fila se busca en la misma entrega, por
+el mismo nombre sin tildes ni mayúsculas, por uno parecido (el criterio de la
+lista de alumnos) o, si falta un solo integrante y sobra una sola fila con un
+correo que nadie del grupo usa, por descarte. Lo elegido en `correos_<T>.csv`
+le gana a todo eso.
+
 ## Lo que llega de U-Cursos
 
 La descarga es un zip con un comprimido por alumno adentro. Cada uno trae el
