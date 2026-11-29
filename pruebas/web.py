@@ -291,6 +291,50 @@ if shutil.which("node"):
     if r.returncode and not r.stdout:
         check("probar-programado.mjs corre", False, r.stderr[-300:])
 
+titulo("7b3c. MODULOS: el sitio muestra solo lo que el curso usa")
+# Qué se ve con cada combinación y la validación del Worker: probar-modulos.mjs.
+if shutil.which("node"):
+    r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-modulos.mjs")],
+                       capture_output=True, text=True, encoding="utf-8")
+    for linea in (r.stdout or "").splitlines():
+        estado, _, nombre = linea.partition("\t")
+        check(nombre, estado == "OK", linea)
+    if r.returncode and not r.stdout:
+        check("probar-modulos.mjs corre", False, r.stderr[-300:])
+else:
+    print("  (sin node en el PATH: no se prueba modulos.js)")
+# La lista está en tres lugares: la página, el Worker y el cuestionario del instalador.
+from instalador import cuestionario as _cuestionario  # noqa: E402
+
+_publico = RAIZ / "web" / "public"
+_modulos_js = (_publico / "modulos.js").read_text(encoding="utf-8")
+_en_pagina = re.findall(r'\{ id: "([a-z]+)", nombre: "([^"]+)"', _modulos_js)
+_en_worker = re.findall(r'"([a-z]+)"', re.search(r"const MODULOS = \[(.*?)\];", ts, re.S).group(1))
+check("los módulos de la página, el Worker y el cuestionario son los mismos, en el mismo orden",
+      [i for i, _ in _en_pagina] == _en_worker == list(_cuestionario.MODULOS), (_en_pagina, _en_worker))
+check("y con los mismos nombres en la página y en el instalador",
+      dict(_en_pagina) == _cuestionario.MODULOS, (_en_pagina, _cuestionario.MODULOS))
+# Cada pestaña que modulos.js oculta existe con ese id en su página: si alguien
+# la renombra, dejaría de ocultarse sin que nadie lo note.
+_bloque = re.search(r"export const PESTANAS = \{(.*?)\n\};", _modulos_js, re.S).group(1)
+_por_pagina = {pag: re.findall(r'(\w+): "([a-z]+)"', cuerpo)
+               for pag, cuerpo in re.findall(r"^  (\w+): \{(.*?)\}", _bloque, re.S | re.M)}
+_ids_de = {
+    "datos": set(re.findall(r'^\s+\["(\w+)", "', re.search(r"const SECCIONES = \[(.*?)\n\];", datos_js, re.S).group(1),
+                            re.M)),
+    "resultados": set(re.findall(r'\{ id: "(\w+)"', (_publico / "app.js").read_text(encoding="utf-8"))),
+    "tests": set(re.findall(r'^\s+id: "(\w+)"', (_publico / "tests.js").read_text(encoding="utf-8"), re.M)),
+}
+_perdidas = [(pag, pid) for pag, pares in _por_pagina.items() for pid, _ in pares if pid not in _ids_de.get(pag, ())]
+check("cada pestaña que se oculta existe con ese id en Configuración, Resultados y Tests",
+      set(_por_pagina) == set(_ids_de) and all(_por_pagina.values()) and not _perdidas, (_por_pagina, _perdidas))
+check("y cada una depende de un módulo que existe",
+      all(mod in _cuestionario.MODULOS for pares in _por_pagina.values() for _, mod in pares), _por_pagina)
+check("Tests y Tareas apagados muestran el aviso con el enlace, no un error",
+      'avisoApagado("tests")' in (_publico / "tests.js").read_text(encoding="utf-8")
+      and 'avisoApagado("tareas")' in (_publico / "tareas.js").read_text(encoding="utf-8")
+      and "DONDE_SE_ACTIVAN" in (_publico / "comun.js").read_text(encoding="utf-8"))
+
 titulo("7b4. cada historial pide solo sus trabajos, con «Ver más»")
 if shutil.which("node"):
     r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-trabajos.mjs")],

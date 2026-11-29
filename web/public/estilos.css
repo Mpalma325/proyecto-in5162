@@ -425,6 +425,12 @@ details.nuevo-semestre > .contenido { padding: 4px 0 0; }
 .uso-pestana { color: var(--tenue); font-size: 14px; margin: 4px 0 16px; max-width: 820px; }
 .campo-explicado { max-width: 300px; }
 .campo-explicado .explicacion { font-size: 12px; color: var(--tenue); line-height: 1.4; }
+/* Parámetros › Módulos activos: una casilla por módulo, con lo que muestra debajo del nombre. */
+.lista-modulos { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 640px; }
+.lista-modulos .interruptor { display: flex; align-items: flex-start; font-size: 14px; }
+.lista-modulos .interruptor input { flex: none; margin: 1px 0 0; }
+.lista-modulos .explicacion { display: block; font-size: 12px; color: var(--tenue); line-height: 1.4; }
+.lista-modulos input:disabled + span { opacity: 0.6; }
 details.para-admin { margin-top: 8px; }
 .variables { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; font-size: 13px; }
 .variables .chip { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }

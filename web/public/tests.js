@@ -14,13 +14,17 @@
 // mismo trabajo; encendido, las correcciones esperan en la pestaña Revisar
 // (revision.js). El interruptor está en Evaluar y en Revisar, y en
 // Configuración › Preguntas. Sin columna ni archivo rige lo de antes.
+//
+// Con Tests apagado en MODULOS (modulos.js) la página solo dice dónde se
+// prende; sin «Seguir el avance», el paso Resumen no aparece.
 
 import {
-  api, barraPestanas, caja, chipSemestre, confirmar, el, elegirCandidatos, enCuanto, fechaCorta, historialTrabajos,
-  idDe, navegacion, nombreInstancia, pedirTrabajo, seguirTrabajo,
+  api, avisoApagado, barraPestanas, caja, chipSemestre, confirmar, el, elegirCandidatos, enCuanto, fechaCorta,
+  historialTrabajos, idDe, modulosActivos, navegacion, nombreInstancia, pedirTrabajo, seguirTrabajo,
 } from "./comun.js";
 import { diaMes, leerCiclo } from "./ciclo.js";
 import { describirModo, REVISAR } from "./configuracion.js";
+import { moduloDePestana, pestanaVisible, seMuestra } from "./modulos.js";
 import { interruptorDeInstancia, leerSemana, resumenSemana, semanasDe } from "./preguntas.js";
 import { pestanaRevisar } from "./revision.js";
 
@@ -28,6 +32,9 @@ document.getElementById("nav").replaceWith(navegacion());
 const app = document.getElementById("app");
 
 let semestre = null;
+// Los módulos encendidos (modulos.js); hasta leerlos, todos.
+let activos = null;
+const seVe = (id) => !activos || pestanaVisible(activos, "tests", id);
 // La semana del formulario de la pestaña abierta.
 let semanaElegida = 1;
 // Los últimos trabajos del semestre (los del historial). Solo dicen si esta
@@ -254,7 +261,7 @@ function pestanasDeTests() {
           toca: prox?.paso === "evaluar" },
         { id: "revisar", numero: 3, titulo: "Revisar", detalle: detalle.revisar, toca: porRevisar > 0 },
         { id: "resumen", numero: 4, titulo: "Resumen", detalle: detalle.resumen, hecho: hecho.resumen },
-      ] },
+      ].filter((p) => seVe(p.id)) },
       { rotulo: "Cuando quieras", pestanas: [
         { id: "tutoria", titulo: "Responder dudas" },
       ] },
@@ -544,17 +551,25 @@ function vistaRevisar() {
 function dibujar() {
   const resultado = el("div", { id: "resultado" });
   pintarCabecera();
+  // Una dirección directa a un paso apagado (#resumen): el aviso, no el formulario.
+  const vista = !seVe(pestana.id) ? [avisoApagado(moduloDePestana("tests", pestana.id))]
+    : pestana.revisar ? [vistaRevisar()] : formulario(pestana, resultado).filter(Boolean);
+  if (!seVe(pestana.id)) alCambiarDatos = () => {};
   app.replaceChildren(
     el("div", { class: "cabeza-operacion" }, chipSemestre(semestre)),
-    zonaEstado, zonaPestanas,
-    ...(pestana.revisar ? [vistaRevisar()] : formulario(pestana, resultado).filter(Boolean)),
+    zonaEstado, zonaPestanas, ...vista,
     resultado, el("hr"), historial.nodo);
   historial.dibujar(semestre);
 }
 
 async function iniciar() {
   try {
-    const semestres = await api("/api/semestres");
+    const [semestres, modulos] = await Promise.all([api("/api/semestres"), modulosActivos()]);
+    activos = modulos;
+    if (!seMuestra(activos, "tests")) {
+      app.replaceChildren(avisoApagado("tests"));
+      return;
+    }
     const activo = semestres.find((s) => s.activo);
     if (!activo) {
       app.replaceChildren(caja("aviso",

@@ -552,6 +552,11 @@ def aplicar_parametros(ctx: Contexto, cf: Cloudflare, perfil: cuestionario.Perfi
 
 def _parametro_en_palabras(clave: str, valor: str) -> str:
     si = valor == "true"
+    if clave == "MODULOS":
+        nombres = [cuestionario.MODULOS[m] for m in valor.split(",") if m in cuestionario.MODULOS]
+        if len(nombres) == len(cuestionario.MODULOS):
+            return "el sitio muestra todo"
+        return f"el sitio muestra: {', '.join(nombres)} (lo demás se prende en {validar.PARAMETROS})"
     if clave == "TUTORIA_AUTOMATICA":
         return ("tutoría automática encendida: responde a las 18:00" if si else
                 f"tutoría automática apagada (se prende en {validar.PARAMETROS})")

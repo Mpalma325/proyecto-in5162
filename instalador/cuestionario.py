@@ -7,8 +7,9 @@ con lo que conviene saber: el cuestionario también sirve para conocer el
 sistema antes de usarlo.
 
 Las respuestas quedan en el .env (CUESTIONARIO_*) y se traducen en:
-- parámetros del sitio (tabla `parametros` de D1): la tutoría diaria, los dos
-  grupos del experimento y el rango de notas de Tareas;
+- parámetros del sitio (tabla `parametros` de D1): qué partes del sitio se
+  muestran (MODULOS), la tutoría diaria, los dos grupos del experimento y el
+  rango de notas de Tareas;
 - la configuración con que nacen los semestres nuevos, en la plantilla:
   `configuracion.json` (quién aprueba las correcciones de Tests y qué números
   muestra el correo) y `escala_notas.json` (la escala de Tests);
@@ -83,7 +84,8 @@ PREGUNTAS: tuple[Pregunta, ...] = (
         ),
         nota="Lo que no hace: no vigila a los alumnos mientras responden. Lee solo el texto de "
              "los correos; los archivos adjuntos no se leen. No se conecta sola con U-Cursos: "
-             "la lista de alumnos y las entregas se suben desde la página.",
+             "la lista de alumnos y las entregas se suben desde la página. Lo que no marques "
+             f"no aparece en el sitio; se prende cuando quieras en {PARAMETROS}.",
         multiple=True,
     ),
     Pregunta(
@@ -148,6 +150,13 @@ PREGUNTAS: tuple[Pregunta, ...] = (
 POR_CLAVE = {p.clave: p for p in PREGUNTAS}
 BASE = ("tests", "tareas")
 
+# Las partes del sitio que se ocultan si no se usan (parámetro MODULOS): una por
+# uso, con el nombre de Configuración › La IA › Parámetros › Módulos activos
+# (web/public/modulos.js). Sin el parámetro el sitio muestra todo, como IN5162.
+MODULOS = {"tests": "Tests semanales", "tareas": "Tareas grupales", "seguimiento": "Seguir el avance",
+           "analisis": "Analizar las respuestas", "experimento": "Experimento con dos grupos",
+           "criterio": "Afinar la pauta"}
+
 # La escala de Tests de cada alternativa, en el formato de modulos/escala.py.
 ESCALAS = {
     "60": {"tipo": "dos_tramos", "minima": 1.0, "maxima": 7.0, "aprobacion": 4.0, "exigencia": 0.6},
@@ -195,8 +204,10 @@ class Perfil:
     # ---------------------------------------------------- lo que configura
 
     def parametros(self) -> dict[str, str]:
-        """Los parámetros del sitio (tabla `parametros` de D1)."""
-        p = {"TUTORIA_AUTOMATICA": "true" if self.una("tutoria") == "diaria" else "false",
+        """Los parámetros del sitio (tabla `parametros` de D1). MODULOS deja a
+        la vista solo lo que se marcó; ocultar no borra nada."""
+        p = {"MODULOS": ",".join(m for m in MODULOS if self.usa(m)),
+             "TUTORIA_AUTOMATICA": "true" if self.una("tutoria") == "diaria" else "false",
              "GRUPO_CONTROL_TRATAMIENTO": "true" if self.usa("experimento") else "false"}
         if self.usa("tareas"):
             escala = ESCALAS[self.una("escala")]
@@ -225,9 +236,11 @@ class Perfil:
 
     def guia(self) -> list[str]:
         """«Lo que sigue», según lo que eligió."""
+        # Sin Tests, el grupo de Alumnos se llama «Semestre» (web/public/modulos.js).
+        grupo = "Tests" if self.usa("tests") else "Semestre"
         pasos = ["Entrar (llega un código al correo), abrir Configuración y crear el semestre con "
                  "«Nuevo semestre…»: queda activo.",
-                 "Subir la lista de alumnos (columnas Nombre y Correo) en Configuración › Tests › "
+                 f"Subir la lista de alumnos (columnas Nombre y Correo) en Configuración › {grupo} › "
                  "Alumnos."]
         if self.usa("tests"):
             pasos.append("Escribir las preguntas de Tests en Configuración › Tests › Preguntas y revisar la "
@@ -258,6 +271,9 @@ class Perfil:
             pasos.append(f"Lo que quieres seguir está en Resultados: {'; '.join(ver)}.")
         if self.usa("criterio"):
             pasos.append("Para probar una pauta nueva: Configuración › La IA › Probar criterio.")
+        if not all(self.usa(m) for m in MODULOS):
+            pasos.append("Lo que no marcaste no aparece en el sitio. Se prende en Configuración › La IA › "
+                         "Parámetros › Módulos activos.")
         return pasos
 
 

@@ -143,7 +143,7 @@ python3 instalar.py cuestionario
 
 Hace otra vez las preguntas de la instalación sobre qué quieres hacer con la plataforma (página 3, sección 3.4) y aplica las respuestas nuevas:
 
-- cambia los parámetros del sitio que salen de ellas: la tutoría diaria, los dos grupos y las notas de Tareas;
+- cambia los parámetros del sitio que salen de ellas: qué partes del sitio se muestran, la tutoría diaria, los dos grupos y las notas de Tareas;
 - reemplaza en la plantilla `configuracion.json` y `escala_notas.json`, con los que nace cada semestre nuevo. El sitio guarda la versión anterior en su historial.
 
 El semestre activo y los anteriores no cambian. En ellos, la escala y lo que muestra el correo se cambian en Configuración › Semestre › Notas y correo, y el modo de revisión de cada semana, en Configuración › Tests › Preguntas.

@@ -48,13 +48,15 @@ Después del código, el nombre y la firma, el instalador pregunta qué quiere h
 
 | Pregunta | Alternativas | Qué configura |
 |---|---|---|
-| Qué quieres hacer (varias) | Tests, Tareas, seguir el avance, analizar las respuestas, experimento con dos grupos, afinar la pauta | `GRUPO_CONTROL_TRATAMIENTO`; qué preguntas siguen; «Lo que sigue» |
+| Qué quieres hacer (varias) | Tests, Tareas, seguir el avance, analizar las respuestas, experimento con dos grupos, afinar la pauta | `MODULOS`; `GRUPO_CONTROL_TRATAMIENTO`; qué preguntas siguen; «Lo que sigue» |
 | Quién decide cuándo sale la corrección (Tests) | apruebo cada una, apruebo las primeras semanas, salen solas | `revision` de `configuracion.json` |
 | Qué números ve el alumno (Tests) | todos, solo puntajes, ninguno | `correo_muestra` de `configuracion.json` |
 | Escala (Tests o Tareas) | 1,0–7,0 con 60, 50 o 70 % de exigencia; 4,0–7,0 | `escala_notas.json`; `NOTA_MIN` y `NOTA_MAX` si hay Tareas |
 | Tutoría (Tests) | sola a las 18:00, cuando la lance, no se usa | `TUTORIA_AUTOMATICA` |
 
 Hay que marcar Tests o Tareas: el resto trabaja sobre sus respuestas. Las preguntas de Tests no aparecen si no se marcó Tests.
+
+Los usos marcados van a `MODULOS`, separados por coma y en el orden de la pregunta (`tests,experimento`). El sitio muestra solo eso; lo demás se prende después en Configuración › La IA › Parámetros › Módulos activos. Qué oculta cada módulo está en `web/SITIO.md`.
 
 Las respuestas quedan en el `.env` como `CUESTIONARIO_USOS`, `CUESTIONARIO_REVISION`, etc.; al volver a correr el instalador no se preguntan de nuevo. Se aplican en dos lugares. Los parámetros van a la tabla `parametros` de D1 con `INSERT OR IGNORE`, para que reinstalar no pise lo que el profesor cambió en la página. `configuracion.json` y `escala_notas.json` van a la plantilla de R2 junto con el resto (`plantilla.archivos(..., reemplazos=...)`), y de ahí los copia cada semestre nuevo. `python3 instalar.py cuestionario` pregunta todo otra vez y, con el curso instalado, aplica las respuestas con `ON CONFLICT ... DO UPDATE` y reemplaza esos dos archivos de la plantilla (sin `If-None-Match`; el sitio guarda la versión anterior en el historial). Es la única forma de cambiarlos después de instalar: `instalar` y `actualizar` nunca pisan archivos de la plantilla que ya están en R2, así que en un curso instalado antes del cuestionario responden «ya estaban». Los semestres que ya existen no cambian. Si la respuesta nueva deja fuera Tareas o Tests, lo que se había configurado para ellos (`NOTA_MIN`, `NOTA_MAX`, los dos archivos) queda como estaba.
 
@@ -80,7 +82,7 @@ La meta es que la persona solo cree las cuentas (Gmail con verificación en dos 
 1. `npm ci` en `web/` si falta `node_modules`.
 2. Cloudflare, por API: subdominio de workers.dev si la cuenta no tiene (wrangler no lo registra sin terminal interactiva), base D1 `<curso>` y bucket R2 `<curso>-semestres`.
 3. `web/wrangler.<curso>.toml` y `wrangler d1 migrations apply DB --remote` con esa configuración.
-4. Los parámetros del cuestionario en la tabla `parametros`, con `INSERT OR IGNORE` (si el profesor ya los cambió, se respetan). `TUTORIA_AUTOMATICA` queda en `false` salvo que el profesor haya elegido que la tutoría responda sola.
+4. Los parámetros del cuestionario en la tabla `parametros`, con `INSERT OR IGNORE` (si el profesor ya los cambió, se respetan). `TUTORIA_AUTOMATICA` queda en `false` salvo que el profesor haya elegido que la tutoría responda sola, y `MODULOS` lleva los usos marcados.
 5. Google Cloud, como `desplegar.ps1`: APIs, colas `<curso>-trabajos` (de a 1) y `<curso>-simulaciones` (de a 3), los 5 secretos `<curso>-*`, la cuenta de servicio `<curso>-motor` con permiso sobre cada secreto y cada cola, el repositorio `cloud-run-source-deploy` con su política de limpieza y `gcloud run deploy`. En el primer despliegue hace un `services update` para anotar `MOTOR_URL_PUBLICA`.
 6. Access, con `node scripts/acceso.mjs --config wrangler.<curso>.toml <correos>`.
 7. `wrangler deploy --config wrangler.<curso>.toml --secrets-file <temporal>`. El archivo temporal lleva `TOKEN_MOTOR` y `TOKEN_WEB`, queda con permisos 600 y se borra al terminar.
@@ -101,6 +103,8 @@ Al final muestra, sin correrlos, los comandos para quitarle a la cuenta de servi
 Para IN5162 cambian dos cosas. Crear un semestre desde la app del PC pide ahora `NOMBRE_CURSO` en el `.env` (`FIRMA` es opcional). Y `subir --archivos --forzar` reemplazaría la plantilla que IN5162 tiene en R2, con su texto de siempre, por la neutra llena con esos datos; sin `--forzar` no la toca.
 
 **`TUTORIA_AUTOMATICA`.** Si el parámetro no existe, la tutoría de las 18:00 corre como siempre, así IN5162 no cambia. Los cursos nuevos parten con `false`, salvo que el profesor elija en el cuestionario que responda sola. Se prende y apaga en Configuración › La IA › Parámetros. Lo leen `programado()` en `web/src/index.ts` y la lista de parámetros del motor y de `modulos/config.py`, para que la prueba de coherencia entre ambos siga pasando.
+
+**`MODULOS`.** El sitio muestra todo si el parámetro no existe o está vacío, así que IN5162 y los cursos instalados antes no cambian hasta que alguien lo fije: con las casillas de Parámetros o con `python3 instalar.py cuestionario` (`actualizar` no toca los parámetros). Ocultar no borra datos ni archivos y no cambia lo que hacen los trabajos. Por eso un interruptor encendido sigue a la vista aunque su módulo esté apagado: la tutoría manda correos y el reparto en grupos sigue corriendo, y hay que poder apagarlos. Los ids son los usos del cuestionario, y la misma lista está en `web/public/modulos.js` y en el Worker (que valida nombres conocidos y sin repetir); `pruebas/web.py` revisa que coincidan. Un curso que guardó una lista no ve los módulos que se agreguen después hasta prenderlos.
 
 **Cambiar credenciales.** La página de Parámetros decía que bastaba editar el `.env`, pero el motor lee los secretos de Secret Manager. `python3 instalar.py credenciales` prueba la clave nueva, crea una versión del secreto, destruye la anterior y saca una revisión nueva del motor sin reconstruirlo.
 
@@ -129,7 +133,7 @@ El último comando debe responder que no hay migraciones pendientes. Si se olvid
 
 ## Pruebas
 
-`pruebas/instalador.py` (en `pruebas/todas.py`) corre sin red ni nube y con nombres inventados. Cubre la validación de cada credencial, que volver a correr no cree lo que existe, el recorrido completo con `--simular`, `actualizar`, `estado`, `credenciales`, `acceso` (con y sin cambio de AUD, y con `acceso.mjs` fallando), el cuestionario, la configuración por curso, la plantilla y la coherencia con `desplegar.ps1`. `web/scripts/probar-programado.mjs`, que corre desde `pruebas/web.py`, prueba el interruptor de la tutoría.
+`pruebas/instalador.py` (en `pruebas/todas.py`) corre sin red ni nube y con nombres inventados. Cubre la validación de cada credencial, que volver a correr no cree lo que existe, el recorrido completo con `--simular`, `actualizar`, `estado`, `credenciales`, `acceso` (con y sin cambio de AUD, y con `acceso.mjs` fallando), el cuestionario, la configuración por curso, la plantilla y la coherencia con `desplegar.ps1`. `web/scripts/probar-programado.mjs`, que corre desde `pruebas/web.py`, prueba el interruptor de la tutoría, y `web/scripts/probar-modulos.mjs`, qué se ve con cada combinación de `MODULOS`.
 
 ## Probado el 21/11/2026 con las cuentas de IN5162
 

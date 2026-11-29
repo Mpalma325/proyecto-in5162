@@ -4,10 +4,13 @@
 // Lo que se edita acá es lo mismo que se editaba en el PC: la lista de alumnos,
 // las preguntas, los prompts y las entregas. El resto de los archivos solo los
 // escriben los trabajos, y el Worker rechaza cualquier otra ruta.
+//
+// Los grupos de pestañas de un módulo apagado en MODULOS (modulos.js) no se
+// muestran; los módulos se prenden y apagan en Parámetros › Módulos activos.
 
 import {
-  api, barraPestanas, caja, conDetalle, confirmar, el, fechaCorta, navegacion, pedirTrabajo, resumenCsv, seguirTrabajo,
-  tareasConocidas, textoEdicion,
+  api, avisoApagado, barraPestanas, caja, conDetalle, confirmar, el, fechaCorta, mostrarSegunModulos, navegacion,
+  pedirTrabajo, resumenCsv, seguirTrabajo, tareasConocidas, textoEdicion,
 } from "./comun.js";
 import {
   contarCambios, diffLineas, filasDelLog, huella, ordenarVersiones, textoUsos, usosPorHuella, versionesDe,
@@ -25,6 +28,10 @@ import {
   comoCelda, decidirFila, enlaceSeguro, fechaConsulta, NOMBRE_MODELO, resumenDecisiones, textoOrigen, textoPrecio,
 } from "./precios.js";
 import { vistaProbarCriterio } from "./probar.js";
+import {
+  faltaBase, leerModulos, moduloDePestana, MODULOS, pestanaVisible, seccionesConfiguracion, seccionesParametros,
+  seMuestra, valorModulos,
+} from "./modulos.js";
 
 document.getElementById("nav").replaceWith(navegacion());
 const app = document.getElementById("app");
@@ -41,7 +48,7 @@ const DEFECTO = {
   MODELO: "gpt-5.4-mini", TEMPERATURA: "0.2", MAX_TOKENS: "3000",
   NOTA_MIN: "4.0", NOTA_MAX: "7.0", TAREA_DEFAULT: "T1",
   GRUPO_CONTROL_TRATAMIENTO: "true", GRUPO_SEED: "19", PRECIOS_API: "{}",
-  TUTORIA_AUTOMATICA: "true",
+  TUTORIA_AUTOMATICA: "true", MODULOS: "",
 };
 const MODELOS_CONOCIDOS = ["gpt-5.4-mini", "gpt-5.5", "gpt-5.4", "gpt-5.4-nano", "gpt-5-mini",
   "gpt-4o-mini", "gpt-4o"];
@@ -876,7 +883,7 @@ const parametrosSinGuardar = new Set();
  * Avisa en la sección misma si hay cambios sin guardar, y los suma al aviso
  * de la página para que cambiar de pestaña no los pierda en silencio.
  */
-function formulario(titulo, texto, campos, leer, exito) {
+function formulario(titulo, texto, campos, leer, exito, alGuardar) {
   const mensaje = el("div");
   const claves = Object.keys(leer());
   const pie = el("div", {}, quienCambio(claves));
@@ -888,8 +895,10 @@ function formulario(titulo, texto, campos, leer, exito) {
     if (hay) parametrosSinGuardar.add(titulo); else parametrosSinGuardar.delete(titulo);
     sinGuardar = parametrosSinGuardar.size > 0;
     // Con un campo inválido, Guardar sigue activo: al pulsarlo dice qué corregir.
-    const invalido = [...seccion.querySelectorAll("input")].some((i) => !i.checkValidity());
-    estado.textContent = invalido ? "Hay un valor fuera de rango" : hay ? "Cambios sin guardar" : "Sin cambios";
+    const malo = [...seccion.querySelectorAll("input")].find((i) => !i.checkValidity());
+    const invalido = Boolean(malo);
+    estado.textContent = !invalido ? (hay ? "Cambios sin guardar" : "Sin cambios")
+      : malo.validity.customError ? malo.validationMessage : "Hay un valor fuera de rango";
     estado.classList.toggle("pendiente", hay || invalido);
     boton.disabled = !hay && !invalido;
   };
@@ -907,6 +916,7 @@ function formulario(titulo, texto, campos, leer, exito) {
       guardado = JSON.stringify(datos);
       mensaje.replaceChildren(caja("exito", exito));
       pie.replaceChildren(quienCambio(claves));
+      alGuardar?.();
     } catch (e) {
       mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
     } finally {
@@ -1113,8 +1123,56 @@ function vistaParametros() {
 
   parametrosSinGuardar.clear();
   const [precios, leerPrecios_] = camposPrecios();
+  const [modulos, leerModulos_] = camposModulos();
+  // Las secciones de un módulo apagado no se ven (seccionesParametros); se
+  // ajustan otra vez al guardar Módulos activos.
+  const secciones = {
+    tareas: formulario("Escala de las tareas", null, [
+      el("label", { class: "campo" }, "Nota mínima", notaMin),
+      el("label", { class: "campo" }, "Nota máxima", notaMax),
+      el("label", { class: "campo" }, "Tarea por defecto", tareaDef),
+    ], () => ({
+      NOTA_MIN: entre(notaMin, 1, 6.9).toFixed(1),
+      NOTA_MAX: entre(notaMax, 1.1, 10).toFixed(1),
+      TAREA_DEFAULT: tareaDef.value.trim(),
+    }), "Guardado."),
+    grupos: formulario("Grupos Control y Tratamiento", "Cada alumno recibe la versión de la pregunta de su grupo.", [
+      el("label", { class: "campo interruptor" }, grupos, "Usar dos grupos (Control y Tratamiento)"),
+      campoExplicado("Semilla del sorteo", semilla, "Solo afecta a quienes aún no tienen grupo."),
+    ], () => ({
+      GRUPO_CONTROL_TRATAMIENTO: grupos.checked ? "true" : "false",
+      GRUPO_SEED: String(Math.round(entre(semilla, 0, 99999))),
+    }), "Guardado.", () => avisarGrupos()),
+    tutoria: formulario("Tutoría automática", "Cada día a las 18:00 (hora de Santiago) responde por correo las dudas "
+      + "que los alumnos mandaron sobre su corrección, en el semestre activo. Manda correos reales.", [
+      el("label", { class: "campo interruptor" }, tutoria, "Responder dudas todos los días a las 18:00"),
+    ], () => ({ TUTORIA_AUTOMATICA: tutoria.checked ? "true" : "false" }), "Guardado."),
+  };
+  // Un interruptor encendido se ve aunque su módulo esté apagado, para poder
+  // apagarlo. Al apagarlo la sección sigue a la vista hasta volver a la pestaña.
+  const avisoGrupos = el("p", { class: "nota-pie" },
+    "El experimento está apagado en Módulos activos, pero el reparto en dos grupos sigue encendido.");
+  secciones.grupos.insertBefore(avisoGrupos, secciones.grupos.querySelector(".fila-campos"));
+  const avisarGrupos = () => {
+    avisoGrupos.hidden = seMuestra(activosAhora(), "experimento") || valor("GRUPO_CONTROL_TRATAMIENTO") === "false";
+  };
+  function ajustarSecciones() {
+    const visibles = seccionesParametros(activosAhora(), valor);
+    for (const [id, nodo] of Object.entries(secciones)) nodo.hidden = !visibles[id];
+    avisarGrupos();
+  }
+  ajustarSecciones();
   return [
     el("p", { class: "nota-pie" }, "Valen para todos los semestres, desde el próximo trabajo."),
+    formulario("Módulos activos", "Lo que apagues deja de verse en el menú y en las pestañas. No se borra nada: "
+      + "al prenderlo de nuevo vuelve como estaba.", [modulos], leerModulos_,
+    "Guardado. El menú y las pestañas ya muestran solo lo activo.", () => {
+      mostrarSegunModulos(activosAhora());
+      const nueva = pestanasDatos();
+      barraDatos?.replaceWith(nueva);
+      barraDatos = nueva;
+      ajustarSecciones();
+    }),
     el("datalist", { id: "modelos" }, MODELOS_CONOCIDOS.map((m) => el("option", { value: m }))),
     formulario("Modelo", null, [
       campoExplicado("Modelo", modelo, `Por defecto, ${DEFECTO.MODELO}.`),
@@ -1127,26 +1185,9 @@ function vistaParametros() {
       TEMPERATURA: String(Number(temperatura.value)),
       MAX_TOKENS: String(Math.round(entre(maxTokens, 500, 8000))),
     }), "Guardado."),
-    formulario("Escala de las tareas", null, [
-      el("label", { class: "campo" }, "Nota mínima", notaMin),
-      el("label", { class: "campo" }, "Nota máxima", notaMax),
-      el("label", { class: "campo" }, "Tarea por defecto", tareaDef),
-    ], () => ({
-      NOTA_MIN: entre(notaMin, 1, 6.9).toFixed(1),
-      NOTA_MAX: entre(notaMax, 1.1, 10).toFixed(1),
-      TAREA_DEFAULT: tareaDef.value.trim(),
-    }), "Guardado."),
-    formulario("Grupos Control y Tratamiento", "Cada alumno recibe la versión de la pregunta de su grupo.", [
-        el("label", { class: "campo interruptor" }, grupos, "Usar dos grupos (Control y Tratamiento)"),
-        campoExplicado("Semilla del sorteo", semilla, "Solo afecta a quienes aún no tienen grupo."),
-      ], () => ({
-        GRUPO_CONTROL_TRATAMIENTO: grupos.checked ? "true" : "false",
-        GRUPO_SEED: String(Math.round(entre(semilla, 0, 99999))),
-      }), "Guardado."),
-    formulario("Tutoría automática", "Cada día a las 18:00 (hora de Santiago) responde por correo las dudas "
-      + "que los alumnos mandaron sobre su corrección, en el semestre activo. Manda correos reales.", [
-        el("label", { class: "campo interruptor" }, tutoria, "Responder dudas todos los días a las 18:00"),
-      ], () => ({ TUTORIA_AUTOMATICA: tutoria.checked ? "true" : "false" }), "Guardado."),
+    secciones.tareas,
+    secciones.grupos,
+    secciones.tutoria,
     formulario("Precios de la API", "US$ por millón de tokens, los de la página de precios de tu proveedor. "
       + "Sirven para mostrar cuánto costó cada trabajo; sin precio se muestran los tokens. "
       + "«En caché» es el precio de la entrada que el proveedor reutiliza (cached input); si la dejas vacía, se cobra como entrada.",
@@ -1161,6 +1202,28 @@ function vistaParametros() {
           + "python3 instalar.py credenciales. Pide la clave nueva, la prueba y reinicia el motor. "
           + "Si el curso se instaló a mano, sin instalar.py: actualiza el .env y corre motor/desplegar.ps1."))),
   ];
+}
+
+/**
+ * Módulos activos: una casilla por módulo (modulos.js), con lo que muestra.
+ * Los que trabajan sobre Tests quedan sin efecto mientras Tests esté apagado.
+ * Sin Tests ni Tareas no se puede guardar. Devuelve [lista, leer].
+ */
+function camposModulos() {
+  const marcados = activosAhora();
+  const casillas = new Map(MODULOS.map((m) => [m.id, el("input", { type: "checkbox", checked: marcados.has(m.id) })]));
+  const elegidos = () => MODULOS.filter((m) => casillas.get(m.id).checked).map((m) => m.id);
+  const revisar = () => {
+    casillas.get("tests").setCustomValidity(faltaBase(elegidos()) || "");
+    for (const m of MODULOS) if (m.requiere) casillas.get(m.id).disabled = !casillas.get(m.requiere).checked;
+  };
+  for (const c of casillas.values()) c.addEventListener("change", revisar);
+  revisar();
+  const lista = el("div", { class: "lista-modulos" }, MODULOS.map((m) => el("label", { class: "interruptor" },
+    casillas.get(m.id),
+    el("span", {}, el("strong", {}, m.nombre),
+      el("span", { class: "explicacion" }, `${m.muestra}${m.requiere ? " Necesita Tests." : ""}`)))));
+  return [lista, () => ({ MODULOS: valorModulos(elegidos()) })];
 }
 
 // ---------------------------------------------------------------- semestre y estado
@@ -1249,14 +1312,16 @@ function estadoDelSemestre() {
   if (!semestre) return null;
   const htmls = archivos.filter((a) => a.ruta.startsWith(RUTAS.entregas) && a.ruta.endsWith(".html"));
   const nTareas = new Set(htmls.map((a) => a.ruta.split("/")[3])).size;
+  // Las preguntas son de Tests y las entregas de Tareas: sin el módulo, no se reclaman.
+  const conTests = seMuestra(activosAhora(), "tests");
   const faltan = [["alumnos", "falta la lista de alumnos", existe(RUTAS.alumnos)],
-    ["preguntas", "faltan las preguntas", existe(RUTAS.preguntas)]].filter(([, , ok]) => !ok);
+    ...(conTests ? [["preguntas", "faltan las preguntas", existe(RUTAS.preguntas)]] : [])].filter(([, , ok]) => !ok);
   const enlace = (id, texto) => el("a", { class: "marca-estado falta", href: `#datos/${id}`,
     onclick: (e) => { e.preventDefault(); irA(id); } }, `⚠ ${texto}`);
   return el("div", { class: "estado-semestre" },
     faltan.length ? faltan.map(([id, texto]) => enlace(id, texto))
-      : el("span", { class: "marca-estado ok" }, "✓ Alumnos y preguntas cargados"),
-    el("span", { class: "marca-estado" }, htmls.length
+      : el("span", { class: "marca-estado ok" }, conTests ? "✓ Alumnos y preguntas cargados" : "✓ Alumnos cargados"),
+    !seMuestra(activosAhora(), "tareas") ? null : el("span", { class: "marca-estado" }, htmls.length
       ? `Tareas: ${htmls.length} entrega${htmls.length === 1 ? "" : "s"} en ${nTareas} tarea${nTareas === 1 ? "" : "s"}`
       : "Tareas: sin entregas"));
 }
@@ -1520,12 +1585,19 @@ const SECCIONES = [
     ["historial", "Historial", vistaHistorial],
   ]],
 ];
+// Todas, también las de un módulo apagado: una dirección directa a una de esas muestra el aviso.
 const PESTANAS = SECCIONES.flatMap(([, ps]) => ps);
 
+/** Los módulos encendidos, según los parámetros cargados (modulos.js). */
+const activosAhora = () => leerModulos(valor("MODULOS"));
+
+// La barra dibujada: al guardar Módulos activos se reemplaza sin redibujar la página.
+let barraDatos = null;
 function pestanasDatos() {
   return barraPestanas({
     etiqueta: "Secciones de datos", actual: sub, alElegir: irA,
-    grupos: SECCIONES.map(([rotulo, ps]) => ({ rotulo, pestanas: ps.map(([id, titulo]) => ({ id, titulo })) })),
+    grupos: seccionesConfiguracion(SECCIONES, activosAhora())
+      .map(([rotulo, ps]) => ({ rotulo, pestanas: ps.map(([id, titulo]) => ({ id, titulo })) })),
   });
 }
 
@@ -1537,10 +1609,14 @@ function dibujar() {
   history.replaceState(null, "", `#datos/${sub}${conSemana}`);
   // Parámetros no depende del semestre: valen para todos.
   const sinSemestre = !semestre && sub !== "parametros";
+  const apagada = !pestanaVisible(activosAhora(), "datos", sub);
+  barraDatos = pestanasDatos();
   app.replaceChildren(
     ...cabecera(),
-    pestanasDatos(),
-    ...(sinSemestre ? [caja("info", "Crea o elige un semestre arriba para cargar sus datos.")] : vista().filter(Boolean)));
+    barraDatos,
+    ...(apagada ? [avisoApagado(moduloDePestana("datos", sub))]
+      : sinSemestre ? [caja("info", "Crea o elige un semestre arriba para cargar sus datos.")]
+        : vista().filter(Boolean)));
 }
 
 async function cargar() {

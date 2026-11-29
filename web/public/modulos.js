@@ -1,0 +1,143 @@
+// Qué partes del sitio se muestran: el parámetro MODULOS (Configuración › La IA
+// › Parámetros › Módulos activos) guarda las encendidas, separadas por coma.
+// Sin el parámetro, o vacío, se ve todo: así sigue IN5162. Ocultar no borra
+// datos ni archivos y no cambia lo que hacen los trabajos: solo deja de mostrar.
+//
+// Los ids son los usos del cuestionario del instalador (instalador/cuestionario.py)
+// y la lista del Worker (MODULOS en src/index.ts); pruebas/web.py revisa que
+// coincidan. Un curso que guardó una lista no ve los módulos que se agreguen
+// después hasta prenderlos. Sin pantalla, para probarlo sin navegador
+// (web/scripts/probar-modulos.mjs).
+
+export const MODULOS = [
+  { id: "tests", nombre: "Tests semanales",
+    muestra: "El menú Tests, Preguntas y Notas y correo en Configuración, y la instancia en curso en Inicio." },
+  { id: "tareas", nombre: "Tareas grupales",
+    muestra: "El menú Tareas, el grupo Tareas de Configuración y la escala de Tareas en Parámetros." },
+  { id: "seguimiento", nombre: "Seguir el avance", requiere: "tests",
+    muestra: "Resultados › Curso y el paso Resumen de Tests." },
+  { id: "analisis", nombre: "Analizar las respuestas", requiere: "tests",
+    muestra: "Resultados › Originalidad y Correlaciones." },
+  { id: "experimento", nombre: "Experimento con dos grupos", requiere: "tests",
+    muestra: "Resultados › Grupos y el filtro por grupo." },
+  { id: "criterio", nombre: "Afinar la pauta", requiere: "tests",
+    muestra: "Configuración › La IA › Probar criterio." },
+];
+export const IDS = MODULOS.map((m) => m.id);
+const POR_ID = new Map(MODULOS.map((m) => [m.id, m]));
+
+/** Dónde se prenden y apagan. */
+export const DONDE_SE_ACTIVAN = "/datos#datos/parametros";
+
+/** El valor del parámetro, como conjunto de ids. Vacío o sin valor: todos. */
+export function leerModulos(valor) {
+  const lista = String(valor ?? "").split(",").map((m) => m.trim()).filter(Boolean);
+  return new Set(lista.length ? lista.filter((m) => POR_ID.has(m)) : IDS);
+}
+
+/** Lo que se guarda: los ids marcados, en el orden de MODULOS. */
+export function valorModulos(ids) {
+  const marcados = new Set(ids);
+  return IDS.filter((m) => marcados.has(m)).join(",");
+}
+
+/** La misma regla que el Worker: vacío, o nombres conocidos sin repetir. */
+export function modulosValidos(valor) {
+  if (valor === "") return true;
+  const lista = String(valor).split(",");
+  return lista.every((m) => POR_ID.has(m)) && new Set(lista).size === lista.length;
+}
+
+/** Sin Tests ni Tareas no queda nada que mirar: lo demás trabaja sobre sus respuestas. */
+export function faltaBase(ids) {
+  const marcados = new Set(ids);
+  return marcados.has("tests") || marcados.has("tareas") ? null
+    : "Deja Tests o Tareas: lo demás trabaja sobre sus respuestas.";
+}
+
+/**
+ * Si se muestra lo del módulo `id`: encendido y, si trabaja sobre Tests, con
+ * Tests encendido. Lo que no es de ningún módulo (id vacío) se ve siempre.
+ */
+export function seMuestra(activos, id) {
+  if (!id) return true;
+  const m = POR_ID.get(id);
+  if (!m) return true;
+  return activos.has(id) && (!m.requiere || activos.has(m.requiere));
+}
+
+/** «Tareas grupales está apagado en este curso.» */
+export function textoApagado(id) {
+  const m = POR_ID.get(id);
+  return `${m ? m.nombre : id} está apagado en este curso. Lo que ya tenía sigue guardado.`;
+}
+
+// ---------------------------------------------------------------- qué es de cada uno
+
+/** El menú: ruta, nombre y el módulo del que depende (ninguno: se ve siempre). */
+export const PAGINAS = [
+  ["/", "Inicio"],
+  ["/tests", "Tests", "tests"],
+  ["/tareas", "Tareas", "tareas"],
+  ["/resultados", "Resultados"],
+  ["/datos", "Configuración"],
+];
+
+/** Las pestañas que dependen de un módulo, por página. Las que no están se ven siempre. */
+export const PESTANAS = {
+  // Configuración (datos.js): los ids de #datos/<id>.
+  datos: {
+    preguntas: "tests", semestre: "tests",
+    entregas: "tareas", feedback: "tareas", contexto: "tareas",
+    probar: "criterio",
+  },
+  // Resultados (app.js). Alumnos y Pendientes son de Tests: ahí se ve y se ajusta
+  // cada nota, y Descargar datos trae la sábana con las notas del semestre.
+  resultados: { Curso: "seguimiento", Originalidad: "analisis", Correlaciones: "analisis", Grupos: "experimento" },
+  // Tests (tests.js).
+  tests: { resumen: "seguimiento" },
+};
+
+/** El módulo de una pestaña, o undefined si no depende de ninguno. */
+export const moduloDePestana = (pagina, id) => PESTANAS[pagina]?.[id];
+
+export const pestanaVisible = (activos, pagina, id) => seMuestra(activos, moduloDePestana(pagina, id));
+
+/**
+ * Los grupos de Configuración sin las pestañas apagadas. `secciones` es
+ * [[rótulo, [[id, título, vista], …]], …], como SECCIONES de datos.js. Sin
+ * Tests, el grupo «Tests» queda solo con Alumnos (la lista que usan las
+ * tareas) y pasa a llamarse «Semestre»; el «Semestre» de siempre (Notas y
+ * correo) es de Tests y no aparece.
+ */
+export function seccionesConfiguracion(secciones, activos) {
+  const sinTests = !seMuestra(activos, "tests");
+  return secciones
+    .map(([rotulo, pestanas]) => [rotulo === "Tests" && sinTests ? "Semestre" : rotulo,
+      pestanas.filter(([id]) => pestanaVisible(activos, "datos", id))])
+    .filter(([, pestanas]) => pestanas.length);
+}
+
+/** El módulo de un trabajo, por su flujo: un aviso de Inicio sobre un módulo apagado no se muestra. */
+export function moduloDeFlujo(flujo) {
+  const f = String(flujo || "");
+  if (f === "tests.experimento") return "criterio";
+  if (f === "tests.resumen") return "seguimiento";
+  if (f.startsWith("tests.")) return "tests";
+  if (f.startsWith("tareas.")) return "tareas";
+  return undefined;
+}
+
+/**
+ * Las secciones de Parámetros que dependen de un módulo. Un interruptor que
+ * está encendido se ve aunque su módulo esté apagado: la tutoría manda correos
+ * y el reparto en grupos sigue corriendo, así que tiene que poder apagarse.
+ * `valor(clave)` es el valor vigente, con el de config.py si nadie lo cambió.
+ */
+export function seccionesParametros(activos, valor) {
+  return {
+    tareas: seMuestra(activos, "tareas"),
+    grupos: seMuestra(activos, "experimento") || valor("GRUPO_CONTROL_TRATAMIENTO") !== "false",
+    tutoria: seMuestra(activos, "tests") || valor("TUTORIA_AUTOMATICA") !== "false",
+  };
+}

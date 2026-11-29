@@ -4,6 +4,7 @@
 import { formatoUsd, leerConsumo, leerPrecios, notaMezcla, sumarConsumo, textoConsumo } from "./consumo.js";
 import { armarHtml, datosJson, leer as leerCorreccion } from "./correccion.js";
 import { POR_DEFECTO } from "./escala.js";
+import { DONDE_SE_ACTIVAN, leerModulos, PAGINAS, seMuestra, textoApagado } from "./modulos.js";
 
 export function el(tag, attrs = {}, ...hijos) {
   const n = document.createElement(tag);
@@ -102,15 +103,6 @@ if (typeof location !== "undefined" && typeof document !== "undefined" && docume
   }).catch(() => {});
 }
 
-const PAGINAS = [
-  ["/", "Inicio"],
-  ["/tests", "Tests"],
-  ["/tareas", "Tareas"],
-  ["/resultados", "Resultados"],
-  ["/datos", "Configuración"],
-];
-
-/** La barra de arriba, igual en todas las páginas. */
 // ---------------------------------------------------------------- tema
 
 // "sistema" (sigue al computador), "claro" u "oscuro". Se recuerda en este
@@ -145,15 +137,44 @@ function botonTema() {
   return b;
 }
 
+/**
+ * La barra de arriba, igual en todas las páginas. Las páginas de un módulo
+ * apagado (MODULOS, modulos.js) se ocultan apenas se leen los parámetros.
+ */
 export function navegacion() {
   // Cloudflare sirve las páginas sin ".html" (tests.html se ve en /tests).
   const aqui = location.pathname.replace(/\.html$/, "").replace(/^\/index$/, "/");
-  const nav = el("nav", { class: "navegacion" }, PAGINAS.map(([ruta, nombre]) =>
-    el("a", { href: ruta, "aria-current": ruta === aqui ? "page" : null }, nombre)), botonTema(),
+  const nav = el("nav", { class: "navegacion" }, PAGINAS.map(([ruta, nombre, modulo]) =>
+    el("a", { href: ruta, "aria-current": ruta === aqui ? "page" : null, "data-modulo": modulo }, nombre)), botonTema(),
     // Cloudflare Access corta la sesión en esta dirección y vuelve a pedir el correo.
     el("a", { href: "/cdn-cgi/access/logout", class: "salir" }, "Cerrar sesión"));
+  modulosActivos().then((activos) => mostrarSegunModulos(activos, nav));
   centrarSeleccion(nav);
   return nav;
+}
+
+/** Oculta, dentro de `raiz`, lo marcado con data-modulo cuyo módulo está apagado. */
+export function mostrarSegunModulos(activos, raiz = document) {
+  for (const n of raiz.querySelectorAll("[data-modulo]")) n.hidden = !seMuestra(activos, n.dataset.modulo);
+}
+
+// La tabla de parámetros, una sola vez por página: la leen el menú, los
+// precios y los módulos. Si falla, como sin parámetros: se ve todo.
+let parametrosPedidos = null;
+export function parametrosSitio() {
+  parametrosPedidos ??= api("/api/parametros").catch(() => []);
+  return parametrosPedidos;
+}
+
+/** Los módulos encendidos (modulos.js), como conjunto de ids. */
+export function modulosActivos() {
+  return parametrosSitio().then((ps) => leerModulos(ps.find((p) => p.clave === "MODULOS")?.valor));
+}
+
+/** En lugar de una página o pestaña de un módulo apagado: qué pasa y dónde se prende. */
+export function avisoApagado(modulo) {
+  return caja("info", el("span", {}, `${textoApagado(modulo)} `,
+    el("a", { href: DONDE_SE_ACTIVAN }, "Se prende en Configuración › La IA › Parámetros"), "."));
 }
 
 /**
@@ -653,7 +674,7 @@ function cierreTrabajo(t, cuenta, simulacion) {
 // Los precios de la API, una sola vez por página (Configuración › Parámetros).
 let preciosPedidos = null;
 export function preciosApi() {
-  preciosPedidos ??= api("/api/parametros")
+  preciosPedidos ??= parametrosSitio()
     .then((ps) => leerPrecios(ps.find((p) => p.clave === "PRECIOS_API")?.valor))
     .catch(() => ({}));
   return preciosPedidos;

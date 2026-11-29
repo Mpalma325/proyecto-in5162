@@ -75,6 +75,10 @@ GRUPO_SEED = int(_env.get("GRUPO_SEED", "19"))
 # Si la tutoría responde sola todos los días a las 18:00 (el cron del sitio).
 # Sin valor, sí. Los cursos que instala instalar.py parten con "false".
 TUTORIA_AUTOMATICA = _flag("TUTORIA_AUTOMATICA", "true")
+# Qué partes del sitio se muestran (web/public/modulos.js), separadas por coma.
+# Vacío, todas. Ningún script lo usa: está para que la lista de parámetros del
+# sitio y la de aquí coincidan.
+MODULOS = _env.get("MODULOS", "")
 
 # --- tareas ---
 TAREA_DEFAULT = _env.get("TAREA_DEFAULT", "T1")
