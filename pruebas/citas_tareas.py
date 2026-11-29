@@ -47,9 +47,10 @@ check("un argumento con punto inicial se encuentra (pasó con `.by_group` en T2)
       codigo_ajeno("¿Qué hace `arrange(x, .by_group = TRUE)`?", texto + "\narrange(x, .by_group = TRUE)"))
 check("una palabra suelta sin forma de código no se revisa",
       codigo_ajeno("¿Qué pasa con myparam si cambia?", texto) == [], None)
-html_q = "<p>¿Qué guarda <code>ll.sg2s</code> en <code class='r'>myparam[3]</code>?</p>"
+# myalpha no tiene forma de código: fuera de <code> no se revisaría.
+html_q = "<p>¿Qué guarda <code>myalpha</code> en <code class='r'>ll.sg2s</code>?</p>"
 check("lo que va en <code> se revisa igual que entre comillas",
-      codigo_ajeno(html_q, texto) == ["ll.sg2s", "myparam"], codigo_ajeno(html_q, texto))
+      codigo_ajeno(html_q, texto) == ["myalpha", "ll.sg2s"], codigo_ajeno(html_q, texto))
 check("en <code> se leen las entidades y no se revisan las llamadas",
       codigo_ajeno("¿Por qué <code>modelo_1 &lt;- lm(y ~ x)</code>?", texto) == [],
       codigo_ajeno("¿Por qué <code>modelo_1 &lt;- lm(y ~ x)</code>?", texto))
