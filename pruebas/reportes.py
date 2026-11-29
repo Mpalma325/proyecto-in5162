@@ -268,12 +268,19 @@ for sem in SEMESTRES:
     check(f"{sem}: PorRevisar y Descartada son booleanas, como las demás de BOOLEANAS",
           all(isinstance(f["PorRevisar"], bool) and isinstance(f["Descartada"], bool) for f in filas))
     # Sin eventos `correccion` (semestres anteriores a la revisión), la nota
-    # del modelo es la del feedback: coincide con la nota salvo un ajuste.
+    # del modelo es la del feedback: la del último evento `evaluacion`. Se
+    # compara con el log y no con la nota vigente, porque en 2025-2 y 2026-1
+    # hay notas cambiadas a mano en notas.csv antes de que existieran los
+    # ajustes, sin evento que lo diga.
     from modulos.datos import log as _log_sem
-    ajustadas = {(e["Correo"].strip().lower(), e["Item"]) for e in _log_sem.leer(sem, evento="ajuste")}
-    distintas = [f for f in filas if f["Nota"] is not None and (f["Correo"], f["Item"]) not in ajustadas
-                 and f["NotaModelo"] is not None and f["NotaModelo"] != f["Nota"]]
-    check(f"{sem}: sin corrección en el log, NotaModelo es la nota del feedback (salvo ajustes)",
+    feedback = {}
+    for e in _log_sem.leer(sem, evento="evaluacion"):
+        if (e.get("Flujo") or "") == "test" and (e.get("Nota") or "").strip():
+            feedback[(e["Correo"].strip().lower(), e["Item"])] = reportes.nota_a_float(e["Nota"])
+    distintas = [(f["Correo"], f["Item"], f["NotaModelo"], feedback.get((f["Correo"], f["Item"])))
+                 for f in filas if f["NotaModelo"] is not None
+                 and f["NotaModelo"] != feedback.get((f["Correo"], f["Item"]))]
+    check(f"{sem}: sin corrección en el log, NotaModelo es la nota del feedback",
           not distintas, distintas[:2])
 
 from comun import semestre_desechable  # noqa: E402
