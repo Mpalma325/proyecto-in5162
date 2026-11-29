@@ -63,6 +63,11 @@ CURSO = _env.get("CURSO", "IN5162").strip() or "IN5162"
 # Dominio de los Message-ID que generamos. No tiene que existir; solo
 # identifica de dónde salió el mensaje.
 MSGID_DOMINIO = _env.get("MSGID_DOMINIO", f"{CURSO.lower()}.local")
+# El nombre con que el alumno ve los correos automáticos en su bandeja
+# («Coordinación IN5162»). Vacío, salen solo con la dirección. Se cambia en
+# Configuración › La IA › Parámetros; el motor lo pasa como variable de entorno,
+# y vacío también pisa al .env.
+NOMBRE_REMITENTE = _env.get("NOMBRE_REMITENTE", "").strip()
 
 # --- sitio web ---
 # Dónde está el sitio del curso. Por defecto el de desarrollo local
@@ -121,6 +126,8 @@ def cargar_correo_config() -> dict:
         # Gmail muestra los app passwords con espacios ("abcd efgh ijkl mnop"),
         # y copiarlos tal cual es la causa típica de "Invalid credentials".
         "password": _obtener("CORREO_APP_PASSWORD", "app password de Gmail").replace(" ", ""),
+        # No es credencial, pero va junto al remitente: mail arma con los dos el From.
+        "nombre": NOMBRE_REMITENTE,
     }
 
 

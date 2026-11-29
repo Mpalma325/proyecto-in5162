@@ -15,8 +15,16 @@ y los trabajos; si alguien editaba mientras corría un trabajo, el CSV de ese
 trabajo no se guardó (etag) y puede decir "pendiente" de algo que ya salió, o
 no saber de una corrección nueva. Por eso, al empezar:
   - lo que el log dice que ya salió no se reenvía, aunque el CSV diga pendiente;
-  - la corrección que está en el log y no en el CSV se copia al CSV.
-Las dos reparaciones del CSV se escriben solo en modo real.
+  - la corrección que está en el log y no en el CSV se copia al CSV;
+  - la que ya salió y no dejó su nota en el CSV se completa con lo que salió
+    (la nota y el comentario de su `evaluacion`).
+Las reparaciones del CSV se escriben solo en modo real. corregir las hace
+también al empezar, porque en modo automático feedback.py no corre.
+
+En el CSV, `nota` es la propuesta mientras espera revisión y, después, la que
+salió en el correo. La nota que cuenta es la de notas.csv, que se escribe
+recién cuando sale el correo y que el log puede rehacer
+(`datos.notas.sincronizar_desde_log`).
 
 Las filas de antes (2026-2) no tienen `correccion`: corregir registraba una
 `evaluacion` con la nota del modelo al corregir, saliera o no el correo, y
@@ -51,18 +59,21 @@ def _historia(tarea: str) -> dict:
     `estado`: "por mandar" (hay una `correccion` sin `evaluacion` después),
     "enviada" (lo último es una `evaluacion` con Message-ID o un `feedback`) o
     "anterior" (lo último es una `evaluacion` sin Message-ID, del flujo de antes:
-    no se sabe si salió). `correccion` y `anterior` guardan esos eventos.
+    no se sabe si salió). `correccion` y `anterior` guardan esos eventos, y
+    `enviada`, la última `evaluacion` con Message-ID: lo que le llegó al alumno.
     """
     por = {}
     eventos = sorted(_datos.log.leer(flujo=_datos.TAREAS, item=tarea),
                      key=lambda e: _datos.log._instante(e.get("Timestamp")))
     for e in eventos:
         d = por.setdefault((e.get("Correo") or "").strip().lower(),
-                           {"estado": None, "correccion": None, "anterior": None})
+                           {"estado": None, "correccion": None, "anterior": None, "enviada": None})
         ev = e.get("Evento")
         if ev == "correccion":
             d.update(estado=POR_MANDAR, correccion=e)
-        elif ev == "feedback" or (ev == "evaluacion" and (e.get("MessageId") or "").strip()):
+        elif ev == "evaluacion" and (e.get("MessageId") or "").strip():
+            d.update(estado=ENVIADA, enviada=e)
+        elif ev == "feedback":
             d["estado"] = ENVIADA
         elif ev == "evaluacion":
             d.update(estado=ANTERIOR, anterior=e)
@@ -84,6 +95,16 @@ def _desde_correccion(correccion: dict) -> dict:
     return {"nota": (correccion.get("Nota") or "").strip(), "comentario": j.get("comentario", ""),
             "senales_ia": "sí" if senales else "", "justificacion": j.get("justificacion_interna", ""),
             "feedback_pendiente": "sí"}
+
+
+def _lo_que_salio(h: dict) -> dict:
+    """Las columnas del CSV de una corrección que ya le llegó al alumno: la nota y
+    el comentario de su `evaluacion`, y la justificación y la marca de IA de la
+    `correccion` que la precedió."""
+    salio = h["enviada"]
+    base = _desde_correccion(h["correccion"]) if h.get("correccion") else {}
+    return {**base, "nota": (salio.get("Nota") or "").strip(), "comentario": salio.get("EvaluacionIA") or "",
+            "feedback_pendiente": ""}
 
 
 def _misma_nota(a, b) -> bool:
@@ -136,6 +157,17 @@ def _al_dia_con_el_log(tarea: str, filas: list[dict], historia: dict, dry_run: b
                 cambio = True
                 print(f"  ⊘ {fila['alumno_nombre']:30s}: según el registro su corrección ya salió; no se reenvía"
                       + ("." if dry_run else f" y deja de figurar como pendiente en feedback_{tarea}.csv."))
+            if h.get("enviada") and not (fila.get("nota") or "").strip():
+                # Salió, pero el CSV del trabajo que la mandó no se guardó. En la
+                # T2 de 2026-2 quedaron 28 filas así; son del flujo de antes (sin
+                # Message-ID) y no se tocan. Se completa con lo que le llegó al
+                # alumno, sin pisar lo que alguien escribió en la fila.
+                for campo, valor in _lo_que_salio(h).items():
+                    if valor and not (fila.get(campo) or "").strip():
+                        fila[campo] = valor
+                cambio = True
+                print(f"  → {fila['alumno_nombre']:30s}: su corrección ya salió y no estaba en feedback_{tarea}.csv; "
+                      + ("al mandar de verdad se copia del registro." if dry_run else "se copió del registro."))
         elif en_csv:
             # Sin `correccion` en el log: una fila de antes (2026-2). Decide el CSV.
             pendientes.append(fila)

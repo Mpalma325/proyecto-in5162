@@ -1285,7 +1285,7 @@ import sqlite3  # noqa: E402
 from fractions import Fraction  # noqa: E402
 
 from instalador import cuestionario  # noqa: E402
-from instalador.principal import aplicar_parametros  # noqa: E402
+from instalador.principal import aplicar_parametros, remitente_por_defecto  # noqa: E402
 from modulos import escala as modulo_escala  # noqa: E402
 
 
@@ -1457,6 +1457,30 @@ base.execute("CREATE TABLE parametros (clave TEXT PRIMARY KEY, valor TEXT NOT NU
 base.execute(sql_instalar, p_instalar)
 check("en SQLite: en una base nueva, instalar deja MODULOS con lo marcado",
       dict(base.execute("SELECT clave, valor FROM parametros"))["MODULOS"] == "tareas")
+
+# El nombre del remitente sale del código del curso: al instalar se propone y
+# después manda lo que se puso en la página.
+ctx, salida, cola = contexto_real({"CLOUDFLARE_D1_ID": "uuid-1", "CURSO": "zz9999"})
+d1 = D1Falsa()
+aplicar_parametros(ctx, d1, perfil)
+aplicar_parametros(ctx, d1, perfil_tests(tutoria="diaria"), reemplazar=True)
+(sql_instalar, p_instalar), (sql_cambiar, p_cambiar) = d1.consultas
+remitente_al_instalar = dict(zip(p_instalar[0::3], p_instalar[1::3])).get("NOMBRE_REMITENTE")
+check("al instalar, NOMBRE_REMITENTE queda en «Coordinación» y el código del curso, con INSERT OR IGNORE",
+      remitente_al_instalar == "Coordinación ZZ9999" and sql_instalar.startswith("INSERT OR IGNORE"),
+      (sql_instalar, p_instalar))
+check("el comando cuestionario no lo toca", "NOMBRE_REMITENTE" not in p_cambiar[0::3], p_cambiar)
+check("y lo dice en palabras", any("a nombre de «Coordinación ZZ9999»" in s for s in salida), salida)
+base = sqlite3.connect(":memory:")
+base.execute("CREATE TABLE parametros (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
+             "actualizado TEXT NOT NULL, por TEXT)")
+base.execute("INSERT INTO parametros VALUES ('NOMBRE_REMITENTE', 'Equipo docente', 'antes', 'profe@x.cl')")
+base.execute(sql_instalar, p_instalar)
+check("en SQLite: reinstalar no pisa el nombre que se puso en la página",
+      dict(base.execute("SELECT clave, valor FROM parametros"))["NOMBRE_REMITENTE"] == "Equipo docente")
+check("sin código del curso no se inventa un nombre",
+      remitente_por_defecto("") == "" and remitente_por_defecto(None) == ""
+      and remitente_por_defecto(" in3401 ") == "Coordinación IN3401")
 
 VALORES_PLANTILLA = {"CURSO": "ZZ9999", "NOMBRE_CURSO": "Curso de Prueba", "FIRMA": "Equipo ZZ9999"}
 archivos_cuestionario = perfil_tests(correo="nada").archivos()

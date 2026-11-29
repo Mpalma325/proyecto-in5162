@@ -426,6 +426,8 @@ function celdaCorreo(g, i, correosSel, roster) {
   const zona = el("div", {}, el("code", {}, i.correo), " ");
   zona.append(el("button", { class: "enlace", type: "button", title: "Si calzó con otro alumno",
     onclick: () => zona.replaceChildren(selector()) }, "cambiar"));
+  // La lista de alumnos no lo daba: es el que ya tiene su fila en feedback_<T>.csv.
+  if (i.correo_en_feedback) zona.append(el("div", { class: "nota-pie" }, `Ya estaba en feedback_${tarea}.csv`));
   return zona;
 }
 

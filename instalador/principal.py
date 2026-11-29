@@ -533,8 +533,16 @@ def aplicar_parametros(ctx: Contexto, cf: Cloudflare, perfil: cuestionario.Perfi
     tutoría que apagó. Con `reemplazar` (el comando cuestionario), sí. Sin
     respuesta que diga otra cosa, la tutoría diaria queda apagada: manda
     correos reales.
+
+    Al instalar va además NOMBRE_REMITENTE, «Coordinación <código>», que no
+    es una respuesta del cuestionario y por eso no se reemplaza nunca.
     """
     valores = perfil.parametros()
+    remitente = remitente_por_defecto(ctx.env.get("CURSO"))
+    if remitente and not reemplazar:
+        # No sale del cuestionario: se propone al instalar y el comando
+        # cuestionario no lo toca, así no pisa el que se puso en la página.
+        valores["NOMBRE_REMITENTE"] = remitente
     ahora = datetime.now(timezone.utc).isoformat()
     filas = ", ".join("(?, ?, ?, 'instalador')" for _ in valores)
     sql = (f"INSERT {'' if reemplazar else 'OR IGNORE '}INTO parametros "
@@ -550,6 +558,13 @@ def aplicar_parametros(ctx: Contexto, cf: Cloudflare, perfil: cuestionario.Perfi
         ctx.escribir(f"  (si ya los habías cambiado en {validar.PARAMETROS}, quedan como los dejaste)")
 
 
+def remitente_por_defecto(curso: str | None) -> str:
+    """«Coordinación IN3401»: como se ven en la bandeja los correos automáticos,
+    igual que los que el equipo escribe a mano. Sin código del curso, nada."""
+    curso = (curso or "").strip().upper()
+    return f"Coordinación {curso}" if curso else ""
+
+
 def _parametro_en_palabras(clave: str, valor: str) -> str:
     si = valor == "true"
     if clave == "MODULOS":
@@ -557,6 +572,8 @@ def _parametro_en_palabras(clave: str, valor: str) -> str:
         if len(nombres) == len(cuestionario.MODULOS):
             return "el sitio muestra todo"
         return f"el sitio muestra: {', '.join(nombres)} (lo demás se prende en {validar.PARAMETROS})"
+    if clave == "NOMBRE_REMITENTE":
+        return f"los correos automáticos llegan a nombre de «{valor}»"
     if clave == "TUTORIA_AUTOMATICA":
         return ("tutoría automática encendida: responde a las 18:00" if si else
                 f"tutoría automática apagada (se prende en {validar.PARAMETROS})")

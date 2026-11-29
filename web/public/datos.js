@@ -49,7 +49,7 @@ const DEFECTO = {
   MODELO: "gpt-5.4-mini", TEMPERATURA: "0.2", MAX_TOKENS: "3000",
   NOTA_MIN: "4.0", NOTA_MAX: "7.0", TAREA_DEFAULT: "T1",
   GRUPO_CONTROL_TRATAMIENTO: "true", GRUPO_SEED: "19", PRECIOS_API: "{}",
-  TUTORIA_AUTOMATICA: "true", MODULOS: "",
+  TUTORIA_AUTOMATICA: "true", MODULOS: "", NOMBRE_REMITENTE: "",
 };
 const MODELOS_CONOCIDOS = ["gpt-5.4-mini", "gpt-5.5", "gpt-5.4", "gpt-5.4-nano", "gpt-5-mini",
   "gpt-4o-mini", "gpt-4o"];
@@ -1119,6 +1119,9 @@ function vistaParametros() {
   const semilla = numero({ min: "0", max: "99999", step: "1", value: valor("GRUPO_SEED") });
   // Sin valor guardado está prendida (DEFECTO): solo "false" la apaga, igual que en el Worker.
   const tutoria = el("input", { type: "checkbox", checked: valor("TUTORIA_AUTOMATICA") !== "false" });
+  // Lo mismo que acepta el Worker: va en el encabezado From. Los bordes se recortan al guardar.
+  const remitente = el("input", { type: "text", value: valor("NOMBRE_REMITENTE"), size: 32, maxlength: "80",
+    pattern: '[^<>"]*', placeholder: "Coordinación del curso", title: "Hasta 80 caracteres, sin < > ni comillas" });
 
   const entre = (input, min, max) => Math.min(max, Math.max(min, Number(input.value)));
 
@@ -1189,6 +1192,9 @@ function vistaParametros() {
     secciones.tareas,
     secciones.grupos,
     secciones.tutoria,
+    formulario("Remitente de los correos", "El nombre que ve el alumno en los correos automáticos. La dirección no cambia.", [
+        campoExplicado("Nombre del remitente", remitente, "Por ejemplo, «Coordinación IN5162». Vacío: solo la dirección."),
+      ], () => ({ NOMBRE_REMITENTE: remitente.value.trim() }), "Guardado."),
     formulario("Precios de la API", "US$ por millón de tokens, los de la página de precios de tu proveedor. "
       + "Sirven para mostrar cuánto costó cada trabajo; sin precio se muestran los tokens. "
       + "«En caché» es el precio de la entrada que el proveedor reutiliza (cached input); si la dejas vacía, se cobra como entrada.",

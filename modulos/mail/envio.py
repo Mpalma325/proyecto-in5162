@@ -10,10 +10,25 @@ de forma explícita.
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import make_msgid
+from email.utils import formataddr, make_msgid
 
 from . import credenciales
 from .vista import en_motor, mostrar_correo
+
+
+def remitente_visible(c: dict) -> tuple[str, str]:
+    """El encabezado From y cómo se muestra en la salida del trabajo.
+
+    Con un nombre en `c["nombre"]`, el alumno ve «Coordinación IN5162» en vez
+    de la dirección sola. `formataddr` lo codifica (RFC 2047) si trae tildes y
+    lo pone entre comillas si trae una coma. Los saltos de línea se vuelven
+    espacios: un nombre no puede agregar encabezados al correo. Sin nombre,
+    queda la dirección sola, como siempre.
+    """
+    nombre = " ".join((c.get("nombre") or "").split())
+    if not nombre:
+        return c["remitente"], c["remitente"]
+    return formataddr((nombre, c["remitente"])), f"{nombre} <{c['remitente']}>"
 
 
 def enviar_correo(destinatario: str, asunto: str, cuerpo: str,
@@ -26,9 +41,10 @@ def enviar_correo(destinatario: str, asunto: str, cuerpo: str,
     """
     c = credenciales.obtener(creds)
     message_id = make_msgid(domain=credenciales.MSGID_DOMINIO)
+    de, de_legible = remitente_visible(c)
 
     msg = MIMEMultipart("alternative")
-    msg["From"] = c["remitente"]
+    msg["From"] = de
     msg["To"] = destinatario
     msg["Subject"] = asunto
     msg["Message-ID"] = message_id
@@ -47,5 +63,5 @@ def enviar_correo(destinatario: str, asunto: str, cuerpo: str,
     # En el motor, lo enviado queda en la salida del trabajo y la página lo
     # muestra como le llegó al alumno. En la consola no: serían cuerpos enteros.
     if en_motor():
-        mostrar_correo(destinatario, asunto, cuerpo, html=html, remitente=c["remitente"], enviado=True)
+        mostrar_correo(destinatario, asunto, cuerpo, html=html, remitente=de_legible, enviado=True)
     return message_id

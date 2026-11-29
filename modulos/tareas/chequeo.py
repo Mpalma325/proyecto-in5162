@@ -20,7 +20,7 @@ from . import asignacion as _asignacion
 from . import contexto as _contexto
 from . import config, storage
 from .desempacar import desempacar_rars
-from .alumnos import cargar_alumnos, buscar_correo
+from .alumnos import _normalizar, cargar_alumnos, buscar_correo
 from .generar import _leer_entrega, _asignar_preguntas, identicos
 from .limpieza_html import revisar_entrega, extraer_tabla_roles, nombres_de_tabla
 
@@ -33,6 +33,42 @@ def _integrantes_de(secciones: dict, autores: list[str]) -> tuple[list[str], str
     return autores, "campo author del documento"
 
 
+def _correo_de(fila: dict) -> str:
+    return (fila.get("alumno_correo") or "").strip().lower()
+
+
+def _en_feedback(filas: list[dict], nombres: list[str]) -> tuple[dict[str, str], list[dict]]:
+    """El correo que cada integrante ya tiene en feedback_<T>.csv, y las filas que no calzaron.
+
+    `filas` son las de esta entrega. Una fila sirve a un solo integrante. El
+    nombre de la fila es el que devolvió el modelo al generar, que puede venir
+    sin tildes o con un apellido menos que la tabla, o el que escribió quien la
+    emparejó a mano. Se busca primero el mismo nombre sin tildes, mayúsculas ni
+    espacios de más, y después uno parecido con el criterio de la lista de
+    alumnos (buscar_correo, entre las filas de la entrega).
+    """
+    libres = [f for f in filas if _correo_de(f)]
+    por_nombre: dict[str, str] = {}
+
+    def tomar(nombre: str, fila: dict) -> None:
+        por_nombre[nombre] = _correo_de(fila)
+        libres.remove(fila)
+
+    for nombre in nombres:
+        fila = next((f for f in libres if _normalizar(f.get("alumno_nombre", "")) == _normalizar(nombre)), None)
+        if fila:
+            tomar(nombre, fila)
+    for nombre in nombres:
+        if nombre in por_nombre or not libres:
+            continue
+        correo, _ = buscar_correo(nombre, [{"nombre": f.get("alumno_nombre", ""), "correo": _correo_de(f)}
+                                           for f in libres])
+        fila = next((f for f in libres if _correo_de(f) == correo), None) if correo else None
+        if fila:
+            tomar(nombre, fila)
+    return por_nombre, libres
+
+
 def revisar(tarea: str) -> dict:
     """El chequeo completo de una tarea, como datos. La impresión va aparte."""
     alumnos = cargar_alumnos()
@@ -43,8 +79,13 @@ def revisar(tarea: str) -> dict:
     # una entrega más (el motor los guarda en la nube).
     desempacados, rar_omitidos = desempacar_rars(entregas_dir)
     archivos = sorted(entregas_dir.glob("*.html"))
-    ya_guardados = {(f["grupo_archivo"], " ".join(f["alumno_nombre"].lower().split())): f["alumno_correo"].strip()
-                    for f in storage.leer_csv(tarea) if f.get("alumno_correo", "").strip()}
+    # Las filas que generar ya dejó, por entrega. Un correo que está ahí ya se
+    # usó o se va a usar: en T2 de 2026-2 uno se emparejó a mano en ese archivo
+    # antes de que existiera correos_<T>.csv, y el chequeo lo seguía marcando
+    # sin correo.
+    feedback: dict[str, list[dict]] = {}
+    for f in storage.leer_csv(tarea):
+        feedback.setdefault(f.get("grupo_archivo", ""), []).append(f)
 
     repetidos = identicos(archivos)
     grupos = []
@@ -66,21 +107,34 @@ def revisar(tarea: str) -> dict:
         if sin_roles and not nombres:
             bloqueo.append("tampoco se pudo saber quiénes son los integrantes")
 
+        # Qué correo manda: el elegido en el chequeo (correos_<T>.csv), el que la
+        # fila del integrante ya tiene en feedback_<T>.csv, el de la lista de
+        # alumnos y, al final, la fila de la entrega que quedó sin dueño.
+        ya_en_feedback, sin_pareja = _en_feedback(feedback.get(path.name, []), nombres)
         integrantes = []
         for nombre in nombres:
-            # También vale el correo que ya quedó en feedback_<T>.csv: en T2 de
-            # 2026-2 uno se emparejó a mano ahí antes de que existiera
-            # correos_<T>.csv, y el chequeo lo seguía marcando sin correo.
-            a_mano = (_asignacion.correo_elegido(correos, path.name, nombre)
-                      or ya_guardados.get((path.name, " ".join(nombre.lower().split()))))
-            correo, candidatos = (a_mano, []) if a_mano else buscar_correo(nombre, alumnos)
+            a_mano = _asignacion.correo_elegido(correos, path.name, nombre)
+            de_lista, candidatos = buscar_correo(nombre, alumnos)
+            ya = ya_en_feedback.get(nombre, "")
+            correo = a_mano or ya or de_lista or ""
             integrantes.append({
                 "nombre": nombre,
-                "correo": correo or "",
+                "correo": correo,
                 "correo_a_mano": bool(a_mano),
+                # Solo cuando la lista no lo da: después de generar, todos
+                # tienen su fila y no hay nada que avisar.
+                "correo_en_feedback": bool(ya and not a_mano and ya != (de_lista or "").lower()),
                 "candidatos": [(a["nombre"], a["correo"], round(s, 2))
                                for a, s in candidatos[:3]] if not correo else [],
             })
+        # El emparejado a mano en feedback_<T>.csv pudo quedar con otro nombre
+        # (el de la lista, por ejemplo). Si falta un solo integrante y queda una
+        # sola fila de la entrega con un correo que nadie del grupo usa, es él.
+        faltan = [i for i in integrantes if not i["correo"]]
+        usados = {i["correo"].lower() for i in integrantes if i["correo"]}
+        sobran = sorted({_correo_de(f) for f in sin_pareja} - usados)
+        if len(faltan) == 1 and len(sobran) == 1:
+            faltan[0].update(correo=sobran[0], correo_en_feedback=True, candidatos=[])
 
         asignacion = {}
         if sin_roles and nombres and not bloqueo:
@@ -183,7 +237,9 @@ def imprimir(informe: dict) -> int:
             marca = "*" if i["nombre"] in g["a_mano"] else ""
             etiqueta = f" [{asignada}{marca}]" if asignada else ""
             if i["correo"]:
-                elegido = " (elegido a mano)" if i.get("correo_a_mano") else ""
+                elegido = (" (elegido a mano)" if i.get("correo_a_mano") else
+                           f" (ya estaba en feedback_{informe['tarea']}.csv)" if i.get("correo_en_feedback")
+                           else "")
                 print(f"    ✓ {i['nombre']:28s}{etiqueta:6s} → {i['correo']}{elegido}")
                 a_generar += 1
             else:

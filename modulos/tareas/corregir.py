@@ -191,6 +191,13 @@ def main(tarea: str, dry_run: bool = False, enviar: bool = True,
     if not filas:
         print(f"No hay CSV para tarea {tarea}.")
         return
+    if not dry_run:
+        # Si el CSV de una corrida anterior no se guardó (otro lo cambió en la
+        # nube mientras corría y el etag lo rechazó), el log sabe qué pasó: se
+        # pone al día antes de seguir. En modo automático no hay otro momento,
+        # porque feedback.py no corre. Se importa acá: feedback importa este módulo.
+        from .feedback import _al_dia_con_el_log, _historia
+        _al_dia_con_el_log(tarea, filas, _historia(tarea), dry_run=False)
 
     # Las respuestas viven en el log; el estado, en notas.csv. Quien ya tiene
     # corrección (Corregido), nota o descarte no se vuelve a corregir: una
