@@ -197,11 +197,13 @@ corría las columnas. Si igual devuelve una parte que el integrante no declaró,
 se rehace una vez ofreciéndole sus partes; si sigue fuera, queda en `aviso`.
 
 Las citas de código se comparan con el HTML y el .Rmd de la entrega: lo que va
-entre comillas invertidas, lo que tiene forma de código fuera de ellas
+entre comillas invertidas o en `<code>`, lo que tiene forma de código fuera de ellas
 (`base_limpia`, `ll.sg2s`, `myparam[3]`) y la lista `codigo_citado` que pide el
 prompt de `_template`. Una cita que no está en la entrega rehace la pregunta una
 vez, y si sigue, queda en `aviso`. Al rehacer cualquiera de las dos, el modelo
-recibe las preguntas que ya tiene el resto del grupo.
+recibe las preguntas que ya tiene el resto del grupo. Las preguntas con aviso se
+listan al final de la salida de generar, y la página las deja abiertas en la
+revisión antes de enviar.
 
 El mismo HTML subido dos veces (o por dos integrantes) se genera una sola vez;
 el chequeo lo muestra.
