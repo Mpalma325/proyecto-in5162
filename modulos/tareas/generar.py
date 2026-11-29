@@ -27,7 +27,7 @@ from .alumnos import cargar_alumnos, resolver_interactivo
 from .limpieza_html import (limpiar_html, extraer_secciones, extraer_autores,
                             secciones_desde_rmd, revisar_entrega,
                             es_nombre_placeholder, extraer_tabla_roles,
-                            nombres_de_tabla, partes_declaradas)
+                            nombres_de_tabla, partes_declaradas, sin_repetidos)
 from .ia_prompts import generar_preguntas
 
 
@@ -310,7 +310,9 @@ def _leer_entrega(path_html: Path) -> tuple[dict, list[str], str]:
             autores = extraer_autores(rmd) or autores
             fuente = path_rmd.name
 
-    return secciones, [a for a in autores if not es_nombre_placeholder(a)], fuente
+    # Sin repetidos también acá: chequeo y generar toman a los integrantes del
+    # campo author cuando la tabla de roles no trae nombres.
+    return secciones, sin_repetidos([a for a in autores if not es_nombre_placeholder(a)]), fuente
 
 
 def _asignar_preguntas(nombres: list[str], semilla: str) -> dict:
@@ -379,9 +381,11 @@ def procesar_entrega(path_html: Path, tarea: str, alumnos: list[dict],
     tokens = resultado.get("_meta", {}).get("total_tokens", "?")
     print(f"  ✓ {tokens} tokens")
 
-    integrantes = resultado.get("integrantes", [])
+    # Una entrada por nombre antes del rescate: si no, las copias de un nombre
+    # repetido entraban todas al rescate y al sorteo de partes.
+    integrantes = _uno_por_nombre(resultado.get("integrantes", []))
     integrantes = _rescatar_sin_pregunta(integrantes, secciones, path_html, elegido)
-    integrantes = _revisar_partes(_uno_por_nombre(integrantes), secciones, declaradas)
+    integrantes = _revisar_partes(integrantes, secciones, declaradas)
     integrantes = _revisar_citas(integrantes, secciones, path_html)
 
     print(f"  → Resolviendo correos...")
