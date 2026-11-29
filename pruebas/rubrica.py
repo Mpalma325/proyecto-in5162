@@ -11,6 +11,7 @@ import io
 import json
 import sys
 from contextlib import redirect_stdout
+from fractions import Fraction
 from unittest.mock import patch
 
 sys.path.insert(0, ".")
@@ -199,5 +200,77 @@ with semestre_desechable(sid="_tmp_rubrica") as (sid, tmp):
     with patch.object(R.ia, "completar", completar_falso), redirect_stdout(io.StringIO()) as out:
         codigo = R.main(["1", "--forzar"])
     check("--forzar genera todas y sale con 0", codigo == 0 and out.getvalue().count("generada") == 2, out.getvalue())
+
+    titulo("9. corregir con la rúbrica (probar_rubrica)")
+    from modulos.tests import probar_rubrica as P
+    rub = R.leer_rubricas(1)["rubricas"]
+    ids_rub = [c["id"] for c in rub["P1"]["criterios"]]
+
+    def evaluacion(niveles, sin=None):
+        return {"criterios": [{"id": i, "racional": f"Dice «algo». Corresponde al nivel {n} porque sí.", "nivel": n}
+                              for i, n in zip(ids_rub, niveles) if i != sin]}
+
+    ok, prob = P.validar(evaluacion([3, 4, 2, 5]), ids_rub)
+    check("una evaluación completa pasa", ok is not None and ok["aplicacion_ejemplos"]["nivel"] == 4, prob)
+    _, prob = P.validar(evaluacion([3, 4, 2, 6]), ids_rub)
+    check("un nivel 6 no pasa", any("entero de 1 a 5" in p for p in prob), prob)
+    _, prob = P.validar(evaluacion([3, 4, 2, 5], sin="solidez_argumental"), ids_rub)
+    check("un criterio faltante no pasa", prob == ["falta el criterio solidez_argumental"], prob)
+    sm = {"criterios": [{"dimension_id": i, "racional": "Evidencia citada, Corresponde al nivel 2.", "nivel_asignado": "2"}
+                        for i in ids_rub]}
+    check("acepta los nombres de Sócrates (dimension_id, nivel_asignado)", P.validar(sm, ids_rub)[0] is not None)
+
+    def niv(*n):
+        return {i: {"nivel": x, "racional": ""} for i, x in zip(ids_rub, n)}
+
+    check("todo en 1 es logro 0; todo en 4 o 5, logro 1",
+          P.logro([niv(1, 1, 1, 1)], base) == 0 and P.logro([niv(4, 4, 4, 1)], base) == 1
+          and P.logro([niv(5, 5, 5, 5)], base) == 1)
+    check("los puntajes se pueden cambiar en criterios.json",
+          P.logro([niv(4, 4, 4, 1)], {**base, "puntajes": {"1": 0, "2": 1, "3": 2, "4": 3, "5": 4}}) == Fraction(3, 4))
+    check("originalidad no entra en la nota", P.logro([niv(5, 5, 5, 1)], base) == 1)
+    check("el logro promedia criterios y preguntas", P.logro([niv(2, 2, 2, 1), niv(5, 5, 5, 1)], base) == Fraction(2, 3))
+    check("la originalidad es el nivel medio", P.originalidad([niv(1, 1, 1, 2), niv(1, 1, 1, 4)]) == 3)
+    check("los niveles se escriben compactos", P.compacto(["P1", "Control P2"], [niv(3, 4, 2, 2), niv(1, 1, 1, 1)])
+          == "P1 3/4/2/2 · P2 1/1/1/1")
+    parcial = P.mensaje(base, rub["P2"], "resp", ["Primera pregunta", "Segunda pregunta"], 2)
+    check("con varias preguntas, dice cuál evaluar y lista todas",
+          "EVALUACIÓN PARCIAL" in parcial and "respuesta a la pregunta 2" in parcial
+          and "1. Primera pregunta\n2. Segunda pregunta" in parcial
+          and "EVALUACIÓN PARCIAL" not in P.mensaje(base, rub["P1"], "resp", ["Una sola"], 1))
+    msg = P.mensaje(base, rub["P1"], "Mi respuesta", ["a", "b"], 1)
+    check("el mensaje lleva pauta, referentes, niveles y la respuesta",
+          "<pauta>" in msg and "Núcleo:" in msg and "Nivel 5:" in msg and "Mi respuesta" in msg)
+    check("las rúbricas del grupo, en orden", [c for c, _ in P.rubricas_para(1, "tratamiento")] == ["P1", "P2"])
+    try:
+        P.rubricas_para(3, "control")
+        check("sin rúbrica, avisa", False)
+    except R.RubricaError as e:
+        check("sin rúbrica, avisa", "no existe" in str(e) or "no tiene rúbrica" in str(e), e)
+
+    llamadas.clear()
+    respuestas[:] = [evaluacion([3, 4, 2, 6]), evaluacion([3, 4, 2, 5])]
+    with patch.object(R.ia, "completar", completar_falso):
+        niveles, gasto = P.calificar(base, rub["P1"], "resp", None, 1, "SISTEMA")
+    check("con un nivel inválido, pide de nuevo", len(llamadas) == 2 and niveles["originalidad"]["nivel"] == 5
+          and "REVISIÓN" in llamadas[1]["user"])
+
+    llamadas.clear()
+    respuestas[:] = [evaluacion([4, 4, 4, 3])] * 200
+    salida_csv = tmp / "prueba_rubrica.csv"
+    with patch.object(R.ia, "completar", completar_falso), redirect_stdout(io.StringIO()) as out:
+        codigo = P.main(["1", "-n", "3", "--salida", str(salida_csv)])
+    import csv as _csv
+    filas_csv = list(_csv.DictReader(salida_csv.open(encoding="utf-8-sig"))) if salida_csv.exists() else []
+    check("prueba 3 respuestas reales, una llamada por pregunta",
+          codigo == 0 and len(filas_csv) == 3 and len(llamadas) == 3 * 2, (codigo, len(filas_csv), len(llamadas), out.getvalue()[-300:]))
+    check("todo en 4 da la nota máxima", all(f["NotaRubrica"] == "7,0" for f in filas_csv),
+          [f["NotaRubrica"] for f in filas_csv])
+    check("el CSV trae niveles y racionales", filas_csv and filas_csv[0]["Niveles"] == "P1 4/4/4/3 · P2 4/4/4/3"
+          and "Corresponde al nivel" in filas_csv[0]["Racionales"])
+    llamadas.clear()
+    with patch.object(R.ia, "completar", completar_falso), redirect_stdout(io.StringIO()):
+        codigo = P.main(["1", "--dry-run"])
+    check("--dry-run no llama", codigo == 0 and not llamadas)
 
 sys.exit(resultado())
