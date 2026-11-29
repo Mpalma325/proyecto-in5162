@@ -273,4 +273,80 @@ with semestre_desechable(sid="_tmp_rubrica") as (sid, tmp):
         codigo = P.main(["1", "--dry-run"])
     check("--dry-run no llama", codigo == 0 and not llamadas)
 
+    titulo("10. criterios con condición («no aplica»)")
+    check("solo aplicación a casos trae condición",
+          [R.condicional(c) for c in base["criterios"]] == [False, True, False, False])
+    corta = copy.deepcopy(base)
+    corta["criterios"][1]["condicion"] = "corta"
+    check("una condición muy corta se avisa", any("condición" in p for p in R.validar_criterios(corta)))
+    otra = copy.deepcopy(base)
+    otra["criterios"][1]["condicion"] = "Aplica solo si la pregunta trae un caso numérico."
+    check("cambiar la condición cambia la huella de los criterios",
+          R.huella_criterios(otra) != R.huella_criterios(base))
+    usuario = R.mensaje_usuario(base, "¿Qué es el costo de oportunidad?", "")
+    check("el mensaje lleva la condición y pide decidir si aplica",
+          usuario.count("Condición:") == 1 and "condición de aplicacion_ejemplos" in usuario
+          and '"aplica": false' in usuario)
+    sin_cond = {**base, "criterios": [c for c in base["criterios"] if not R.condicional(c)]}
+    check("sin criterios con condición, no lo pide",
+          '"aplica"' not in R.mensaje_usuario(sin_cond, "¿Algo?", ""))
+
+    def no_aplica(criterios, cid="aplicacion_ejemplos", motivo="La pregunta solo pide definir el concepto.", valor=False):
+        s = salida_valida(criterios)
+        for c in s["criterios"]:
+            if c["id"] == cid:
+                c.clear()
+                c.update({"id": cid, "aplica": valor, "motivo": motivo})
+        return s
+
+    ok, prob = R.validar_salida(no_aplica(base), base)
+    apl = next(c for c in ok["criterios"] if c["id"] == "aplicacion_ejemplos") if ok else {}
+    check("«no aplica» con motivo pasa, sin niveles",
+          ok is not None and apl.get("aplica") is False and "niveles" not in apl and apl.get("motivo"), prob)
+    check("los que aplican siguen con sus cinco niveles",
+          ok and all(len(c["niveles"]) == 5 for c in ok["criterios"] if c.get("aplica", True)))
+    check("acepta «false» como texto", R.validar_salida(no_aplica(base, valor="false"), base)[0] is not None)
+    _, prob = R.validar_salida(no_aplica(base, motivo=""), base)
+    check("«no aplica» sin motivo no pasa", any("motivo" in p for p in prob), prob)
+    _, prob = R.validar_salida(no_aplica(base, cid="precision_conceptual"), base)
+    check("un criterio sin condición no puede quedar «no aplica»",
+          any("precision_conceptual: no tiene condición" in p for p in prob), prob)
+    ok, _ = R.validar_salida(salida_valida(base), base)
+    check("si aplica, queda marcado «aplica»: true",
+          next(c for c in ok["criterios"] if c["id"] == "aplicacion_ejemplos").get("aplica") is True)
+
+    respuestas[:] = [no_aplica(base)]
+    r = correr(1, pregunta=1)
+    rub = R.leer_rubricas(1)["rubricas"]
+    check("se guarda la rúbrica con el criterio «no aplica»", r == {"P1": "generada"}
+          and [c["id"] for c in R.aplicables(rub["P1"])] == ["precision_conceptual", "solidez_argumental", "originalidad"], r)
+    msg = P.mensaje(base, rub["P1"], "Mi respuesta")
+    check("al corregir, el criterio que no aplica no se manda",
+          'id="aplicacion_ejemplos"' not in msg and 'id="precision_conceptual"' in msg)
+    llamadas.clear()
+    respuestas[:] = [evaluacion([4, 1, 4, 3])]
+    with patch.object(R.ia, "completar", completar_falso):
+        niveles, _ = P.calificar(base, rub["P1"], "resp", None, 1, "SISTEMA")
+    check("y no vuelve en los niveles, aunque el modelo lo mande",
+          "aplicacion_ejemplos" not in niveles and len(llamadas) == 1, niveles)
+    check("la nota no lo cuenta: 4 en los otros dos es logro 1", P.logro([niveles], base) == 1)
+    check("en el resumen aparece como «–»",
+          P.compacto(["P1"], [niveles], ids) == "P1 4/–/4/3")
+
+    llamadas.clear()
+    respuestas[:] = [evaluacion([4, 1, 4, 3])] * 200
+    with patch.object(R.ia, "completar", completar_falso), redirect_stdout(io.StringIO()) as out:
+        codigo = P.main(["1", "-n", "3", "--salida", str(salida_csv)])
+    filas_csv = list(_csv.DictReader(salida_csv.open(encoding="utf-8-sig"))) if salida_csv.exists() else []
+    check("de punta a punta: P1 sin aplicación, P2 con aplicación en 1",
+          codigo == 0 and filas_csv and filas_csv[0]["Niveles"] == "P1 4/–/4/3 · P2 4/1/4/3",
+          [f["Niveles"] for f in filas_csv])
+    # P1 logro 1; P2 (4, 1, 4) = (1 + 0 + 1) / 3. Promedio 5/6.
+    from modulos import escala as _escala
+    esc = _escala.leer(sid)
+    esperada = esc.texto(esc.nota(Fraction(5, 6)))
+    check(f"la nota promedia P1 sin el criterio y P2 con él ({esperada})",
+          filas_csv and all(f["NotaRubrica"] == esperada for f in filas_csv),
+          [f["NotaRubrica"] for f in filas_csv])
+
 sys.exit(resultado())

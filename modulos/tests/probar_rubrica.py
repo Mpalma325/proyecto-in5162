@@ -16,8 +16,9 @@ No manda correos, no toca notas.csv ni el log. El resultado queda en
 
 La nota: cada nivel vale un puntaje (por defecto 0, 1, 2, 3 y 3: el nivel 4,
 correcta y completa, ya tiene el máximo; criterios.json puede cambiarlos en
-"puntajes"). Por pregunta se promedia en los criterios que van a la nota; el
-logro es el promedio de las preguntas, llevado a nota con la escala del semestre.
+"puntajes"). Por pregunta se promedia en los criterios que van a la nota y que
+aplican a esa pregunta; el logro es el promedio de las preguntas, llevado a nota
+con la escala del semestre.
 """
 
 import argparse
@@ -83,7 +84,7 @@ def mensaje(criterios: dict, guardada: dict, respuesta: str, otras: list[str] | 
     test en orden, cuando son varias; el alumno las contesta en un mismo correo."""
     definicion = {c["id"]: c for c in criterios["criterios"]}
     bloques = []
-    for c in guardada["criterios"]:
+    for c in R.aplicables(guardada):
         d = definicion.get(c["id"], {})
         niveles = "\n".join(f"Nivel {n}: {c['niveles'][n]}" for n in R.NIVELES)
         bloques.append(f'<criterio id="{c["id"]}" nombre="{d.get("nombre", c["id"])}">\n'
@@ -136,8 +137,9 @@ def validar(datos, ids: list[str]) -> tuple[dict | None, list[str]]:
 
 def calificar(criterios: dict, guardada: dict, respuesta: str, otras: list[str] | None,
               numero: int, plantilla: str) -> tuple[dict, dict]:
-    """Los niveles de una respuesta en una pregunta, y el consumo. Dos intentos."""
-    ids = [c["id"] for c in guardada["criterios"]]
+    """Los niveles de una respuesta en una pregunta, y el consumo. Dos intentos.
+    Los criterios que no aplican a la pregunta no se piden ni vuelven."""
+    ids = [c["id"] for c in R.aplicables(guardada)]
     user = mensaje(criterios, guardada, respuesta, otras, numero)
     problemas: list[str] = []
     gasto = {"modelo": "", "entrada": 0, "salida": 0}
@@ -183,10 +185,13 @@ def originalidad(por_pregunta: list[dict]) -> int | None:
     return round(sum(niveles) / len(niveles)) if niveles else None
 
 
-def compacto(claves: list[str], por_pregunta: list[dict]) -> str:
-    """«P1 3/4/2/2 · P2 4/4/3/2»: los niveles en el orden de los criterios."""
-    return " · ".join(f"{c.split()[-1]} " + "/".join(str(v["nivel"]) for v in n.values())
-                      for c, n in zip(claves, por_pregunta))
+def compacto(claves: list[str], por_pregunta: list[dict], ids: list[str] | None = None) -> str:
+    """«P1 3/4/2/2 · P2 4/–/3/2»: los niveles en el orden de los criterios; «–» si
+    el criterio no aplica a esa pregunta."""
+    def fila(n: dict) -> str:
+        orden = ids or list(n)
+        return "/".join(str(n[i]["nivel"]) if i in n else "–" for i in orden)
+    return " · ".join(f"{c.split()[-1]} {fila(n)}" for c, n in zip(claves, por_pregunta))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -250,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         nueva = _reportes.nota_a_float(nota)
         delta = round(nueva - antes, 1) if nueva is not None and antes is not None else None
         orig = originalidad(por_pregunta)
-        niveles_txt = compacto([c for c, _ in lista], por_pregunta)
+        niveles_txt = compacto([c for c, _ in lista], por_pregunta, [c["id"] for c in criterios["criterios"]])
         filas.append({
             "Correo": f["Correo"], "Nombre": f["Nombre"], "Grupo": f["Grupo"], "Test": f["Item"],
             "NotaAntes": antes, "NotaRubrica": nota, "Delta": delta,

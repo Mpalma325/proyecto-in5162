@@ -1,5 +1,5 @@
 {
-  "_nota": "Criterios con que se generan las rúbricas de Tests. Cada criterio es una dimensión con cinco niveles abstractos; la IA los proyecta sobre cada pregunta. en_nota=false: se evalúa pero no suma a la nota. extension: lineas, parrafo o parrafos (el largo esperado de una respuesta). Basado en la rúbrica maestra de Sócrates, con permiso de su autor.",
+  "_nota": "Criterios con que se generan las rúbricas de Tests. Cada criterio es una dimensión con cinco niveles abstractos; la IA los proyecta sobre cada pregunta. en_nota=false: se evalúa pero no suma a la nota. condicion: el criterio solo se evalúa en las preguntas que la cumplen; en las demás la rúbrica lo marca «no aplica». extension: lineas, parrafo o parrafos (el largo esperado de una respuesta). Basado en la rúbrica maestra de Sócrates, con permiso de su autor.",
   "extension": "parrafo",
   "criterios": [
     {
@@ -38,6 +38,7 @@
         "Nivel 5: qué consecuencia para una decisión, o qué variación del caso que cambia el resultado, mostraría algo que la definición sola no muestra.",
         "Evalúa cómo se usa el caso, no si lo que se afirma sobre el concepto es correcto: eso es de precision_conceptual."
       ],
+      "condicion": "Aplica si la pregunta pide un ejemplo, pide aplicar el concepto a una situación o trae un caso en el enunciado. Si solo pide definir, explicar o comparar conceptos, no aplica.",
       "en_nota": true
     },
     {

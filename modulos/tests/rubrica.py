@@ -11,6 +11,10 @@ Lo que se genera queda como propuesta en <flujo>/rubricas/<instancia>.json,
 con las huellas de lo que se usó: si después cambia la pregunta, la pauta o los
 criterios, la rúbrica figura como desactualizada. La corrección no la usa todavía.
 
+Un criterio con «condicion» (p. ej. aplicación a casos) puede quedar marcado
+"aplica": false en una pregunta que no la cumple: no lleva niveles, no se
+evalúa y no entra a la nota de esa pregunta.
+
 Uso:
     python -m modulos.tests.rubrica 3                 # las preguntas sin rúbrica o desactualizadas
     python -m modulos.tests.rubrica 3 --pregunta 2    # solo P2, aunque ya tenga
@@ -82,7 +86,19 @@ def validar_criterios(datos: dict) -> list[str]:
             problemas.append(f"{nombre}: necesita los niveles 1 a 5")
         elif any(len(str(niveles[n]).strip()) < 10 for n in NIVELES):
             problemas.append(f"{nombre}: algún nivel está vacío o muy corto")
+        if "condicion" in c and len(str(c["condicion"]).strip()) < 15:
+            problemas.append(f"{nombre}: la condición está vacía o es muy corta")
     return problemas
+
+
+def condicional(criterio: dict) -> bool:
+    """Si el criterio puede no aplicar a una pregunta (tiene «condicion»)."""
+    return bool(str(criterio.get("condicion", "")).strip())
+
+
+def aplicables(guardada: dict) -> list[dict]:
+    """Los criterios de una rúbrica guardada que se evalúan en esa pregunta."""
+    return [c for c in guardada["criterios"] if c.get("aplica", True)]
 
 
 def leer_criterios(ruta: Path | None = None) -> dict:
@@ -100,7 +116,7 @@ def leer_criterios(ruta: Path | None = None) -> dict:
 
 def huella_criterios(criterios: dict) -> str:
     util = {"extension": criterios.get("extension"),
-            "criterios": [{k: c.get(k) for k in ("id", "descripcion", "niveles", "guia")}
+            "criterios": [{k: c.get(k) for k in ("id", "descripcion", "niveles", "guia", "condicion")}
                           for c in criterios["criterios"]]}
     return versiones.huella(json.dumps(util, ensure_ascii=False, sort_keys=True))
 
@@ -128,8 +144,10 @@ def mensaje_usuario(criterios: dict, pregunta: str, pauta: str) -> str:
             f"Definición: {c['descripcion']}\n"
             f"Niveles abstractos de referencia:\n{niveles}\n"
             + (f"Guía:\n{guia}\n" if c.get("guia") else "")
+            + (f"Condición: {c['condicion'].strip()}\n" if condicional(c) else "")
             + "</criterio>"
         )
+    con_condicion = [c["id"] for c in criterios["criterios"] if condicional(c)]
     return (
         "Proyecta los criterios sobre la pregunta, con la pauta del docente como referencia.\n\n"
         f"<pauta>\n{pauta.strip() or '(sin pauta)'}\n</pauta>\n\n"
@@ -137,7 +155,10 @@ def mensaje_usuario(criterios: dict, pregunta: str, pauta: str) -> str:
         f"<pregunta>\n{pregunta.strip()}\n</pregunta>\n\n"
         "Escribe los referentes y, para cada criterio, exactamente los niveles 1 al 5, "
         "acumulativos, con la definición propia de cada criterio y siguiendo su guía. "
-        "Conserva los ids tal como aparecen arriba. Responde solo con el objeto JSON."
+        + (f"Antes, decide si esta pregunta cumple la condición de {', '.join(con_condicion)}: "
+           "si no la cumple, ese criterio va con \"aplica\": false y un \"motivo\", sin niveles. "
+           if con_condicion else "")
+        + "Conserva los ids tal como aparecen arriba. Responde solo con el objeto JSON."
     )
 
 
@@ -189,20 +210,35 @@ def validar_salida(datos, criterios: dict) -> tuple[dict | None, list[str]]:
         problemas.append("referentes.respuesta_modal_ia está vacía o muy corta")
 
     crudos = datos.get("criterios", datos.get("dimensiones"))
-    por_id = {}
+    por_id, no_aplica = {}, {}
     if isinstance(crudos, list):
         for x in crudos:
             if isinstance(x, dict):
                 cid = str(x.get("id") or x.get("dimension_id") or "").strip()
-                por_id[cid] = _niveles(x.get("niveles"))
+                aplica = x.get("aplica", True)
+                if isinstance(aplica, str):
+                    aplica = aplica.strip().lower() not in ("false", "no", "0")
+                if aplica is False:
+                    no_aplica[cid] = str(x.get("motivo", "")).strip()
+                else:
+                    por_id[cid] = _niveles(x.get("niveles"))
     else:
         problemas.append("falta la lista de criterios")
-    esperados = [c["id"] for c in criterios["criterios"]]
-    sobran = [i for i in por_id if i not in esperados]
+    definicion = {c["id"]: c for c in criterios["criterios"]}
+    esperados = list(definicion)
+    sobran = [i for i in [*por_id, *no_aplica] if i not in esperados]
     if sobran:
         problemas.append(f"criterios que no existen: {', '.join(sobran)}")
     salida = []
     for cid in esperados:
+        if cid in no_aplica:
+            if not condicional(definicion[cid]):
+                problemas.append(f"{cid}: no tiene condición, así que siempre aplica y necesita los niveles 1 a 5")
+            elif len(no_aplica[cid]) < 10:
+                problemas.append(f"{cid}: falta el motivo de por qué no aplica")
+            else:
+                salida.append({"id": cid, "aplica": False, "motivo": no_aplica[cid]})
+            continue
         niveles = por_id.get(cid)
         if niveles is None:
             problemas.append(f"falta el criterio {cid}")
@@ -214,7 +250,8 @@ def validar_salida(datos, criterios: dict) -> tuple[dict | None, list[str]]:
         if cortos:
             problemas.append(f"{cid}: nivel {', '.join(cortos)} vacío o muy corto")
             continue
-        salida.append({"id": cid, "niveles": {n: niveles[n] for n in NIVELES}})
+        salida.append({"id": cid, **({"aplica": True} if condicional(definicion[cid]) else {}),
+                       "niveles": {n: niveles[n] for n in NIVELES}})
     if problemas:
         return None, problemas
     return {"referentes": {"nucleo": nucleo, "elementos_requeridos": elementos,

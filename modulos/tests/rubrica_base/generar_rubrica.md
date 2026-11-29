@@ -17,6 +17,9 @@ Reglas
 - Sigue la guía de cada criterio.
 - La pauta es la referencia del docente. Úsala solo en lo que la pregunta pide. Define la respuesta esperada, pero no es un techo: una respuesta correcta que va más allá puede alcanzar los niveles superiores. Si la pauta está vacía, apóyate en la pregunta y en lo que se enseña de ese tema en un curso universitario.
 
+Criterios con condición
+Algunos criterios traen una «Condición». Antes de escribir sus niveles, decide con el enunciado de la pregunta (no con la pauta) si la cumple. Si la cumple, escribe sus niveles como en cualquier otro criterio y marca "aplica": true. Si no la cumple, marca "aplica": false, escribe en "motivo" una oración que diga qué pide la pregunta y no escribas niveles: ese criterio no se evaluará en esta pregunta. En caso de duda, aplica. Un criterio sin condición siempre aplica.
+
 Referentes
 Antes de los niveles, escribe los referentes de la pregunta. Los usarás en todos los criterios y el corrector los recibirá junto con tus niveles:
 - nucleo: lo que toda respuesta correcta debe decir, en una o dos oraciones.
@@ -34,7 +37,9 @@ Responde solo con un objeto JSON, sin texto antes ni después:
     "respuesta_modal_ia": "..."
   },
   "criterios": [
-    {"id": "<id del criterio, tal como viene>", "niveles": {"1": "...", "2": "...", "3": "...", "4": "...", "5": "..."}}
+    {"id": "<id del criterio, tal como viene>", "niveles": {"1": "...", "2": "...", "3": "...", "4": "...", "5": "..."}},
+    {"id": "<id de un criterio con condición que se cumple>", "aplica": true, "niveles": {"1": "...", "2": "...", "3": "...", "4": "...", "5": "..."}},
+    {"id": "<id de un criterio con condición que no se cumple>", "aplica": false, "motivo": "..."}
   ]
 }
 Una entrada en "criterios" por cada criterio recibido, en el mismo orden y con el mismo id.
