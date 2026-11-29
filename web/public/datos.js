@@ -13,8 +13,9 @@ import {
   contarCambios, diffLineas, filasDelLog, huella, ordenarVersiones, textoUsos, usosPorHuella, versionesDe,
 } from "./historial-prompts.js";
 import { escribirCsv, leerCsv, textoDeArchivo } from "./csv.js";
-import { cambiosProhibidos, editorPreguntas, enviosDeNotas } from "./preguntas.js";
+import { cambiosProhibidos, editorPreguntas, enviosDeNotas, fechasDelHorario, textoFecha } from "./preguntas.js";
 import { cargarConfiguracion, RUTA_CONFIGURACION } from "./configuracion.js";
+import { DIAS_EN_ORDEN, leerHorario, mismoHorario, textoHorario } from "./horario.js";
 import { PROMPTS, problemasDePrompt } from "./prompts.js";
 import {
   ARCHIVO as ARCHIVO_ESCALA, confirmacionEscala, DOS_TRAMOS, escalaDelFormulario, fr, fraccion, idConfirmado, leerEscala,
@@ -1433,13 +1434,66 @@ function seccionEscala() {
   return nodo;
 }
 
+// Lo que se propone al pasar a «Con horario» en un semestre que no tiene uno.
+const HORARIO_PROPUESTO = { envio: { dia: "viernes", hora: "12:00" }, cierre: { dia: "lunes", hora: "10:15" } };
+
 /**
- * configuracion.json: qué muestra el correo, más la escala de notas. Si las
- * correcciones se revisan antes de enviarlas se elige en cada instancia
- * (Configuración › Preguntas, o Tests › Evaluar y Revisar); la clave
- * `revision` del archivo queda de respaldo y se guarda tal cual. Un semestre
- * sin el archivo (2026-2 y anteriores) usa la configuración de antes y no se
- * le ofrece cambiarla: así ningún semestre en curso cambia por un clic.
+ * El horario por defecto de los Tests (horario.js): con qué Envío y Cierre
+ * parte cada instancia nueva. `actual` es el guardado (o null) y
+ * `alCambiar()` corre con cada cambio. Devuelve { nodo, leido() -> { horario, error } }.
+ */
+function camposHorario(actual, alCambiar) {
+  const sin = el("input", { type: "radio", name: "horario-tests", checked: !actual });
+  const con = el("input", { type: "radio", name: "horario-tests", checked: Boolean(actual) });
+  const base = actual || HORARIO_PROPUESTO;
+  const dia = (valor, etiqueta) => el("select", { "aria-label": etiqueta }, DIAS_EN_ORDEN.map((d) =>
+    el("option", { value: d, selected: d === valor }, d[0].toUpperCase() + d.slice(1))));
+  const hora = (valor, etiqueta) => el("input", { type: "time", value: valor, "aria-label": etiqueta });
+  const envioDia = dia(base.envio.dia, "Día de envío");
+  const envioHora = hora(base.envio.hora, "Hora de envío");
+  const cierreDia = dia(base.cierre.dia, "Día de cierre");
+  const cierreHora = hora(base.cierre.hora, "Hora de cierre");
+  const campos = el("div", { class: "fila-campos horario-tests" },
+    el("label", { class: "campo" }, "Envío", el("span", { class: "dia-hora" }, envioDia, envioHora)),
+    el("label", { class: "campo" }, "Cierre", el("span", { class: "dia-hora" }, cierreDia, cierreHora)));
+  const nota = el("div");
+  const leido = () => (sin.checked ? { horario: null, error: "" } : leerHorario({
+    envio: { dia: envioDia.value, hora: envioHora.value }, cierre: { dia: cierreDia.value, hora: cierreHora.value } }));
+  const pintar = (avisar = true) => {
+    for (const x of [envioDia, envioHora, cierreDia, cierreHora]) x.disabled = sin.checked;
+    const { horario, error } = leido();
+    if (error) {
+      nota.replaceChildren(caja("aviso", error));
+    } else if (!horario) {
+      nota.replaceChildren(el("p", { class: "nota-pie" }, "Cada instancia nueva parte con el envío y el cierre vacíos."));
+    } else {
+      const { envio, cierre } = fechasDelHorario(horario);
+      nota.replaceChildren(el("p", { class: "nota-pie" }, `Cada instancia nueva parte con el envío que sigue al de la `
+        + `anterior y el cierre que le toca; si hoy creas la primera, sale el ${textoFecha(envio)} y cierra el `
+        + `${textoFecha(cierre)}. Cambiar las fechas de una instancia vale solo para ella. No se programa nada hasta `
+        + "confirmarla."));
+    }
+    if (avisar) alCambiar();
+  };
+  [sin, con, envioDia, cierreDia].forEach((x) => x.addEventListener("change", () => pintar()));
+  [envioHora, cierreHora].forEach((x) => x.addEventListener("input", () => pintar()));
+  pintar(false);
+  return {
+    leido,
+    nodo: el("div", { class: "horario-por-defecto" },
+      el("label", { class: "interruptor" }, sin, "Sin horario por defecto"),
+      el("label", { class: "interruptor" }, con, "Con horario"),
+      campos, nota),
+  };
+}
+
+/**
+ * configuracion.json: el horario de los Tests, qué muestra el correo y la
+ * escala de notas. Si las correcciones se revisan antes de enviarlas se elige
+ * en cada instancia (Configuración › Preguntas, o Tests › Evaluar y Revisar);
+ * la clave `revision` del archivo queda de respaldo y se guarda tal cual. Un
+ * semestre sin el archivo (2026-2 y anteriores) usa la configuración de antes
+ * y no se le ofrece cambiarla: así ningún semestre en curso cambia por un clic.
  */
 function vistaSemestre() {
   const nodo = el("div", {}, el("p", { class: "cargando" }, "Leyendo configuracion.json…"));
@@ -1449,28 +1503,42 @@ function vistaSemestre() {
         el("p", {}, `${semestre} usa la configuración de antes: cada corrección de Tests se le manda al alumno `
           + "apenas queda lista, con puntajes y nota."),
         el("p", { class: "nota-pie" }, "Los semestres nuevos traen configuracion.json desde la plantilla, y ahí se "
-          + "elige qué muestra el correo y la escala de notas."));
+          + "elige el horario de los tests, qué muestra el correo y la escala de notas."));
       return;
     }
     const datos = conf.datos || {};
     const muestra = el("select", {}, MUESTRAS.map(([v, t]) => el("option", { value: v, selected: conf.muestra === v }, t)));
     const guardar = el("button", { class: "primario", type: "button", disabled: true }, "Guardar");
     const mensaje = el("div");
+    const cambiaMuestra = () => muestra.value !== conf.muestra || conf.ilegible;
+    // Un horario que no se entendía también cuenta como cambio: Guardar lo reemplaza.
+    const cambiaHorario = (h) => !mismoHorario(h, conf.horario) || Boolean(conf.errorHorario);
+    let horario = null;
     const cambio = () => {
-      const hay = muestra.value !== conf.muestra || conf.ilegible;
-      guardar.disabled = !hay;
+      const { horario: h, error } = horario.leido();
+      const hay = cambiaMuestra() || cambiaHorario(h);
+      guardar.disabled = !hay || Boolean(error);
       sinGuardar = Boolean(hay);
     };
+    horario = camposHorario(conf.horario, cambio);
     muestra.addEventListener("change", cambio);
     guardar.addEventListener("click", async () => {
+      const { horario: h, error } = horario.leido();
+      if (error) return;
       guardar.disabled = true;
+      const partes = [];
+      if (cambiaMuestra()) partes.push(`el correo muestra ${MUESTRAS.find(([v]) => v === muestra.value)?.[1] ?? muestra.value}`);
+      if (cambiaHorario(h)) partes.push(h ? `horario: ${textoHorario(h)}` : "sin horario por defecto");
       try {
         // Las demás claves (también `revision`, el respaldo de las instancias) se guardan como estaban.
         const nuevo = { ...datos, ...(conf.ilegible ? { revision: conf.modo } : {}), correo_muestra: muestra.value };
+        // Sin horario: la clave no se agrega, y si estaba queda en null.
+        if (h || "horario" in datos) nuevo.horario = h;
         await guardarArchivo(RUTA_CONFIGURACION, `${JSON.stringify(nuevo, null, 2)}\n`, "application/json; charset=utf-8",
-          `Configuración del semestre: el correo muestra ${MUESTRAS.find(([v]) => v === muestra.value)?.[1] ?? muestra.value}`);
+          `Configuración del semestre: ${partes.join("; ")}`);
         sinGuardar = false;
-        Object.assign(conf, { muestra: muestra.value, ilegible: false });
+        Object.assign(conf, { muestra: muestra.value, ilegible: false, horario: h, errorHorario: "" });
+        Object.assign(datos, nuevo);
         mensaje.replaceChildren(caja("exito", "Guardado."));
       } catch (e) {
         mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
@@ -1481,8 +1549,12 @@ function vistaSemestre() {
     nodo.replaceChildren(...[
       conf.ilegible ? caja("aviso", "configuracion.json no se puede leer: las instancias que no dicen si se revisan "
         + "esperan revisión. Guardar lo reemplaza.") : null,
+      conf.errorHorario ? caja("aviso", `El horario de configuracion.json no se entiende (${conf.errorHorario}): las `
+        + "instancias nuevas parten sin fechas. Guardar lo reemplaza.") : null,
       el("p", { class: "nota-pie" }, "Si las correcciones de Tests se revisan antes de enviarlas se elige en cada "
         + "instancia, en Configuración › Preguntas o en Tests › Evaluar."),
+      el("h4", {}, "Horario de los tests"),
+      horario.nodo,
       el("h4", {}, "En el correo de corrección, mostrar"),
       el("label", { class: "campo" }, muestra),
       el("p", { class: "nota-pie" }, "La nota se calcula y se guarda igual. Con «Solo puntajes» el correo trae el "

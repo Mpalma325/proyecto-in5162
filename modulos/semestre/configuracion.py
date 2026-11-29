@@ -12,6 +12,11 @@ La configuración de un semestre: `configuracion.json`, en su raíz.
   (el puntaje de cada pregunta, el total y la NOTA FINAL), `puntajes` (sin el
   total ni la nota) o `nada` (solo los comentarios). La nota se calcula y se
   registra igual; esto decide solo el correo (modulos/tests/correccion.py).
+- `horario` (opcional): con qué Envío y Cierre parte una instancia nueva de
+  Tests, por ejemplo `{"envio": {"dia": "viernes", "hora": "12:00"},
+  "cierre": {"dia": "lunes", "hora": "10:15"}}`. Lo usa solo la página
+  (web/public/horario.js); acá no se lee, porque los trabajos corren con las
+  fechas que quedaron en preguntas.csv al confirmar.
 
 La escribe solo la página (Configuración › Semestre, que ya no muestra el
 modo: se elige en cada instancia). Un semestre sin el archivo (2026-2 y

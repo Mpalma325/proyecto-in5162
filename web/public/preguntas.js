@@ -11,7 +11,9 @@
 //   Instancia  semestres nuevos. Un id que el docente no ve, más Tipo y Numero
 //              («Control 2»), Estado (borrador o confirmada), Envio y Cierre
 //              (ISO con la zona de Santiago). Al confirmar se programan el envío
-//              y la evaluación (confirmarInstancia). Revision (auto o revisar)
+//              y la evaluación (confirmarInstancia). Si el semestre tiene
+//              horario (configuracion.json, horario.js), una instancia nueva
+//              parte con su Envio y Cierre. Revision (auto o revisar)
 //              es el interruptor «Revisar las correcciones antes de enviarlas»;
 //              vacía, manda configuracion.json (modoInstancia). Se puede cambiar
 //              en cualquier momento y vale para lo que se corrija desde ahí.
@@ -24,6 +26,7 @@ import {
   AUTO, AYUDA_REVISION, cargarConfiguracion, modoInstancia, REVISAR, ROTULO_REVISION,
 } from "./configuracion.js";
 import { ARCHIVO as ARCHIVO_ESCALA, leerEscala, POR_DEFECTO, rango } from "./escala.js";
+import { cierreDelHorario, envioDelHorario, textoHorario } from "./horario.js";
 
 /**
  * Qué pasa al cierre de una instancia confirmada, según su modo de revisión
@@ -268,16 +271,24 @@ export function conTipo(datos, s, tipo) {
  * El modo de revisión es el de la última instancia creada (`respaldo` es el
  * de configuracion.json, para una que no dice el suyo); la primera del
  * semestre parte revisando.
+ *
+ * Con `horario` (el de configuracion.json, ya leído) parte con el Envío y el
+ * Cierre que le tocan después de la última creada (fechasDelHorario); sin él,
+ * vacíos. `ahora` (ms) es para las pruebas.
  */
-export function agregarInstancia(datos, { tipo = null, itemsNotas = [], respaldo = REVISAR } = {}) {
+export function agregarInstancia(datos, { tipo = null, itemsNotas = [], respaldo = REVISAR, horario = null,
+  ahora = Date.now() } = {}) {
   const base = conColumna(datos && datos.columnas.some(lleno) ? datos : archivoVacio(), COLUMNA_REVISION);
   const tipoNuevo = String(tipo ?? tipoPorDefecto(base)).trim() || TIPO_POR_DEFECTO;
   const ids = [...idsDe(base), ...itemsNotas.map(Number).filter((n) => Number.isInteger(n) && n > 0)];
   const numero = ids.length ? Math.max(...ids) + 1 : 1;
   const previa = idsDe(base).at(-1);
+  const fechas = horario ? fechasDelHorario(horario, { anterior: previa ? leerSemana(base, previa).envio : "", ahora })
+    : null;
   const valores = { Instancia: String(numero), Tipo: tipoNuevo, Numero: String(siguienteNumero(base, tipoNuevo)),
     Estado: "borrador",
-    [COLUMNA_REVISION]: previa ? modoInstancia(leerSemana(base, previa).revision, respaldo || REVISAR) : REVISAR };
+    [COLUMNA_REVISION]: previa ? modoInstancia(leerSemana(base, previa).revision, respaldo || REVISAR) : REVISAR,
+    ...(fechas ? { Envio: fechas.envio, Cierre: fechas.cierre, "Fecha de Entrega": textoFecha(fechas.cierre) } : {}) };
   const fila = base.columnas.map((c) => valores[c] ?? "");
   let ultima = -1;
   base.filas.forEach((f, i) => { if (numeroDe(base, f) !== null) ultima = i; });
@@ -528,6 +539,78 @@ export function textoFecha(iso) {
   const dia = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay();
   return `${DIAS_SEMANA[dia]} ${m[3]}/${m[2]}/${m[1]}, ${Number(m[4])}:${m[5]}`;
 }
+
+// ---------------------------------------------------------------- el horario por defecto
+// La regla está en horario.js, en hora de pared; acá se pasa a ISO de Santiago.
+
+/**
+ * Una hora de pared -> ISO de Santiago. La hora que se salta al empezar el
+ * horario de verano (el domingo de septiembre de 0:00 a 0:59) no existe: se
+ * usa la misma hora más una (0:30 -> 1:30).
+ */
+function isoExistente(local) {
+  const iso = isoSantiago(local);
+  if (!iso || localSantiago(iso) === local) return iso;
+  return isoSantiago(new Date(Date.parse(`${local}:00Z`) + 3_600_000).toISOString().slice(0, 16));
+}
+
+/** El cierre del horario que le sigue a ese Envío (ISO); "" si el Envío no es una fecha. */
+export function cierreConHorario(horario, envio) {
+  const local = localSantiago(envio);
+  return local ? isoExistente(cierreDelHorario(horario, local)) : "";
+}
+
+/**
+ * El Envío y el Cierre (ISO de Santiago) que le tocan a una instancia según el
+ * horario, después de una cuyo Envío es `anterior` ("" si no hay o no tiene).
+ * La regla, con sus casos, está en horario.js. `ahora` en ms.
+ */
+export function fechasDelHorario(horario, { anterior = "", ahora = Date.now() } = {}) {
+  const envio = isoExistente(envioDelHorario(horario, {
+    anterior: localSantiago(anterior), ahora: localSantiago(new Date(ahora).toISOString()) }));
+  return { envio, cierre: cierreConHorario(horario, envio) };
+}
+
+const esFecha = (iso) => lleno(iso) && !Number.isNaN(Date.parse(iso));
+
+/**
+ * «Llenar fechas con el horario»: a cada borrador sin Envío o sin Cierre le
+ * pone lo que falta, en orden, como si se creara después de la instancia
+ * anterior (la de id anterior, con lo que ya se le llenó). Lo que tiene fecha
+ * no se toca, ni las confirmadas. Solo cambian Envio, Cierre y la Fecha de
+ * Entrega (que sale del cierre). Devuelve [datos, nombres de las que cambiaron].
+ */
+export function llenarConHorario(datos, horario, { ahora = Date.now() } = {}) {
+  if (!horario || columnaId(datos) !== "Instancia") return [datos, []];
+  let d = datos;
+  const llenadas = [];
+  const ids = idsDe(d);
+  ids.forEach((n, k) => {
+    const s = leerSemana(d, n);
+    if (s.estado !== "borrador" || (esFecha(s.envio) && esFecha(s.cierre))) return;
+    const anterior = k > 0 ? leerSemana(d, ids[k - 1]).envio : "";
+    const envio = esFecha(s.envio) ? s.envio : fechasDelHorario(horario, { anterior, ahora }).envio;
+    const cierre = esFecha(s.cierre) ? s.cierre : cierreConHorario(horario, envio);
+    const i = d.filas.findIndex((f) => numeroDe(d, f) === n);
+    const fila = [...d.filas[i]];
+    const poner = (c, valor) => { if (d.columnas.includes(c)) fila[d.columnas.indexOf(c)] = valor; };
+    poner("Envio", envio);
+    poner("Cierre", cierre);
+    poner("Fecha de Entrega", textoFecha(cierre));
+    const filas = [...d.filas];
+    filas[i] = fila;
+    d = { ...d, filas };
+    llenadas.push(nombreDe(s));
+  });
+  return [d, llenadas];
+}
+
+/** Los borradores a los que les falta el Envío o el Cierre. */
+export const sinFechas = (datos) => (columnaId(datos) === "Instancia" ? semanasDe(datos) : [])
+  .filter((s) => s.estado === "borrador" && !(esFecha(s.envio) && esFecha(s.cierre)));
+
+/** ["A", "B", "C"] -> "A, B y C". */
+const enLista = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs.at(-1)}` : xs[0] ?? "");
 
 // ---------------------------------------------------------------- confirmar y programar
 // Una instancia nueva nace en borrador: se edita y se simula, pero no se envía.
@@ -872,6 +955,8 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   let legado = true;
   // El modo de respaldo de configuracion.json, para las instancias sin Revision; null si no se pudo leer.
   let respaldo = null;
+  // El horario por defecto de configuracion.json (horario.js); null si no hay o no se pudo leer.
+  let horario = null;
   const modoDe = (s) => modoInstancia(s.revision, respaldo);
 
   const hayCambios = () => borrador !== null && JSON.stringify(borrador) !== original;
@@ -975,7 +1060,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     const agregar = el("button", { class: "agregar-semana", type: "button", onclick: async () => {
       if (!await descartarSiHace()) return;
       const [nuevos, numero] = legado ? agregarSemana(datos) : agregarInstancia(datos, { itemsNotas: envios.items,
-        respaldo: respaldo || REVISAR });
+        respaldo: respaldo || REVISAR, horario });
       datos = nuevos;
       actual = numero;
       borrador = { ...leerSemana(datos, numero), preguntas: [preguntaVacia()] };
@@ -984,6 +1069,10 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       avisarCambio();
       dibujar();
     } }, legado ? "+ Agregar semana" : "+ Nueva instancia");
+    // Con horario, completa las fechas que les faltan a los borradores (llenarConHorario).
+    const llenar = !legado && horario && sinFechas(datos).length
+      ? el("button", { class: "enlace llenar-fechas", type: "button", onclick: llenarFechas }, "Llenar fechas con el horario")
+      : null;
     // En celular es una tira que se desliza: que se vea la semana elegida, no la 1.
     const lista = el("nav", { class: "lista-semanas", "aria-label": legado ? "Semanas" : "Instancias" },
       hallados && !semanas.length ? el("p", { class: "nota-pie sin-resultados" }, "Sin resultados.") : null,
@@ -1003,9 +1092,23 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
           automatica ? el("span", { class: "marca" }, "feedback automático") : null,
           s.avisos.map((a) => el("span", { class: "marca" }, a))) : null);
       }),
-      agregar);
+      agregar, llenar);
     centrarSeleccion(lista);
     return lista;
+  }
+
+  /** Les pone Envío y Cierre del horario a los borradores sin fecha y guarda el archivo. */
+  async function llenarFechas() {
+    if (hayCambios()) { mensaje.replaceChildren(caja("aviso", "Guarda o descarta los cambios antes.")); return; }
+    const [nuevos, llenadas] = llenarConHorario(datos, horario);
+    if (!llenadas.length) { mensaje.replaceChildren(caja("info", "No hay borradores sin fecha.")); return; }
+    try {
+      await guardarArchivo(nuevos, `Fechas del horario: ${enLista(llenadas)}`);
+    } catch (e) {
+      mensaje.replaceChildren(caja("aviso", `No pude guardar las fechas: ${e.message}`));
+      return;
+    }
+    tras(`Fechas del horario en ${enLista(llenadas)}. Revísalas antes de confirmar: no se programa nada hasta entonces.`);
   }
 
   // ------------------------------------------------ una variante: enunciado y pauta
@@ -1277,8 +1380,10 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       el("label", { class: "campo" }, "Tipo", tipo, sugerencias,
         el("span", { class: "nota-campo" }, enBorrador ? `Se llamará ${nombreDe(borrador)}.` : "Fijo desde que se confirmó.")),
       el("label", { class: "campo" }, "Envío (hora de Santiago)", envio,
-        enBorrador ? null : el("span", { class: "nota-campo" },
-          enviados ? "Ya salió." : "Para cambiarlo, vuelve a borrador.")),
+        enBorrador
+          ? (horario ? el("span", { class: "nota-campo" }, `Según el horario del semestre, ${textoHorario(horario)}. `
+            + "Cambiarlo aquí vale solo para esta instancia.") : null)
+          : el("span", { class: "nota-campo" }, enviados ? "Ya salió." : "Para cambiarlo, vuelve a borrador.")),
       el("label", { class: "campo" }, "Cierre (hora de Santiago)", cierre, notaCierre),
     ];
   }
@@ -1375,13 +1480,16 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   (async () => {
     let notas = "";
     try {
-      [guardado, etag, notas, respaldo] = await Promise.all([
+      let conf;
+      [guardado, etag, notas, conf] = await Promise.all([
         leerTexto(semestre, RUTA).catch((e) => { if (e.message === "no existe") return null; throw e; }),
         etagDe(semestre),
         // Para saber qué instancias ya se enviaron y no repetir un id con notas.
         leerTexto(semestre, "notas.csv").catch(() => ""),
-        // El modo de respaldo, para las instancias que no dicen el suyo.
-        cargarConfiguracion(semestre).then((c) => c.modo, () => null)]);
+        // El modo de respaldo, para las instancias que no dicen el suyo, y el horario por defecto.
+        cargarConfiguracion(semestre).catch(() => null)]);
+      respaldo = conf ? conf.modo : null;
+      horario = conf ? conf.horario : null;
     } catch (e) {
       raiz.replaceChildren(caja("aviso", `No pude leer preguntas.csv: ${e.message}`));
       return;

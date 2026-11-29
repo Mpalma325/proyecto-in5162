@@ -316,6 +316,12 @@ input[type=datetime-local] {
   background: none; border: 1px dashed var(--linea); border-radius: 10px; padding: 8px 12px;
   font: inherit; font-size: 14px; color: var(--acento); cursor: pointer; text-align: left; margin-top: 4px;
 }
+/* «Llenar fechas con el horario», bajo «+ Nueva instancia». */
+.lista-semanas .llenar-fechas { align-self: flex-start; margin: 4px 12px 0; text-align: left; white-space: nowrap; }
+/* Configuración › Semestre: el día y la hora de envío y de cierre, juntos. */
+.horario-por-defecto .interruptor { display: flex; margin: 4px 0; }
+.horario-tests { margin: 6px 0 0 26px; }
+.horario-tests .dia-hora { display: flex; gap: 6px; }
 .panel-semana { min-width: 0; }
 .panel-semana h3 { font-size: 22px; margin: 0 0 12px; }
 .campos-semana { display: grid; grid-template-columns: 3fr 2fr; gap: 12px 16px; }
