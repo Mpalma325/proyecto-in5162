@@ -78,6 +78,17 @@ const FLUJOS = new Set([
   "tareas.feedback", "tareas.segunda",
 ]);
 
+// Las partes del sitio que se pueden ocultar (public/modulos.js). El parámetro
+// MODULOS guarda las encendidas, separadas por coma; vacío o sin el parámetro
+// se ve todo, como en IN5162. Ocultar no borra nada ni cambia los trabajos.
+const MODULOS = ["tests", "tareas", "seguimiento", "analisis", "experimento", "criterio"];
+
+function modulosValidos(v: string): boolean {
+  if (v === "") return true;
+  const lista = v.split(",");
+  return lista.every((m) => MODULOS.includes(m)) && new Set(lista).size === lista.length;
+}
+
 // Los parámetros que se pueden cambiar desde la página, con su validación.
 // Las credenciales no están: viven solo en el motor, nunca pasan por el sitio.
 const PARAMETROS: Record<string, (v: string) => boolean> = {
@@ -94,6 +105,8 @@ const PARAMETROS: Record<string, (v: string) => boolean> = {
   // Si el cron responde las dudas todos los días (programado()). Sin valor, sí:
   // así siguió IN5162. instalar.py lo deja en "false" en los cursos nuevos.
   TUTORIA_AUTOMATICA: (v) => v === "true" || v === "false",
+  // Qué se ve en el sitio. instalar.py lo llena con los usos del cuestionario.
+  MODULOS: (v) => modulosValidos(v),
 };
 
 // Material del curso que el modelo usa como contexto (modulos/tareas/contexto.py).

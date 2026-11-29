@@ -1,14 +1,17 @@
 // Inicio: en qué va el curso, qué requiere atención y cuánto se ha gastado en
-// la API. Los gráficos y las tablas del semestre están en Resultados.
+// la API. Los gráficos y las tablas del semestre están en Resultados. Lo de un
+// módulo apagado (modulos.js) no aparece: sin Tests, ni la instancia en curso
+// ni sus avisos.
 
 import {
-  api, caja, chipSemestre, el, fallidosSinResolver, fechaCorta, historialTrabajos, navegacion, nombreFlujo, normalizar,
-  preciosApi, seguirTrabajo, sobreQue,
+  api, caja, chipSemestre, el, fallidosSinResolver, fechaCorta, historialTrabajos, modulosActivos, navegacion,
+  nombreFlujo, normalizar, preciosApi, seguirTrabajo, sobreQue,
 } from "./comun.js";
 import { flechasCiclo, leerCiclo } from "./ciclo.js";
 import { AUTO } from "./configuracion.js";
 import { leerCsv } from "./csv.js";
 import { formatoUsd, leerConsumo, notaMezcla, sumarConsumo } from "./consumo.js";
+import { moduloDeFlujo, seMuestra } from "./modulos.js";
 
 document.getElementById("nav").replaceWith(navegacion());
 const app = document.getElementById("app");
@@ -48,21 +51,25 @@ export function textoModoInicio(modo) {
 
 // ---------------------------------------------------------------- requiere atención
 
-/** Lo que alguien del equipo tiene que resolver, cada cosa con su enlace. */
-function atencion(c, trabajos, consumo, precios) {
+/**
+ * Lo que alguien del equipo tiene que resolver, cada cosa con su enlace. Sin
+ * Tests no hay ciclo (`c` es null), y los trabajos fallidos de un módulo
+ * apagado no se cuentan.
+ */
+function atencion(c, trabajos, consumo, precios, activos) {
   const items = [];
-  const sinNota = c.sinNota();
+  const sinNota = c ? c.sinNota() : 0;
   if (sinNota) {
     items.push(el("li", {}, `${sinNota} ${sinNota === 1 ? "respuesta" : "respuestas"} sin nota. `,
       el("a", { href: "/resultados#Pendientes" }, "Ver")));
   }
   // Las correcciones que esperan al docente: no salen solas, aunque después
   // la instancia haya pasado a automático. Las descartadas ya están cerradas.
-  for (const [n, cuantas] of c.porRevisar ? c.porRevisar() : []) {
+  for (const [n, cuantas] of c?.porRevisar ? c.porRevisar() : []) {
     items.push(el("li", {}, avisoPorRevisar(cuantas, c.nombre(n)), " ",
       el("a", { href: `/tests#revisar/${n}` }, "Revisar")));
   }
-  for (const f of fallidosSinResolver(trabajos)) {
+  for (const f of fallidosSinResolver(trabajos).filter((t) => seMuestra(activos, moduloDeFlujo(t.flujo)))) {
     const sobre = f.argumentos?.instancia ? ` de ${sobreQue(f.argumentos)}`
       : f.argumentos?.semana ? ` de la semana ${f.argumentos.semana}` : f.argumentos?.tarea ? ` de ${f.argumentos.tarea}` : "";
     const veces = f.intentos > 1 ? `, ${f.intentos} intentos` : "";
@@ -208,17 +215,21 @@ async function iniciar() {
       return;
     }
     const semestre = activo.id;
+    const activos = await modulosActivos();
+    // La instancia en curso y el buscador de alumnos son de Tests (Resultados lee sus notas).
+    const conTests = seMuestra(activos, "tests");
     const [c, trabajos, consumo, precios] = await Promise.all([
-      leerCiclo(semestre).catch(() => null),
+      conTests ? leerCiclo(semestre).catch(() => false) : null,
       api(`/api/trabajos?semestre=${encodeURIComponent(semestre)}`).catch(() => []),
       api(`/api/consumo/${encodeURIComponent(semestre)}`).catch(() => []),
       preciosApi(),
     ]);
     app.replaceChildren(...[
-      el("div", { class: "cabeza-operacion cabeza-inicio" }, chipSemestre(semestre), buscadorAlumno(semestre)),
+      el("div", { class: "cabeza-operacion cabeza-inicio" }, chipSemestre(semestre),
+        conTests ? buscadorAlumno(semestre) : null),
       c ? tarjetaSemana(c)
-        : caja("aviso", "No pude leer en qué va el curso (notas.csv)."),
-      c ? atencion(c, trabajos, consumo, precios) : null,
+        : c === false ? caja("aviso", "No pude leer en qué va el curso (notas.csv).") : null,
+      c === false ? null : atencion(c, trabajos, consumo, precios, activos),
       gasto(consumo, precios),
       historial.nodo,
       detalleTrabajo,

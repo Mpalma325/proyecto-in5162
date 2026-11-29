@@ -9,12 +9,16 @@
 // correo de quien no calzó con la lista de alumnos (paso 1), corregir una
 // pregunta antes de enviarla y programar el envío con su plazo (paso 2), y leer
 // y editar las correcciones antes de mandarlas (paso 4).
+//
+// Con Tareas apagado en MODULOS (modulos.js) la página solo dice dónde se prende.
 
 import {
-  api, barraPestanas, caja, chipSemestre, confirmar, el, elegirCandidatos, fechaCorta, historialTrabajos, horaCorta,
-  navegacion, pedirTrabajo, respuestaLegible, seguirTrabajo, tareasConocidas, textoProgramado, conDetalle,
+  api, avisoApagado, barraPestanas, caja, chipSemestre, confirmar, el, elegirCandidatos, fechaCorta, historialTrabajos,
+  horaCorta, navegacion, parametrosSitio, pedirTrabajo, respuestaLegible, seguirTrabajo, tareasConocidas,
+  textoProgramado, conDetalle,
 } from "./comun.js";
 import { descargar, escribirCsv, leerCsv } from "./csv.js";
+import { leerModulos, seMuestra } from "./modulos.js";
 import { csvDePuntajes, ESTADOS, puntajesDeTarea } from "./puntajes.js";
 
 document.getElementById("nav").replaceWith(navegacion());
@@ -1369,7 +1373,11 @@ function dibujar() {
 
 async function iniciar() {
   try {
-    const [semestres, parametros] = await Promise.all([api("/api/semestres"), api("/api/parametros")]);
+    const [semestres, parametros] = await Promise.all([api("/api/semestres"), parametrosSitio()]);
+    if (!seMuestra(leerModulos(parametros.find((p) => p.clave === "MODULOS")?.valor), "tareas")) {
+      app.replaceChildren(avisoApagado("tareas"));
+      return;
+    }
     const activo = semestres.find((s) => s.activo);
     if (!activo) {
       app.replaceChildren(caja("aviso", "Elige un semestre en Configuración."));

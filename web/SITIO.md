@@ -33,6 +33,23 @@ Cuando alguien aprieta "Evaluar", el Worker anota el trabajo y le avisa al motor
 - **Historial.** Antes de reemplazar un archivo, el Worker guarda la versión anterior en R2 (`historial/`) y anota quién la cambió en la tabla `ediciones`. Se ve en Configuración › Registro › Historial.
 - **Dos tokens con lo mínimo.** `TOKEN_MOTOR` lo usa el motor para leer y escribir archivos y trabajos; no sirve para ver la reportería ni para pedir trabajos. `TOKEN_WEB` lo usa el Worker para avisarle al motor.
 
+## Lo que se muestra: MODULOS
+
+El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa el curso, separadas por coma. Sin el parámetro, o vacío, se ve todo, como en IN5162. El instalador lo llena con los usos del cuestionario, y se cambia en Configuración › La IA › Parámetros › Módulos activos. Ocultar nunca borra datos ni archivos y no cambia lo que hacen los trabajos: solo deja de mostrar.
+
+| Módulo | Si está apagado, no se ve |
+|---|---|
+| `tests` | Tests en el menú; Configuración › Tests › Preguntas y Semestre › Notas y correo; en Inicio, la instancia en curso, sus avisos y el buscador de alumnos |
+| `tareas` | Tareas en el menú; el grupo Tareas de Configuración; la escala de Tareas en Parámetros |
+| `seguimiento` | Resultados › Curso; el paso Resumen de Tests |
+| `analisis` | Resultados › Originalidad y Correlaciones; el gráfico de originalidad de Curso |
+| `experimento` | Resultados › Grupos, el filtro por grupo y la sección de grupos de Parámetros |
+| `criterio` | Configuración › La IA › Probar criterio |
+
+Los cuatro últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en la lista. Sin Tests, Alumnos queda en Configuración (la usan las tareas) bajo el rótulo «Semestre». Alumnos, Pendientes, Ajustes de nota y Descargar datos de Resultados no dependen de ningún módulo: ahí se ve y se ajusta cada nota. Una dirección directa a algo apagado (`/tareas`, `/resultados#Grupos`) muestra un aviso con el enlace a Parámetros. En Parámetros, la tutoría automática y los dos grupos siguen a la vista mientras estén encendidos, aunque su módulo esté apagado, para que se puedan apagar.
+
+La lógica está en `public/modulos.js`, sin pantalla; `scripts/probar-modulos.mjs` la prueba junto con la validación del Worker.
+
 ## Revisar antes de enviar, instancia por instancia
 
 Cada instancia de Tests tiene el interruptor «Revisar las correcciones antes

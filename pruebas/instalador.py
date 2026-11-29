@@ -801,6 +801,10 @@ with tempfile.TemporaryDirectory() as tmp:
           re.search(r"PUT .*/_template/escala_notas\.json", reg) and re.search(r"PUT .*/_template/configuracion\.json", reg))
     check("«Lo que sigue» habla de lo que eligió: Tareas y las dos versiones de la pregunta",
           "Configuración › Tareas › Entregas" in " ".join(texto.split()) and "la de tratamiento" in " ".join(texto.split()))
+    check("el sitio muestra solo lo marcado (Tests, Tareas y el experimento) y dice dónde se prende lo demás",
+          "el sitio muestra: Tests semanales, Tareas grupales, Experimento con dos grupos (lo demás se prende en "
+          "Configuración › La IA › Parámetros)" in texto
+          and "Parámetros › Módulos activos" in " ".join(texto.split()), texto[-2500:])
 
 # ---------------------------------------------------------------- 13. actualizar, estado, credenciales
 
@@ -1327,16 +1331,34 @@ check("la primera dice lo que la plataforma no hace",
 js = "\n".join(f.read_text(encoding="utf-8") for f in (RAIZ / "web" / "public").glob("*.js"))
 nombres = ["Revisar", "Responder dudas", "Notas y correo", "Probar criterio", "Entregas", "Alumnos",
            "Preguntas", "Prompts", "Parámetros", "Pendientes", "Originalidad", "Correlaciones",
-           "Grupos", "Descargar datos", "Nuevo semestre", "el feedback sale solo"]
+           "Grupos", "Descargar datos", "Nuevo semestre", "el feedback sale solo", "Módulos activos"]
 textos = " ".join(" ".join([p.texto, p.nota, *(o.titulo + " " + o.detalle for o in p.opciones)])
                   for p in cuestionario.PREGUNTAS)
 textos += " " + " ".join(cuestionario.Perfil({
     "usos": tuple(o.clave for o in cuestionario.PREGUNTAS[0].opciones), "revision": ("revisar",),
     "correo": ("nota",), "escala": ("60",), "tutoria": ("diaria",)}).guia())
+textos += " " + " ".join(cuestionario.Perfil({"usos": ("tareas",), "escala": ("60",)}).guia())
 usados = [n for n in nombres if n in textos]
 faltan = [n for n in usados if n not in js]
 check("las pestañas y botones que nombra el cuestionario existen en el sitio",
-      len(usados) >= 12 and not faltan, (usados, faltan))
+      len(usados) >= 13 and "Módulos activos" in usados and not faltan, (usados, faltan))
+
+# MODULOS: una parte del sitio por uso, con los nombres de la página.
+worker_ts = (RAIZ / "web" / "src" / "index.ts").read_text(encoding="utf-8")
+modulos_worker = re.findall(r'"([a-z]+)"', re.search(r"const MODULOS = \[(.*?)\];", worker_ts, re.S).group(1))
+check("cada uso del cuestionario es un módulo del sitio, en el mismo orden que el Worker",
+      list(cuestionario.MODULOS) == [o.clave for o in cuestionario.PREGUNTAS[0].opciones] == modulos_worker,
+      (list(cuestionario.MODULOS), modulos_worker))
+todos_los_usos = cuestionario.Perfil({"usos": tuple(cuestionario.MODULOS), "revision": ("revisar",),
+                                      "correo": ("nota",), "escala": ("60",), "tutoria": ("manual",)})
+valor_todos = todos_los_usos.parametros()["MODULOS"]
+check("con todo marcado, MODULOS trae los seis en orden y la guía no habla de Módulos activos",
+      valor_todos == ",".join(modulos_worker)
+      and not any("Módulos activos" in paso for paso in todos_los_usos.guia()), valor_todos)
+desordenado = cuestionario.Perfil({"usos": ("criterio", "tests", "analisis"), "revision": ("revisar",),
+                                   "correo": ("nota",), "escala": ("60",), "tutoria": ("manual",)})
+check("MODULOS sale en el orden del sitio aunque las respuestas vengan en otro, sin repetir (la regla del Worker)",
+      desordenado.parametros()["MODULOS"] == "tests,analisis,criterio")
 
 env = Entorno(Path(tempfile.mkdtemp()) / ".env")
 preg, cola, vista = preguntas_con(["3,4", "2", ""])
@@ -1349,10 +1371,15 @@ check("solo Tareas: no pregunta lo que es de Tests (revisión, correo, tutoría)
       perfil.respuestas == {"usos": ("tareas",), "escala": ("60",)}, perfil.respuestas)
 check("las respuestas quedan en el .env",
       env.get("CUESTIONARIO_USOS") == "tareas" and env.get("CUESTIONARIO_ESCALA") == "60")
-check("solo Tareas: tutoría apagada, un grupo y notas de Tareas de 1,0 a 7,0; la plantilla no cambia",
-      perfil.parametros() == {"TUTORIA_AUTOMATICA": "false", "GRUPO_CONTROL_TRATAMIENTO": "false",
+check("solo Tareas: el sitio muestra Tareas, tutoría apagada, un grupo y notas de Tareas de 1,0 a 7,0; "
+      "la plantilla no cambia",
+      perfil.parametros() == {"MODULOS": "tareas", "TUTORIA_AUTOMATICA": "false", "GRUPO_CONTROL_TRATAMIENTO": "false",
                               "NOTA_MIN": "1.0", "NOTA_MAX": "7.0"} and perfil.archivos() == {},
       perfil.parametros())
+guia_tareas = " ".join(perfil.guia())
+check("solo Tareas: la lista de alumnos está en Configuración › Semestre › Alumnos y lo demás se prende en "
+      "Módulos activos",
+      "Configuración › Semestre › Alumnos" in guia_tareas and "Parámetros › Módulos activos" in guia_tareas, guia_tareas)
 preg, cola, vista = preguntas_con([])
 salida = []
 otra = cuestionario.preguntar(preg, Entorno(env.ruta), salida.append)
@@ -1386,10 +1413,10 @@ check("«las primeras semanas» parte en revisión; «salen solas» es auto",
       json.loads(perfil_tests(revision="primero").archivos()["configuracion.json"])["revision"] == "revisar"
       and json.loads(perfil_tests(revision="auto").archivos()["configuracion.json"]) ==
       {"revision": "auto", "correo_muestra": "nota"})
-check("tutoría diaria y experimento quedan encendidos",
+check("tutoría diaria y experimento quedan encendidos, y el sitio muestra Tests y el experimento",
       cuestionario.Perfil({**perfil_tests(tutoria="diaria").respuestas,
                            "usos": ("tests", "experimento")}).parametros()
-      == {"TUTORIA_AUTOMATICA": "true", "GRUPO_CONTROL_TRATAMIENTO": "true"})
+      == {"MODULOS": "tests,experimento", "TUTORIA_AUTOMATICA": "true", "GRUPO_CONTROL_TRATAMIENTO": "true"})
 
 
 class D1Falsa:
@@ -1408,20 +1435,28 @@ aplicar_parametros(ctx, d1, perfil_tests(tutoria="diaria"), reemplazar=True)
 (sql_instalar, p_instalar), (sql_cambiar, p_cambiar) = d1.consultas
 check("al instalar: INSERT OR IGNORE con una fila por parámetro; el comando cuestionario reemplaza",
       sql_instalar.startswith("INSERT OR IGNORE") and "ON CONFLICT" not in sql_instalar
-      and p_instalar[0::3] == ["TUTORIA_AUTOMATICA", "GRUPO_CONTROL_TRATAMIENTO", "NOTA_MIN", "NOTA_MAX"]
+      and p_instalar[0::3] == ["MODULOS", "TUTORIA_AUTOMATICA", "GRUPO_CONTROL_TRATAMIENTO", "NOTA_MIN", "NOTA_MAX"]
       and "ON CONFLICT(clave) DO UPDATE" in sql_cambiar, d1.consultas)
 base = sqlite3.connect(":memory:")
 base.execute("CREATE TABLE parametros (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
              "actualizado TEXT NOT NULL, por TEXT)")
 base.execute("INSERT INTO parametros VALUES ('TUTORIA_AUTOMATICA', 'true', 'antes', 'profe@x.cl')")
+base.execute("INSERT INTO parametros VALUES ('MODULOS', 'tareas,tests', 'antes', 'profe@x.cl')")
 base.execute(sql_instalar, p_instalar)
 antes = dict(base.execute("SELECT clave, valor FROM parametros"))
 base.execute(sql_cambiar, p_cambiar)
 despues = dict(base.execute("SELECT clave, valor FROM parametros"))
-check("en SQLite: instalar no pisa la tutoría que el profesor prendió; el cuestionario sí la cambia",
-      antes["TUTORIA_AUTOMATICA"] == "true" and antes["NOTA_MIN"] == "1.0"
-      and despues["TUTORIA_AUTOMATICA"] == "true" and despues["GRUPO_CONTROL_TRATAMIENTO"] == "false",
+check("en SQLite: instalar no pisa la tutoría ni los módulos que el profesor prendió; el cuestionario sí los cambia",
+      antes["TUTORIA_AUTOMATICA"] == "true" and antes["NOTA_MIN"] == "1.0" and antes["MODULOS"] == "tareas,tests"
+      and despues["TUTORIA_AUTOMATICA"] == "true" and despues["GRUPO_CONTROL_TRATAMIENTO"] == "false"
+      and despues["MODULOS"] == "tests",
       (antes, despues))
+base = sqlite3.connect(":memory:")
+base.execute("CREATE TABLE parametros (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
+             "actualizado TEXT NOT NULL, por TEXT)")
+base.execute(sql_instalar, p_instalar)
+check("en SQLite: en una base nueva, instalar deja MODULOS con lo marcado",
+      dict(base.execute("SELECT clave, valor FROM parametros"))["MODULOS"] == "tareas")
 
 VALORES_PLANTILLA = {"CURSO": "ZZ9999", "NOMBRE_CURSO": "Curso de Prueba", "FIRMA": "Equipo ZZ9999"}
 archivos_cuestionario = perfil_tests(correo="nada").archivos()

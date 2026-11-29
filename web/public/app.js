@@ -5,10 +5,14 @@
 // usa Streamlit. Este archivo solo trae datos, pide cálculos y dibuja.
 // La excepción es la franja de la semana en curso, que es solo contar filas de
 // la última semana enviada y no existe en Streamlit (ver semanaActual()).
+//
+// Las pestañas de un módulo apagado en MODULOS (modulos.js) no aparecen: sin
+// «Analizar las respuestas», Originalidad y Correlaciones; sin el experimento,
+// Grupos y su filtro; sin «Seguir el avance», Curso.
 
 import {
-  api, caja, confirmar, el, esOscuro, evaluacionDeTexto, navegacion, normalizar, pedirTrabajo, respuestaLegible,
-  seguirTrabajo, vistaCorreo,
+  api, avisoApagado, caja, confirmar, el, esOscuro, evaluacionDeTexto, modulosActivos, navegacion, normalizar,
+  pedirTrabajo, respuestaLegible, seguirTrabajo, vistaCorreo,
 } from "./comun.js";
 import { listaDeAjustes } from "./ajustes.js";
 import { descargar, exportarCsv, leerCsv } from "./csv.js";
@@ -16,6 +20,7 @@ import {
   ARCHIVO as ARCHIVO_ESCALA, dominioNotas as dominioEscala, leerEscala, limitesAjuste, POR_DEFECTO, problemaNota,
   texto as textoNota,
 } from "./escala.js";
+import { moduloDePestana, pestanaVisible, seMuestra } from "./modulos.js";
 import { asuntoDe, esLegado, leerSemana, nombreDe, semanasDe } from "./preguntas.js";
 import { cuerpoAviso } from "./revision.js";
 import { seccionSabana } from "./sabana.js";
@@ -42,6 +47,11 @@ const PESTANAS = [
 ];
 
 const app = document.getElementById("app");
+// Los módulos encendidos (modulos.js); hasta leerlos, todos.
+let activos = null;
+const seVe = (id) => !activos || pestanaVisible(activos, "resultados", id);
+const conGrupos = () => !activos || seMuestra(activos, "experimento");
+const conAnalisis = () => !activos || seMuestra(activos, "analisis");
 const estado = {
   semestres: [], semestre: null, activo: null,
   items: [], grupos: [], selItems: new Set(), selGrupos: new Set(),
@@ -631,8 +641,8 @@ function seccionCurso() {
   }, (d) => abrirDetalle(`Nota ${d.Etiqueta}`, { tramo: d.Tramo, estado: "evaluada" }))
     : el("p", { class: "tenue" }, "Sin notas para distribuir.");
 
-  const orig = calc("distribucion_originalidad");
-  const g4 = orig.length ? grafico({
+  const orig = conAnalisis() ? calc("distribucion_originalidad") : [];
+  const g4 = !conAnalisis() ? null : orig.length ? grafico({
     height: ALTO, data: { values: orig }, mark: "bar",
     encoding: {
       x: campo("Originalidad", "ordinal", { title: "", sort: orig.map((d) => d.Originalidad) }),
@@ -655,7 +665,7 @@ function seccionCurso() {
         { pie: pieTasa })),
     el("div", { class: "grilla2" },
       tarjeta("Distribución de notas", g3),
-      tarjeta("Originalidad según el modelo", g4)),
+      g4 ? tarjeta("Originalidad según el modelo", g4) : null),
     desplegable(`Ver la tabla por ${unidad(1)}`, tabla(porItem)),
   ];
 }
@@ -1379,6 +1389,11 @@ let contenedorPestana = null;
 
 function dibujarPestana() {
   if (!contenedorPestana) return;
+  // Una dirección directa a una pestaña apagada (#Grupos): el aviso, no la pestaña.
+  if (!seVe(estado.pestana)) {
+    contenedorPestana.replaceChildren(avisoApagado(moduloDePestana("resultados", estado.pestana)));
+    return;
+  }
   contenedorPestana.replaceChildren(...[SECCIONES[estado.pestana]()].flat(Infinity).filter(Boolean));
 }
 
@@ -1407,7 +1422,7 @@ function textoFiltros() {
     ? `${estado.selItems.size} de ${estado.items.length} ${unidad(2)}` : `todas las ${unidad(2)}`;
   const gru = estado.selGrupos.size && estado.selGrupos.size < estado.grupos.length
     ? [...estado.selGrupos].join(", ") : "todos los grupos";
-  return `Filtros: ${sem} · ${gru}`;
+  return conGrupos() ? `Filtros: ${sem} · ${gru}` : `Filtros: ${sem}`;
 }
 
 function dibujar() {
@@ -1439,7 +1454,8 @@ function dibujar() {
     el("div", { class: "filtros" },
       el("div", { class: "filtro" }, el("span", {}, formatoNuevo() ? "Instancias" : "Semanas"),
         chips(estado.items, estado.selItems, formatoNuevo() ? rotuloItem : String)),
-      el("div", { class: "filtro" }, el("span", {}, "Grupos"), chips(estado.grupos, estado.selGrupos))));
+      conGrupos() ? el("div", { class: "filtro" }, el("span", {}, "Grupos"), chips(estado.grupos, estado.selGrupos))
+        : null));
 
   // La semana en curso y lo que requiere atención están en Inicio: aquí solo los resultados.
   // La sábana se prepara (y se pone al día si hace falta) al abrir la página,
@@ -1472,7 +1488,8 @@ function dibujar() {
 
   const nGrupos = estado.selGrupos.size || estado.grupos.length;
   const meta = el("p", { class: "meta-vista" }, [
-    plural(r.Alumnos, "alumno", "alumnos"), plural(r.Items, unidad(1), unidad(2)), plural(nGrupos, "grupo", "grupos"),
+    plural(r.Alumnos, "alumno", "alumnos"), plural(r.Items, unidad(1), unidad(2)),
+    conGrupos() ? plural(nGrupos, "grupo", "grupos") : null,
     r.Modelos && r.Modelos.length ? `evaluadas con ${r.Modelos.join(", ")}` : null,
   ].filter(Boolean).join(" · "));
 
@@ -1507,7 +1524,8 @@ function dibujar() {
       `${r.EnviosSinRegistro} casilla(s) sin registro de envío, enviadas desde otro equipo.`) : null,
   ];
 
-  const pestanas = el("div", { class: "pestanas", role: "tablist" }, PESTANAS.map((p) => el("button", {
+  const visibles = PESTANAS.filter((p) => seVe(p.id));
+  const pestanas = el("div", { class: "pestanas", role: "tablist" }, visibles.map((p) => el("button", {
     class: "pestana", role: "tab", type: "button", "aria-selected": String(p.id === estado.pestana),
     onclick: () => { estado.pestana = p.id; history.replaceState(null, "", `#${p.id}`); dibujar(); },
   }, p.id === "Pendientes" && nPendientes ? `Pendientes (${entero(nPendientes)})` : (p.etiqueta || p.id))));
@@ -1545,7 +1563,8 @@ async function iniciar() {
   const alumnoPedido = pedida === "Alumnos" && correo ? correo.toLowerCase() : null;
   try {
     app.replaceChildren(el("p", { class: "cargando" }, "Cargando…"));
-    const [semestres] = await Promise.all([api("/api/semestres"), iniciarPython()]);
+    const [semestres, modulos] = await Promise.all([api("/api/semestres"), modulosActivos(), iniciarPython()]);
+    activos = modulos;
     estado.semestres = semestres;
     if (!semestres.length) {
       app.replaceChildren(caja("aviso", "Todavía no hay datos. Súbelos desde el equipo que opera el curso con: "
