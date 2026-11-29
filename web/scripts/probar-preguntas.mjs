@@ -56,6 +56,13 @@ for (const n of esperado.semanas) {
   }
 }
 
+// El enunciado va como texto: lo mismo que _enunciado_html() de enviar.py, caso por caso.
+check("web.py manda los enunciados de enviar.py", Object.keys(esperado.enunciados || {}).length > 0);
+for (const [texto, html] of Object.entries(esperado.enunciados || {})) {
+  check(`el enunciado ${JSON.stringify(texto)} sale igual que en enviar.py`, P.enunciadoHtml(texto) === html,
+    `${JSON.stringify(P.enunciadoHtml(texto))} vs ${JSON.stringify(html)}`);
+}
+
 // Editar una semana cambia esa fila y nada más.
 const n = esperado.semanas.find((x) => !esperado.sin_tratamiento.includes(x));
 const s = P.leerSemana(datos, n);
@@ -136,10 +143,32 @@ check("anota la fecha y la pregunta cambiadas",
     === "Semana 11: cambió la fecha de entrega (lunes 26/10) y la pregunta 2 (enunciado, control)",
   P.cambiosSemana(11, sem("viejo", "x"), sem("lunes 26/10", "x2")));
 check("una semana nueva se anota como nueva", P.cambiosSemana(12, null, sem("f", "x")) === "Semana 12: semana nueva");
-const { resumenCsv } = await import(new URL("../public/comun.js", import.meta.url));
+const { problemasAlumnos, resumenCsv } = await import(new URL("../public/comun.js", import.meta.url));
 check("cuenta filas agregadas, quitadas y cambiadas por correo",
   resumenCsv(["Nombre", "Correo"], [["Ana", "a@x"], ["Bea", "b@x"]], [["Ana M", "a@x"], ["Caro", "c@x"]])
     === "1 fila agregada, 1 fila quitada, 1 fila cambiada");
+
+// alumnos.csv no se guarda con un correo repetido o vacío. Correos inventados.
+const alumnos = (columnas, ...filas) => problemasAlumnos({ columnas, filas });
+check("una lista sin problemas se guarda",
+  alumnos(["Nombre", "Correo", "Grupo"], ["Ana", "ana@x.cl", ""], ["Beto", "beto@x.cl", "control"]).length === 0);
+check("un correo repetido, sin mayúsculas ni espacios en los bordes, dice sus filas",
+  alumnos(["Nombre", "Correo"], ["Ana", "ana@x.cl"], ["Beto", "beto@x.cl"], ["Ana", " Ana@X.cl "]).join(" ")
+    === "Correo repetido: ana@x.cl (filas 1 y 3).",
+  alumnos(["Nombre", "Correo"], ["Ana", "ana@x.cl"], ["Beto", "beto@x.cl"], ["Ana", " Ana@X.cl "]).join(" "));
+check("filas sin correo y varios repetidos, en una línea",
+  alumnos(["Nombre", "Correo"], ["Ana", "ana@x.cl"], ["", ""], ["Ana", "ana@x.cl"], ["Beto", " "], ["Beto", "b@x.cl"],
+    ["Ana", "ana@x.cl"], ["Beto", "B@x.cl"]).join(" ")
+    === "Sin correo: filas 2 y 4. Correos repetidos: ana@x.cl (filas 1, 3 y 6), b@x.cl (filas 5 y 7).",
+  alumnos(["Nombre", "Correo"], ["Ana", "ana@x.cl"], ["", ""], ["Ana", "ana@x.cl"], ["Beto", " "], ["Beto", "b@x.cl"],
+    ["Ana", "ana@x.cl"], ["Beto", "B@x.cl"]).join(" "));
+check("la columna se busca recortada, como la lee el Python",
+  alumnos(["Nombre", " Correo "], ["Ana", "ana@x.cl"]).length === 0
+  && alumnos(["\ufeffCorreo"], ["ana@x.cl"]).length === 0);
+check("sin la columna Correo no se guarda",
+  alumnos(["Nombre", "correo"], ["Ana", "ana@x.cl"]).join(" ") === "Falta la columna Correo.");
+check("una sola fila sin correo",
+  alumnos(["Correo"], ["ana@x.cl"], [""]).join(" ") === "Sin correo: fila 2.");
 
 // Buscar una pregunta: por enunciado o tema, sin tildes, por semana y por grupo.
 // Preguntas inventadas.

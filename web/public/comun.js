@@ -523,6 +523,34 @@ export function resumenCsv(columnas, antes, despues) {
   return partes.length ? partes.join(", ") : "sin cambios en las filas";
 }
 
+/** "3", "3 y 5", "3, 5 y 7". */
+const enumerar = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs.at(-1)}`);
+
+/**
+ * Lo que impide guardar alumnos.csv ([] si nada): una fila sin correo, o un
+ * correo repetido, que recibiría dos veces cada pregunta. Los correos se
+ * comparan sin mayúsculas ni espacios en los bordes, y la columna se busca
+ * recortada, como la lee el Python (modulos/datos/_csv.py). Filas numeradas
+ * como en el editor (la primera de datos es la 1).
+ */
+export function problemasAlumnos({ columnas, filas }) {
+  const k = columnas.findIndex((c) => c.replace(/\ufeff/g, "").trim() === "Correo");
+  if (k < 0) return ["Falta la columna Correo."];
+  const sinCorreo = [];
+  const porCorreo = new Map();
+  filas.forEach((f, i) => {
+    const correo = String(f[k] ?? "").trim().toLowerCase();
+    if (!correo) sinCorreo.push(i + 1);
+    else porCorreo.set(correo, [...(porCorreo.get(correo) || []), i + 1]);
+  });
+  const repetidos = [...porCorreo].filter(([, ns]) => ns.length > 1)
+    .map(([correo, ns]) => `${correo} (filas ${enumerar(ns)})`);
+  return [
+    sinCorreo.length && `Sin correo: ${sinCorreo.length === 1 ? "fila" : "filas"} ${enumerar(sinCorreo)}.`,
+    repetidos.length && `${repetidos.length === 1 ? "Correo repetido" : "Correos repetidos"}: ${repetidos.join(", ")}.`,
+  ].filter(Boolean);
+}
+
 // Los flujos cuyo modo prueba es una simulación: no mandan correos ni guardan
 // notas. Los demás (resumen, generar, recolectar, preparar...) quedan con
 // prueba = 1 porque nadie lo pide en falso, pero sí llaman al modelo o

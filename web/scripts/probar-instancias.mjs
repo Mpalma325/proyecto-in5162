@@ -13,7 +13,7 @@ import fs from "node:fs";
 const { leerCsv, escribirCsv } = await import(new URL("../public/csv.js", import.meta.url));
 const P = await import(new URL("../public/preguntas.js", import.meta.url));
 const C = await import(new URL("../public/comun.js", import.meta.url));
-const { armarCiclo } = await import(new URL("../public/ciclo.js", import.meta.url));
+const { armarCiclo, textoSinPaso } = await import(new URL("../public/ciclo.js", import.meta.url));
 
 const esperado = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 let fallas = 0;
@@ -301,6 +301,40 @@ const soloBorrador = armarCiclo(conNota, [],
   preguntas.split("\n").filter((l) => !l.startsWith('"3"')).join("\n")).proximoPaso(hoy);
 check("si solo queda un borrador, se dice que falta confirmarlo", soloBorrador.paso === "enviar"
   && soloBorrador.semana === 4 && soloBorrador.borrador === true, j(soloBorrador));
+
+// Un semestre recién creado: preguntas.csv de la plantilla (solo la cabecera) y nada enviado.
+const recien = armarCiclo("", [], plantilla);
+const recienAntiguo = armarCiclo("", [], "Semana,Tema,Fecha de Entrega\n");
+const terminado = armarCiclo(conNota, [], preguntas.split("\n").filter((l) => !/^"[34]"/.test(l)).join("\n"));
+check("un semestre sin instancias no tiene paso que dar y se sabe vacío",
+  recien.proximoPaso(hoy).paso === null && recien.vacio() && recienAntiguo.proximoPaso(hoy).paso === null
+  && recienAntiguo.vacio(), j([recien.proximoPaso(hoy), recienAntiguo.proximoPaso(hoy)]));
+check("con instancias no está vacío, ni con todo enviado y evaluado",
+  !c.vacio() && terminado.proximoPaso(hoy).paso === null && !terminado.vacio(), j(terminado.proximoPaso(hoy)));
+{
+  // textoSinPaso arma un enlace: un DOM mínimo, como en probar-el.mjs.
+  class Nodo {
+    constructor(t) { this.tag = t; this.hijos = []; this.attrs = {}; }
+    append(...xs) { this.hijos.push(...xs); }
+    setAttribute(k, v) { this.attrs[k] = v; }
+    addEventListener() {}
+  }
+  globalThis.Node = Nodo;
+  globalThis.document = { createElement: (t) => new Nodo(t), createTextNode: (s) => ({ texto: s }) };
+  const leer = (partes) => partes.map((x) => (typeof x === "string" ? x : x.hijos.map((h) => h.texto).join(""))).join("");
+  const enlace = (partes) => partes.find((x) => typeof x !== "string")?.attrs.href;
+  check("vacío: «Todavía no hay instancias», con el enlace a Configuración › Tests › Preguntas",
+    leer(textoSinPaso(recien)) === "Todavía no hay instancias. Créalas en Configuración › Tests › Preguntas."
+    && enlace(textoSinPaso(recien)) === "/datos#datos/preguntas", leer(textoSinPaso(recien)));
+  check("en el formato antiguo dice semanas",
+    leer(textoSinPaso(recienAntiguo)) === "Todavía no hay semanas. Créalas en Configuración › Tests › Preguntas.",
+    leer(textoSinPaso(recienAntiguo)));
+  check("con todo hecho sigue diciendo que ya se enviaron y evaluaron",
+    leer(textoSinPaso(terminado)) === "Todas las instancias de preguntas.csv ya se enviaron y evaluaron.",
+    leer(textoSinPaso(terminado)));
+  delete globalThis.document;
+  delete globalThis.Node;
+}
 
 // ---------------------------------------------------------------- trabajos con instancia
 C.nombrarInstancias([[2, "Control 2"]]);

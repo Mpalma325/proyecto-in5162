@@ -6,6 +6,7 @@ falta por recibirla lo dice `datos.notas`; el envío queda registrado ahí y en
 el log.
 """
 
+import html
 import sys
 
 from modulos import datos
@@ -24,6 +25,14 @@ def _cargar_template_correo() -> str:
     return (config.PROMPTS / "correo_pregunta.md").read_text(encoding="utf-8")
 
 
+def _enunciado_html(texto: str) -> str:
+    """El enunciado tal como se escribió: «x<y» no abre una etiqueta que se
+    coma el resto, y cada salto de línea se ve. La vista previa de la página
+    hace lo mismo (enunciadoHtml en web/public/preguntas.js)."""
+    texto = texto.replace("\r\n", "\n").replace("\r", "\n")
+    return html.escape(texto, quote=False).replace("\n", "<br>\n")
+
+
 def _construir_bloque_preguntas(preguntas: list[str], legado: bool = True) -> str:
     estilo = ('border-left: 3px solid #ccc; margin: 10px 0; '
               'padding-left: 12px; color: #555;')
@@ -31,10 +40,10 @@ def _construir_bloque_preguntas(preguntas: list[str], legado: bool = True) -> st
     de = " de la semana" if legado else ""
     if len(preguntas) == 1:
         return (f'<p>La pregunta{de} es:</p>\n'
-                f'<blockquote style="{estilo}">\n  {preguntas[0]}\n</blockquote>')
+                f'<blockquote style="{estilo}">\n  {_enunciado_html(preguntas[0])}\n</blockquote>')
     bloques = [f'<p>Las preguntas{de} son:</p>']
     for i, p in enumerate(preguntas, start=1):
-        bloques.append(f'<blockquote style="{estilo}">\n  {i}. {p}\n</blockquote>')
+        bloques.append(f'<blockquote style="{estilo}">\n  {i}. {_enunciado_html(p)}\n</blockquote>')
     return "\n".join(bloques)
 
 
@@ -59,6 +68,24 @@ def _construir_cuerpo(template: str, alumno: dict, info: SemanaInfo, escala=None
 
 def _construir_asunto(info: SemanaInfo) -> str:
     return _asunto(info)
+
+
+def _sin_repetidos(alumnos: list[dict]) -> tuple[list[dict], list[str]]:
+    """Una fila por correo (sin mayúsculas ni espacios en los bordes), y los
+    correos que venían repetidos. Sin esto, el alumno recibe dos veces la pregunta.
+
+    Vale la última fila de cada correo, como en la corrección y los reportes
+    (un diccionario por correo): así recibe la versión del grupo con que
+    después se le corrige.
+    """
+    por_correo: dict[str, dict] = {}
+    repetidos: list[str] = []
+    for a in alumnos:
+        clave = a["Correo"].strip().lower()
+        if clave in por_correo and clave not in repetidos:
+            repetidos.append(clave)
+        por_correo[clave] = a
+    return list(por_correo.values()), repetidos
 
 
 def _anunciar_semestre() -> str:
@@ -101,9 +128,13 @@ def main(semana: int, dry_run: bool = False) -> int:
     else:
         alumnos = datos.alumnos.leer()
 
-    alumnos = [a for a in alumnos if a.get("Correo", "").strip()]
-    faltan = set(datos.notas.pendientes_de_envio(
-        [a["Correo"] for a in alumnos], datos.TESTS, semana))
+    alumnos, repetidos = _sin_repetidos([a for a in alumnos if a.get("Correo", "").strip()])
+    if repetidos:
+        print(f"⚠ Correo repetido en alumnos.csv, se envía una vez (vale la última fila): {', '.join(repetidos)}")
+    # pendientes_de_envio devuelve los correos como vienen; se comparan
+    # normalizados, o quien tiene «Ana@…» o un espacio en alumnos.csv no recibía nada.
+    faltan = {c.strip().lower() for c in datos.notas.pendientes_de_envio(
+        [a["Correo"] for a in alumnos], datos.TESTS, semana)}
     pendientes = [a for a in alumnos if a["Correo"].strip().lower() in faltan]
 
     if not pendientes:

@@ -22,7 +22,7 @@ import {
   api, avisoApagado, barraPestanas, caja, chipSemestre, confirmar, el, elegirCandidatos, enCuanto, fechaCorta,
   historialTrabajos, idDe, modulosActivos, navegacion, nombreInstancia, pedirTrabajo, seguirTrabajo,
 } from "./comun.js";
-import { diaMes, leerCiclo } from "./ciclo.js";
+import { diaMes, leerCiclo, textoSinPaso } from "./ciclo.js";
 import { describirModo, REVISAR } from "./configuracion.js";
 import { moduloDePestana, pestanaVisible, seMuestra } from "./modulos.js";
 import { interruptorDeInstancia, leerSemana, resumenSemana, semanasDe } from "./preguntas.js";
@@ -191,10 +191,7 @@ function lineaEstado() {
       "No pude leer en qué va el curso (notas.csv). Las pestañas funcionan igual.");
   }
   const p = proximoPaso();
-  if (!p?.paso) {
-    return el("p", { class: "estado-curso" }, legado() ? "Todas las semanas de preguntas.csv ya se enviaron y evaluaron."
-      : "Todas las instancias de preguntas.csv ya se enviaron y evaluaron.");
-  }
+  if (!p?.paso) return el("p", { class: "estado-curso" }, textoSinPaso(estadoCurso));
   if (p.paso === "evaluar") {
     const s = estadoDe(p.semana);
     const envio = diaMes(s.primerEnvio);

@@ -457,14 +457,25 @@ export function fechaEntrega(texto, hoy = new Date()) {
 
 const ESTILO_CITA = "border-left: 3px solid #ccc; margin: 10px 0; padding-left: 12px; color: #555;";
 
+/**
+ * Igual que _enunciado_html() de enviar.py: el enunciado como se escribió, con
+ * «x<y» a la vista y un <br> en cada salto de línea.
+ */
+export function enunciadoHtml(texto) {
+  return String(texto).replace(/\r\n?/g, "\n")
+    .replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])
+    .replaceAll("\n", "<br>\n");
+}
+
 /** Igual que _construir_bloque_preguntas() de modulos/tests/enviar.py: «de la semana» solo en el formato antiguo. */
 export function bloquePreguntas(preguntas, legado = true) {
   const de = legado ? " de la semana" : "";
   if (preguntas.length === 1) {
-    return `<p>La pregunta${de} es:</p>\n<blockquote style="${ESTILO_CITA}">\n  ${preguntas[0]}\n</blockquote>`;
+    return `<p>La pregunta${de} es:</p>\n<blockquote style="${ESTILO_CITA}">\n  ${enunciadoHtml(preguntas[0])}\n`
+      + "</blockquote>";
   }
-  return [`<p>Las preguntas${de} son:</p>`,
-    ...preguntas.map((p, i) => `<blockquote style="${ESTILO_CITA}">\n  ${i + 1}. ${p}\n</blockquote>`)].join("\n");
+  return [`<p>Las preguntas${de} son:</p>`, ...preguntas.map((p, i) =>
+    `<blockquote style="${ESTILO_CITA}">\n  ${i + 1}. ${enunciadoHtml(p)}\n</blockquote>`)].join("\n");
 }
 
 /**
