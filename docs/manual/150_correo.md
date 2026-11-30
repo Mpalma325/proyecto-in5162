@@ -9,4 +9,4 @@ Todo sale de una sola cuenta de Gmail por instalación: preguntas, feedback, res
 - Una cuenta institucional sirve solo si la organización permite contraseñas de aplicación e IMAP.
 - El nombre que ven los alumnos como remitente se cambia en Parámetros.
 
-Conviene no abrir en Gmail las respuestas de los alumnos antes de que el sistema las lea, y no borrarlas. Gmail limita cuántos correos manda una cuenta por día; con un curso grande conviene conocer ese límite.
+Conviene no abrir en Gmail las respuestas de los alumnos antes de que el sistema las lea, y no borrarlas. Una respuesta de Tests abierta antes de evaluar no se evalúa sola: aparece en Tests › Evaluar respuestas, «Respuestas fuera de la evaluación», y se asigna ahí a su alumno. Gmail limita cuántos correos manda una cuenta por día; con un curso grande conviene conocer ese límite.

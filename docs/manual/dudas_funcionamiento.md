@@ -14,7 +14,7 @@ Lo que el código no resuelve y tiene que decidir el equipo. Las preguntas del b
 
 **6. Rebotes.** Un correo a una dirección que no existe figura como enviado; el rebote llega al buzón del curso y nadie lo registra. Falta decidir si el sistema debe leerlos y avisar en «Requiere atención».
 
-**7. Respuestas abiertas en Gmail.** La evaluación de Tests busca solo correos no leídos: si alguien abre una respuesta en Gmail antes, no la encuentra. Falta decidir si basta la advertencia del manual o si conviene buscar por hilo aunque esté leída.
+**7. Respuestas abiertas en Gmail.** Una respuesta de Tests que alguien abrió antes de evaluar aparece en «Respuestas fuera de la evaluación» y entra solo si alguien la asigna a su alumno. Falta decidir si basta con eso o si las leídas que responden al hilo deben evaluarse solas.
 
 **8. Cambiar el grupo de un alumno.** El sitio permite cambiarlo a mitad de semestre, y Resultados lo cuenta en el grupo nuevo también en las instancias pasadas. Falta decidir si se bloquea después del primer envío o si se guarda el grupo de cada instancia.
 

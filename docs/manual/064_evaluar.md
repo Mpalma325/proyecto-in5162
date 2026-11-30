@@ -13,7 +13,11 @@ Una segunda corrida corrige solo las respuestas nuevas.
 
 ## Cómo encuentra las respuestas
 
-La evaluación lee los correos no leídos del buzón del curso y reconoce cada respuesta por el hilo del correo o por la dirección del alumno. Si alguien abre una respuesta en Gmail antes de evaluar, queda leída y la evaluación no la encuentra: hay que volver a marcarla como no leída.
+La evaluación lee los correos no leídos del buzón del curso y reconoce cada respuesta por el hilo del correo o por la dirección del alumno.
+
+Dos casos quedan fuera: la respuesta que alguien abrió en Gmail antes de evaluar, y la que llegó desde otra dirección sin responder el hilo. La evaluación y la simulación los nombran en su salida, y debajo del formulario aparecen en «Respuestas fuera de la evaluación», con remitente, asunto, fecha y el texto. «Revisar el buzón» los busca sin evaluar ni mandar nada.
+
+Cada una se asigna a un alumno, o se marca «No es de un alumno», y se guarda con «Guardar lo asignado». Lo asignado entra en la evaluación siguiente, aunque esté leído en Gmail. Una respuesta leída que nadie asigna no se evalúa sola.
 
 Una respuesta que llega después del cierre se evalúa en la corrida siguiente; el sistema no descarta respuestas tardías. Si un alumno responde dos veces, cuenta la primera y la segunda recibe el correo de duplicado.
 

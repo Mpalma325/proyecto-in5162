@@ -9,7 +9,7 @@ En la página Tareas, con la tarea elegida:
 3. **Recolectar respuestas**: lee el buzón y guarda las respuestas. Se puede repetir.
 4. **Corregir**: con «Solo simular» se ve qué se corregiría y se elige a quién. «Revisarlas antes de mandar el feedback» viene marcada: las correcciones quedan abajo para leerlas, editar la nota y el comentario, y mandarlas. Las respuestas fuera de plazo vienen marcadas y sin elegir.
 
-La nota de una tarea cuenta cuando sale el correo con el feedback. Si la IA ve señales de que una respuesta la escribió una IA, lo anota para el equipo; el alumno no lo ve.
+El feedback llega como respuesta al correo de la pregunta, en el mismo hilo. La nota de una tarea cuenta cuando sale ese correo. Si la IA ve señales de que una respuesta la escribió una IA, lo anota para el equipo; el alumno no lo ve.
 
 ## Aparte
 
