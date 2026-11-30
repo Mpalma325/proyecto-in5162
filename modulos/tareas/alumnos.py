@@ -84,15 +84,47 @@ def nombre_de_pila(correo: str, nombre_tabla: str = "") -> str:
     return palabras[0] if palabras else "estudiante"
 
 
+def una_por_correo(filas: list[dict]) -> tuple[list[dict], list[str]]:
+    """Las filas de alumnos.csv, una por correo (sin mayúsculas ni espacios en
+    los bordes), y los correos que venían repetidos. Las filas sin correo quedan fuera.
+
+    Vale la última fila de cada correo, como en Tests (modulos/tests/enviar.py)
+    y en datos.alumnos.por_correo. Con el mismo alumno dos veces, el nombre
+    incompleto de la tabla de roles calzaba con "dos" alumnos y quedaba sin
+    correo, y el chequeo lo contaba dos veces en el roster.
+    """
+    por_correo: dict[str, dict] = {}
+    repetidos: list[str] = []
+    for f in filas:
+        clave = (f.get("Correo") or "").strip().lower()
+        if not clave:
+            continue
+        if clave in por_correo and clave not in repetidos:
+            repetidos.append(clave)
+        por_correo[clave] = f
+    return list(por_correo.values()), repetidos
+
+
+def correos_repetidos() -> list[str]:
+    """Los correos que aparecen en más de una fila de alumnos.csv, para avisarlo."""
+    return una_por_correo(datos.alumnos.leer())[1]
+
+
+def aviso_repetidos(repetidos: list[str]) -> str:
+    return ("Correo repetido en alumnos.csv, cuenta una vez (vale la última fila): "
+            + ", ".join(repetidos))
+
+
 def cargar_alumnos() -> list[dict]:
     """
     El roster del semestre activo, como lista de dicts con 'nombre' y 'correo'.
 
     Sale de datos.alumnos, que es el único roster del curso; este flujo tenía el
-    suyo aparte, con los mismos alumnos escritos en otras columnas.
+    suyo aparte, con los mismos alumnos escritos en otras columnas. Un correo
+    repetido cuenta una vez (`una_por_correo`).
     """
     alumnos = []
-    for fila in datos.alumnos.leer():
+    for fila in una_por_correo(datos.alumnos.leer())[0]:
         nombre = (fila.get('Nombre') or '').strip()
         correo = (fila.get('Correo') or '').strip()
         if nombre and correo:

@@ -133,9 +133,22 @@ def _construir_cuerpo(template: str, fila: dict, plazo: datetime | None = None,
     )
 
 
+# El Detalle del `envio` de una segunda oportunidad: su correo lleva otro asunto.
+SEGUNDA_OPORTUNIDAD = "segunda oportunidad"
+
+
+def asunto_pregunta(tarea: str, segunda_oportunidad: bool = False) -> str:
+    """El asunto del correo con la pregunta. El tracking va por Message-ID (header oculto).
+
+    El feedback lo repite con «Re: » para quedar en el mismo hilo: si los dos
+    asuntos no calzan, Gmail lo muestra como un correo aparte.
+    """
+    pregunta = "Nueva pregunta" if segunda_oportunidad else "Pregunta"
+    return f"{pregunta} de comprensión — {config.CURSO} {tarea}"
+
+
 def _construir_asunto(fila: dict) -> str:
-    """Asunto limpio y humano. El tracking va por Message-ID (header oculto)."""
-    return f"Pregunta de comprensión — {config.CURSO} {fila['tarea']}"
+    return asunto_pregunta(fila["tarea"])
 
 
 def _completar_correos(tarea: str, filas: list[dict], guardar: bool) -> None:

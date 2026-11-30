@@ -14,11 +14,25 @@ export function textoDeArchivo(bytes) {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    return new TextDecoder("windows-1252").decode(bytes);
+    // Un BOM de UTF-8 en un archivo que no lo es entero: leído en cp1252
+    // quedaría «ï»¿» pegado al primer encabezado (como _decodificar en _csv.py).
+    const b = new Uint8Array(bytes);
+    const conBom = b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf;
+    return new TextDecoder("windows-1252").decode(conBom ? b.subarray(3) : b);
   }
 }
 
-/** Texto -> { columnas, filas, formato }. `filas` son listas de strings. */
+/** « Correo», con un espacio de más o un BOM pegado, es «Correo» (_encabezado en modulos/datos/_csv.py). */
+const recortar = (encabezado) => String(encabezado).replaceAll(BOM, "").trim();
+
+/**
+ * Texto -> { columnas, filas, formato }. `filas` son listas de strings.
+ *
+ * Los nombres de columna se recortan y sin BOM, como los lee el Python: una
+ * planilla deja fácil « Correo» con un espacio, y la vista que busca «Correo»
+ * no lo encontraba. Lo escrito de verdad queda en `formato.encabezados`, y
+ * escribirCsv lo devuelve tal cual: guardar sin tocar nada deja el archivo igual.
+ */
 export function leerCsv(texto) {
   const bom = texto.startsWith(BOM);
   if (bom) texto = texto.slice(1);
@@ -48,7 +62,8 @@ export function leerCsv(texto) {
   }
   if (campo !== "" || citado || fila.length) cerrarFila();
 
-  const [columnas = [], ...filas] = registros;
+  const [encabezados = [], ...filas] = registros;
+  const columnas = encabezados.map(recortar);
   // Filas cortas (celdas finales vacías) se completan para que la grilla sea pareja.
   for (const f of filas) while (f.length < columnas.length) f.push("");
 
@@ -59,7 +74,19 @@ export function leerCsv(texto) {
     const vals = citados.slice(1).filter((cs, k) => filas[k][j] !== "" || cs[j]);
     return vals.length > 0 && vals.every((cs) => cs[j]);
   });
-  return { columnas, filas, formato: { sep, eol, bom, finalConSalto, comillasCabecera, comillasColumna } };
+  return { columnas, filas, formato: { sep, eol, bom, finalConSalto, comillasCabecera, comillasColumna, encabezados } };
+}
+
+/**
+ * Cómo se escribe cada columna: como venía en el archivo si es la misma
+ * (« Correo» sigue con su espacio), y si no, con el nombre de `columnas`. Se
+ * busca primero en la misma posición y después por nombre, por si se agregó o
+ * se movió una columna.
+ */
+function encabezadosDe(columnas, encabezados = []) {
+  const porNombre = new Map(encabezados.map((e) => [recortar(e), e]));
+  return columnas.map((c, j) => (encabezados[j] !== undefined && recortar(encabezados[j]) === c
+    ? encabezados[j] : porNombre.get(c) ?? c));
 }
 
 function campoCsv(v, sep, siempre) {
@@ -71,9 +98,9 @@ function campoCsv(v, sep, siempre) {
 /** { columnas, filas, formato } -> texto, con el mismo formato que se leyó. */
 export function escribirCsv({ columnas, filas, formato = {} }) {
   const { sep = ",", eol = "\n", bom = false, finalConSalto = true,
-    comillasCabecera = [], comillasColumna = [] } = formato;
+    comillasCabecera = [], comillasColumna = [], encabezados } = formato;
   const lineas = [
-    columnas.map((v, j) => campoCsv(v, sep, comillasCabecera[j])).join(sep),
+    encabezadosDe(columnas, encabezados).map((v, j) => campoCsv(v, sep, comillasCabecera[j])).join(sep),
     ...filas.map((f) => f.map((v, j) => campoCsv(v, sep, comillasColumna[j] && v !== "")).join(sep)),
   ];
   return (bom ? BOM : "") + lineas.join(eol) + (finalConSalto ? eol : "");

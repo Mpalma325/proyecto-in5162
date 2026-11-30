@@ -160,13 +160,22 @@ def main(tarea: str, solo: set[str] | None = None) -> None:
     encontradas = buscar_respuestas(message_ids)
     print(f"Encontradas {len(encontradas)} respuesta(s) nuevas.\n")
 
+    # Una respuesta por alumno: si dos filas llevan su correo y las dos tienen
+    # pregunta enviada (antes de que enviar lo impidiera), vale la primera que
+    # tiene respuesta. Si no, quedaban dos eventos `respuesta` para un correo.
+    ya_tomadas: set[str] = set()
     for fila in avanzar(pendientes, "alumnos"):
         mid = fila["message_id"]
+        correo = (fila.get("alumno_correo") or "").strip().lower()
+        if correo and correo in ya_tomadas:
+            print(f"  ⊘ {fila['alumno_nombre']:30s}: su respuesta ya se tomó de otra fila con el mismo correo")
+            continue
         respuesta, avisos = juntar(fila, encontradas[mid]) if mid in encontradas else (None, [])
         if respuesta is None:
             print(f"  ⋯ {fila['alumno_nombre']:30s}: sin respuesta aún")
             _anotar(tarea, fila, avisos)
             continue
+        ya_tomadas.add(correo)
 
         try:
             _datos.notas.marcar_respondio(fila["alumno_correo"], _datos.TAREAS,

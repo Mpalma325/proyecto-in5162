@@ -17,7 +17,7 @@ from .credenciales import (
     SMTP_PORT,
     configurar,
 )
-from .envio import enviar_correo
+from .envio import enviar_correo, texto_html
 from .lectura import (
     buscar_respuestas,
     buscar_leidos,
@@ -38,6 +38,7 @@ from .limpieza import (
 __all__ = [
     "configurar",
     "enviar_correo",
+    "texto_html",
     "buscar_no_leidos",
     "buscar_leidos",
     "buscar_respuestas_semana",

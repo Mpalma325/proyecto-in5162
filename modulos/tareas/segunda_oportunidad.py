@@ -32,6 +32,7 @@ from modulos.progreso import avanzar
 
 from . import config, storage
 from . import ia_prompts  # noqa: F401  (configura el modelo al importarse)
+from .enviar import SEGUNDA_OPORTUNIDAD, asunto_pregunta
 from .generar import _leer_entrega
 
 COLUMNAS = ["correo", "nombre", "grupo_archivo", "alumno_nombre", "pregunta_tarea",
@@ -176,7 +177,7 @@ def _cuerpo(tarea: str, alumno: dict) -> str:
 
 
 def _asunto(tarea: str) -> str:
-    return f"Nueva pregunta de comprensión — {config.CURSO} {tarea}"
+    return asunto_pregunta(tarea, segunda_oportunidad=True)
 
 
 def borradores(tarea: str):
@@ -210,7 +211,7 @@ def enviar(tarea: str) -> None:
             "pregunta": alumno["pregunta"], "pauta": alumno["pauta"],
             "message_id": alumno["message_id"], "plazo": ""})
         datos.log.registrar("envio", datos.TAREAS, tarea, alumno["correo"],
-                            MessageId=alumno["message_id"], Detalle="segunda oportunidad")
+                            MessageId=alumno["message_id"], Detalle=SEGUNDA_OPORTUNIDAD)
         print(f"  ✓ {alumno['nombre']:28s} → {alumno['correo']}")
 
 

@@ -20,7 +20,7 @@ from . import asignacion as _asignacion
 from . import contexto as _contexto
 from . import config, storage
 from .desempacar import desempacar_rars
-from .alumnos import _normalizar, cargar_alumnos, buscar_correo
+from .alumnos import _normalizar, aviso_repetidos, cargar_alumnos, buscar_correo, una_por_correo
 from .generar import _leer_entrega, _asignar_preguntas, identicos
 from .limpieza_html import revisar_entrega, extraer_tabla_roles, nombres_de_tabla
 
@@ -169,8 +169,13 @@ def revisar(tarea: str) -> dict:
     nombre_de = {a["correo"].lower(): a["nombre"] for a in alumnos}
     duplicados = [{"correo": c, "nombre": nombre_de.get(c, c), "archivos": archivos_}
                   for c, archivos_ in sorted(donde.items()) if len(archivos_) > 1]
-    roster = [(a["Nombre"], a["Correo"]) for a in datos.alumnos.leer()]
-    sin_entrega = [n for n, c in roster if c.lower() not in con_correo]
+    # Un correo repetido en alumnos.csv es una persona: no se lista dos veces.
+    # Las filas sin correo siguen apareciendo, porque nunca van a recibir nada.
+    filas_lista = datos.alumnos.leer()
+    con_su_correo, repetidos_en_lista = una_por_correo(filas_lista)
+    roster = ([(a.get("Nombre", ""), a["Correo"].strip().lower()) for a in con_su_correo]
+              + [(a.get("Nombre", ""), "") for a in filas_lista if not (a.get("Correo") or "").strip()])
+    sin_entrega = [n for n, c in roster if c not in con_correo]
 
     return {
         "tarea": tarea,
@@ -178,6 +183,7 @@ def revisar(tarea: str) -> dict:
         "grupos": grupos,
         "sin_entrega": sin_entrega,
         "duplicados": duplicados,
+        "repetidos_en_lista": repetidos_en_lista,
         "identicos": [{"archivo": r, "igual_a": q} for r, q in repetidos.items()],
         "desempacados": desempacados,
         "rar_omitidos": rar_omitidos,
@@ -195,6 +201,8 @@ def imprimir(informe: dict) -> int:
     print(f"Entregas en {informe['carpeta']}")
     print(_contexto.describir(informe["contexto"]) + "\n")
 
+    if informe.get("repetidos_en_lista"):
+        print(f"⚠ {aviso_repetidos(informe['repetidos_en_lista'])}\n")
     if informe.get("desempacados"):
         print(f"Abrí los .rar: {', '.join(informe['desempacados'])}\n")
     for o in informe.get("rar_omitidos", []):

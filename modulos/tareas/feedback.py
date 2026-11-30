@@ -47,7 +47,7 @@ from modulos.mail.vista import mostrar_correo
 from modulos.progreso import avanzar
 
 from . import config, storage
-from .corregir import _cargar_template_feedback, armar_correo, mandar_feedback
+from .corregir import _cargar_template_feedback, armar_correo, mandar_feedback, preguntas_enviadas
 from .escala import validar_nota
 
 POR_MANDAR, ENVIADA, ANTERIOR = "por mandar", "enviada", "anterior"
@@ -138,12 +138,24 @@ def _al_dia_con_el_log(tarea: str, filas: list[dict], historia: dict, dry_run: b
     """
     cambio = False
     pendientes = []
+    # Un correo en dos filas recibe su corrección una vez: la de la fila que
+    # corregir dejó pendiente o, si no, la de la pregunta que se le envió.
+    _, repetidas = storage.una_por_correo(filas, ("feedback_pendiente", "message_id"))
+    sobran = {id(f) for f in repetidas}
     for fila in filas:
         correo = (fila.get("alumno_correo") or "").strip().lower()
         if not correo:
             continue
         h = historia.get(correo, {})
         en_csv = bool((fila.get("feedback_pendiente") or "").strip())
+        if id(fila) in sobran:
+            if h.get("estado") == ENVIADA and en_csv:
+                fila["feedback_pendiente"] = ""
+                cambio = True
+            elif h.get("estado") == POR_MANDAR or en_csv:
+                print(f"  ⊘ {fila['alumno_nombre']:30s}: {correo} tiene otra fila en feedback_{tarea}.csv; "
+                      "recibe su corrección una vez, con esa")
+            continue
         if h.get("estado") == POR_MANDAR:
             if not en_csv:
                 fila.update(_desde_correccion(h["correccion"]))
@@ -190,6 +202,7 @@ def main(tarea: str, dry_run: bool = False, solo: set[str] | None = None,
 
     template = _cargar_template_feedback()
     respuestas = _respuestas(tarea)
+    envios = preguntas_enviadas(tarea)
     print(f"{len(filas)} corrección(es) de {tarea} por mandar.")
     print("--- DRY RUN (no se envía nada) ---\n" if dry_run else "--- ENVIANDO ---\n")
 
@@ -207,7 +220,8 @@ def main(tarea: str, dry_run: bool = False, solo: set[str] | None = None,
             continue
 
         if dry_run:
-            asunto, _, cuerpo = armar_correo(template, fila, nota, comentario, respuestas.get(correo, ""))
+            asunto, _, cuerpo = armar_correo(template, fila, nota, comentario, respuestas.get(correo, ""),
+                                             envios.get(correo))
             mostrar_correo(correo, asunto, cuerpo, nombre=nombre)
             continue
 
@@ -225,7 +239,8 @@ def main(tarea: str, dry_run: bool = False, solo: set[str] | None = None,
         try:
             mandar_feedback(tarea, fila, nota, comentario, template,
                             respuesta=respuestas.get(correo, ""), modelo=origen.get("Modelo") or config.MODELO,
-                            versiones_base=origen.get("Versiones") or "", detalle=detalle)
+                            versiones_base=origen.get("Versiones") or "", detalle=detalle,
+                            envio=envios.get(correo))
         except Exception as e:  # noqa: BLE001
             print(f"  ✗ {nombre:30s}: no se pudo enviar ({e}). Sigue pendiente.")
             continue

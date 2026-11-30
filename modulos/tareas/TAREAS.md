@@ -63,6 +63,14 @@ registra el evento `evaluacion` (Message-ID, nota y comentario enviados; en
 `Detalle`, quién lo revisó y qué cambió) y recién entonces la nota. La marca
 de IA y la justificación nunca van al correo del alumno.
 
+El correo con la corrección responde al de la pregunta (`In-Reply-To` y
+`References`) con el mismo asunto y «Re: », para que quede en el hilo de la
+pregunta y la respuesta. El Message-ID sale del último `envio` del log, que
+no se pierde si `feedback_<T>.csv` no se guardó; si el log no lo tiene, de la
+columna `message_id`. Tras una segunda oportunidad responde a esa pregunta,
+con su asunto. Sin ninguno de los dos sale aparte, como «Revisión de tu
+respuesta».
+
 `feedback` decide con el log quién espera su correo (la última `correccion`
 sin `evaluacion` posterior), porque `feedback_<T>.csv` lo escriben también la
 página y puede quedar atrasado: no reenvía lo que el log dice que salió y copia
@@ -86,6 +94,14 @@ El correo de quien no calzó con la lista de alumnos se elige en el chequeo de
 la página y queda en `entregas/<T>/correos_<T>.csv`; generar y enviar lo leen
 de ahí. El chequeo también avisa a quien aparece en dos entregas, que recibe
 una sola pregunta.
+
+Un correo repetido en `alumnos.csv` cuenta una vez, con la última fila, como
+en Tests: el chequeo y generar lo avisan, el roster no lo cuenta dos veces y
+el nombre incompleto de la tabla de roles calza con esa persona (antes
+calzaba con «dos» y quedaba sin correo). Si igual quedan dos filas de
+`feedback_<T>.csv` con el mismo correo, el alumno recibe una pregunta
+(`enviar`), se toma una respuesta (`recolectar`), se corrige una vez con la
+fila de la pregunta que salió (`corregir`) y le llega un feedback (`feedback`).
 
 Quien ya tiene su fila en `feedback_<T>.csv` con un correo (por ejemplo, porque
 se emparejó a mano ahí) no sale sin correo: el chequeo toma ese correo y dice

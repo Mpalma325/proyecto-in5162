@@ -63,6 +63,14 @@ for (const [texto, html] of Object.entries(esperado.enunciados || {})) {
     `${JSON.stringify(P.enunciadoHtml(texto))} vs ${JSON.stringify(html)}`);
 }
 
+// Nombre, tema, fecha y motivo van como texto: lo mismo que texto_html() de modulos/mail/envio.py.
+const C = await import(new URL("../public/comun.js", import.meta.url));
+check("web.py manda los textos de texto_html", Object.keys(esperado.textos || {}).length > 0);
+for (const [texto, html] of Object.entries(esperado.textos || {})) {
+  check(`el dato ${JSON.stringify(texto)} sale igual que en texto_html`, C.textoHtml(texto) === html,
+    `${JSON.stringify(C.textoHtml(texto))} vs ${JSON.stringify(html)}`);
+}
+
 // Editar una semana cambia esa fila y nada más.
 const n = esperado.semanas.find((x) => !esperado.sin_tratamiento.includes(x));
 const s = P.leerSemana(datos, n);

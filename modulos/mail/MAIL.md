@@ -42,6 +42,13 @@ hilo. Devuelve el Message-ID, que hay que guardar para reconocer la respuesta.
 Si las credenciales traen `nombre` (`NOMBRE_REMITENTE` en config), el `From`
 lleva ese nombre, codificado con `formataddr`; vacío, va la dirección sola.
 
+En un correo HTML, lo que escribe el docente o viene de alumnos.csv (nombre,
+tema, fecha, título, motivo de un ajuste) entra con `mail.texto_html(valor)`:
+«x<y» se ve como se escribió y no abre una etiqueta. Lo que escribe el modelo
+(`{EVALUACION}`) ya es HTML y entra tal cual. Las vistas previas de la página
+usan su gemela, `textoHtml` de `web/public/comun.js`. Los correos de Tareas son
+texto plano y no lo necesitan.
+
 ### Leer
 
 Dos formas, según cómo se envió:

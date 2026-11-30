@@ -12,7 +12,7 @@
 
 import {
   api, avisoApagado, caja, confirmar, el, esOscuro, evaluacionDeTexto, modulosActivos, navegacion, normalizar,
-  pedirTrabajo, respuestaLegible, seguirTrabajo, vistaCorreo,
+  pedirTrabajo, respuestaLegible, seguirTrabajo, textoHtml, vistaCorreo,
 } from "./comun.js";
 import { listaDeAjustes } from "./ajustes.js";
 import { descargar, exportarCsv, leerCsv } from "./csv.js";
@@ -218,7 +218,8 @@ function correoEvaluacion(c) {
     asunto: semana ? `Re: ${asuntoDe(semana)}` : "",
     para: c.Correo, nombre: c.Nombre, html: true,
     // Con función: como texto de reemplazo, un "$&" o "$'" de la evaluación se interpretaría.
-    cuerpo: plantilla ? plantilla.replaceAll("{NOMBRE}", () => nombre).replaceAll("{EVALUACION}", () => evaluacion)
+    cuerpo: plantilla ? plantilla.replaceAll("{NOMBRE}", () => textoHtml(nombre))
+      .replaceAll("{EVALUACION}", () => evaluacion)
       : html ? evaluacion : evaluacionDeTexto(evaluacion, estado.escala),
   }, {
     aviso: plantilla ? "Rearmado con la plantilla actual del correo: el saludo o el pie pueden diferir de lo enviado."

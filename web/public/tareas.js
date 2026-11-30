@@ -392,11 +392,16 @@ function selectorTarea() {
 const kpi = (etiqueta, valor) => el("div", { class: "kpi" },
   el("div", { class: "etiqueta" }, etiqueta), el("div", { class: "valor" }, valor));
 
-/** La lista de alumnos, [nombre, correo] por nombre, para elegir a mano un correo. */
+/**
+ * La lista de alumnos, [nombre, correo] por nombre, para elegir a mano un
+ * correo. Un correo repetido aparece una vez, con la última fila, como lo lee
+ * el Python (modulos/tareas/alumnos.py, una_por_correo).
+ */
 async function leerRoster() {
   const { columnas, filas } = leerCsv(await leerTexto("alumnos.csv"));
   const [iN, iC] = ["Nombre", "Correo"].map((c) => columnas.indexOf(c));
-  return filas.map((f) => [enCsv(f[iN]), enCsv(f[iC]).toLowerCase()]).filter(([, c]) => c.includes("@"))
+  const porCorreo = new Map(filas.map((f) => [enCsv(f[iC]).toLowerCase(), enCsv(f[iN])]));
+  return [...porCorreo].map(([c, n]) => [n, c]).filter(([, c]) => c.includes("@"))
     .sort((a, b) => a[0].localeCompare(b[0], "es"));
 }
 
@@ -571,6 +576,8 @@ function dibujarChequeo(informe, destino, cuando, roster = []) {
     lineaContexto(informe.contexto),
     informe.desempacados?.length ? caja("info", `Se abrieron los .rar: ${informe.desempacados.join(", ")}.`) : null,
     ...(informe.rar_omitidos || []).map((o) => caja("aviso", o)),
+    informe.repetidos_en_lista?.length ? caja("aviso", "Correo repetido en la lista de alumnos, cuenta una vez "
+      + `(vale la última fila): ${informe.repetidos_en_lista.join(", ")}.`) : null,
     el("div", { class: "kpis", style: "grid-template-columns: repeat(3, 1fr)" },
       kpi("Preguntas que se generarían", aGenerar), kpi("Sin correo, a resolver", sinCorreo),
       kpi("Grupos que se saltarían", grupos.length - activos.length)),

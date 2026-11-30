@@ -7,6 +7,7 @@ False por defecto, que es como lo llamaba tareas; tests siempre lo pasa en True
 de forma explícita.
 """
 
+import html
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -14,6 +15,17 @@ from email.utils import formataddr, make_msgid
 
 from . import credenciales
 from .vista import en_motor, mostrar_correo
+
+
+def texto_html(valor) -> str:
+    """Un dato del docente o del alumno (nombre, tema, fecha, motivo) dentro de un correo HTML.
+
+    Se ve como se escribió: «x<y» no abre una etiqueta que se coma el resto y
+    «a&b» no se lee como una entidad. Las comillas quedan como están, porque
+    estos datos van en el texto y no dentro de un atributo. La página hace lo
+    mismo en sus vistas previas (textoHtml en web/public/comun.js).
+    """
+    return html.escape(str(valor), quote=False)
 
 
 def remitente_visible(c: dict) -> tuple[str, str]:

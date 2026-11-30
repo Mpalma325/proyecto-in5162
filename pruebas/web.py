@@ -206,6 +206,50 @@ if shutil.which("node"):
     esperado = [["Nombre", "Correo"], [["Ana Pérez Muñoz", "ana.prueba@correo.test"]], ";"]
     check("un CSV de Excel subido desde la página (UTF-8 con BOM o cp1252) conserva tildes y ñ",
           leidos == [esperado, esperado], (r.stderr or r.stdout)[:300])
+    # Encabezados con espacios o con el BOM pegado: la página los lee como el
+    # Python (modulos/datos/_csv.py, lector), y guardar no los toca. Las mismas
+    # variantes que pruebas/esquema_nuevo.py, 12b.
+    from modulos.datos import _csv as _csv_datos
+    fila_ana = "Ana Pérez Muñoz;ana.prueba@correo.test\r\n"
+    variantes = {
+        "« Correo », con espacios": ("Nombre ; Correo \r\n" + fila_ana).encode("utf-8"),
+        "« Correo», en cp1252": ("Nombre; Correo\r\n" + fila_ana).encode("cp1252"),
+        "BOM y espacio antes de Nombre": (" Nombre;Correo\r\n" + fila_ana).encode("utf-8-sig"),
+        "BOM de UTF-8 en un archivo cp1252": b"\xef\xbb\xbf" + ("Nombre;Correo\r\n" + fila_ana).encode("cp1252"),
+        "dos BOM seguidos": ("﻿Nombre;Correo\r\n" + fila_ana).encode("utf-8-sig"),
+        "« Correo» entre comillas": ('"Nombre";" Correo"\r\n' + fila_ana).encode("utf-8"),
+    }
+    import tempfile as _tempfile_csv
+    with _tempfile_csv.TemporaryDirectory() as _tmp_csv:
+        en_python = {}
+        for nombre, contenido in variantes.items():
+            ruta = Path(_tmp_csv) / "alumnos.csv"
+            ruta.write_bytes(contenido)
+            en_python[nombre] = _csv_datos.lector(ruta).fieldnames
+    codigo = ("const m = await import(process.argv[1]);"
+              "const casos = JSON.parse(process.argv[2]);"
+              "const salida = {};"
+              "for (const [nombre, hex] of Object.entries(casos)) {"
+              "  const texto = m.textoDeArchivo(Buffer.from(hex, 'hex'));"
+              "  const d = m.leerCsv(texto);"
+              "  const otra = { ...d, columnas: [...d.columnas, 'Grupo'], filas: d.filas.map((f) => [...f, 'x']) };"
+              "  salida[nombre] = { columnas: d.columnas, correo: d.filas[0][d.columnas.indexOf('Correo')],"
+              "    igual: m.escribirCsv(d) === texto, agregada: m.escribirCsv(otra).split(/\\r?\\n/)[0] }; }"
+              "console.log(JSON.stringify(salida));")
+    r = subprocess.run(["node", "--input-type=module", "-e", codigo, csv_js,
+                        json.dumps({n: c.hex() for n, c in variantes.items()})],
+                       capture_output=True, text=True, encoding="utf-8")
+    en_js = json.loads(r.stdout) if r.returncode == 0 else {}
+    for nombre, contenido in variantes.items():
+        js = en_js.get(nombre, {})
+        check(f"{nombre}: la página lee los encabezados como el Python y encuentra Correo",
+              js.get("columnas") == en_python[nombre] == ["Nombre", "Correo"]
+              and js.get("correo") == "ana.prueba@correo.test", (js, en_python[nombre], r.stderr[-300:]))
+        check(f"{nombre}: guardar sin tocar nada deja el archivo igual", js.get("igual") is True, js)
+    check("al agregar una columna, las que venían quedan como estaban escritas",
+          en_js.get("« Correo », con espacios", {}).get("agregada") == "Nombre ; Correo ;Grupo"
+          and en_js.get("« Correo» entre comillas", {}).get("agregada") == '"Nombre";" Correo";Grupo',
+          {n: v.get("agregada") for n, v in en_js.items()})
 else:
     print("  (sin node en el PATH: no se prueba csv.js)")
 
@@ -370,6 +414,7 @@ if shutil.which("node"):
     import io as _io
     import tempfile as _tempfile
 
+    from modulos.mail import texto_html as _texto_html
     from modulos.tests import enviar as _enviar
     from modulos.tests.preguntas import _parsear_fila
 
@@ -391,7 +436,9 @@ if shutil.which("node"):
               [comun, ("¿Qué resuelve un logit anidado?", "Correlación dentro del nido.")]),
         _fila("2", "Sin grupos", "", [("Una sola pregunta.", "Una pauta.")], []),
         # «x<y» pegado a una letra: como HTML se comía el resto del enunciado.
-        _fila("3", "Tres", "viernes", [("A", "a"), ("B si x<y & a>b", "b"), ("C <b>sin negrita</b>", "c")],
+        # Tema y fecha escritos por el docente, con «<», «&» y un «$&» que JS tomaría por patrón.
+        _fila("3", "Costos & <beneficios> $&", "viernes <10:15>",
+              [("A", "a"), ("B si x<y & a>b", "b"), ("C <b>sin negrita</b>", "c")],
               [("A", "a"), ("B si x<y & a>b", "b"), ("C <b>sin negrita</b>", "c")]),
         _fila("", "", "", [], []),
     ]
@@ -411,12 +458,22 @@ if shutil.which("node"):
           "B si x&lt;y &amp; a&gt;b" in correos["3"]["control"] and "C &lt;b&gt;sin negrita&lt;/b&gt;" in
           correos["3"]["control"] and "Explique, con un ejemplo:<br>\nla lealtad." in correos["1"]["control"],
           correos["3"]["control"][-300:])
+    check("el tema y la fecha del docente van como texto, igual que el enunciado",
+          'Videos de "Costos &amp; &lt;beneficios&gt; $&amp;". Entrega: <b>viernes &lt;10:15&gt;</b>.'
+          in correos["3"]["control"], correos["3"]["control"][:200])
+    _con_signos = {"Nombre": "Ana<b> Pérez", "Grupo": "control"}
+    _info_1 = _parsear_fila({c: filas[0].get(c, "") for c in columnas}, 1)
+    check("un nombre de alumnos.csv con «<» no abre una etiqueta en el saludo",
+          _enviar._construir_cuerpo(plantilla, _con_signos, _info_1).startswith("<p>Hola Ana&lt;b&gt;,</p>"),
+          _enviar._construir_cuerpo(plantilla, _con_signos, _info_1)[:60])
     # Lo que enviar.py hace con cada enunciado; la página tiene que hacer lo mismo.
     enunciados = {t: _enviar._enunciado_html(t) for t in
                   ("x<y", "a&b", "a&amp;b", "<b>negrita</b>", "Dos\nlíneas", "Excel\r\nWindows", "Mac\rantiguo",
                    'Con "comillas" y \'apóstrofos\'', "Sin nada raro.")}
     esperado = {"plantilla": plantilla, "semanas": [1, 2, 3], "sin_tratamiento": [2], "correos": correos,
-                "iguales": {"1": [True, False], "2": [True], "3": [True, True, True]}, "enunciados": enunciados}
+                "iguales": {"1": [True, False], "2": [True], "3": [True, True, True]}, "enunciados": enunciados,
+                "textos": {t: _texto_html(t) for t in ("x<y", "a&b", "a&amp;b", "<b>Ana</b>", 'Con "comillas"',
+                                                        "O'Higgins", "$& y $1", "", "Sin nada raro.")}}
 
     with _tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "preguntas.csv").write_text(buf.getvalue(), encoding="utf-8", newline="")
@@ -893,11 +950,19 @@ if shutil.which("node"):
     _plantilla = (RAIZ / "semestres" / "_template" / "tests_semanales" / "prompts" / "correo_correccion.md").read_text(
         encoding="utf-8")
     _cuerpos = [(None, _html, "Ana Pérez"), (_plantilla, "```html\n<p>x $& $1 {NOMBRE}</p>\n```", "Ana Pérez"),
-                (_plantilla, _html, ""), ("{NOMBRE}{EVALUACION}{NOMBRE}", "  <p>y</p>  ", "  Luis   Soto ")]
+                (_plantilla, _html, ""), ("{NOMBRE}{EVALUACION}{NOMBRE}", "  <p>y</p>  ", "  Luis   Soto "),
+                ("<p>Hola {NOMBRE}:</p>{EVALUACION}", "<p>z</p>", "<b>Luis</b>& Soto")]
     _avisos = [(_ajustar.AVISO_POR_DEFECTO, "Ana Pérez", "6,5", ""),
                ("Hola {NOMBRE}, {NOTA} por {MOTIVO} $1 {NOMBRE}", "Luis", "5,0", "la firma"),
-               ("{NOMBRE}", "", "4,0", "")]
-    _vigentes = [({"base": "t2"}, {"Timestamp": "t2"}), ({"base": "t1"}, {"Timestamp": "t2"}), (None, {"Timestamp": "t2"}),
+               ("{NOMBRE}", "", "4,0", ""),
+               ("<p>Hola {NOMBRE}: {NOTA}. {MOTIVO}</p>", "Ana<i> Pérez", "6,0", "x<y & a>b $& <b>sí</b>")]
+    check("el aviso de ajuste escribe el nombre y el motivo como texto",
+          _ajustar.cuerpo_aviso(*_avisos[-1]) == "<p>Hola Ana&lt;i&gt;: 6,0. x&lt;y &amp; a&gt;b $&amp; &lt;b&gt;sí&lt;/b&gt;</p>",
+          _ajustar.cuerpo_aviso(*_avisos[-1]))
+    check("la corrección (HTML del modelo) entra tal cual y el nombre, como texto",
+          _fb._construir_cuerpo_correccion(*_cuerpos[-1]) == "<p>Hola &lt;b&gt;Luis&lt;/b&gt;&amp;:</p><p>z</p>",
+          _fb._construir_cuerpo_correccion(*_cuerpos[-1]))
+    _vigentes =[({"base": "t2"}, {"Timestamp": "t2"}), ({"base": "t1"}, {"Timestamp": "t2"}), (None, {"Timestamp": "t2"}),
                  ({}, {"Timestamp": ""}), ({"estado": "enviar"}, {"Timestamp": ""}), ({"base": "t2"}, None)]
     _faltantes = [None, {"estado": "aprobada"}, {"estado": "enviar"}, {"estado": "enviar", "nota_legado": "6,5"},
                   {"estado": "enviar", "nota_legado": "6,5", "html_legado": " "},

@@ -38,6 +38,7 @@ from modulos.datos import candidatos as _candidatos
 from modulos.ia import versiones
 
 from . import config, storage
+from . import enviar as _enviar  # `enviar` es un parámetro de main()
 from .alumnos import nombre_de_pila
 from .escala import validar_nota
 from modulos.mail import enviar_correo
@@ -109,19 +110,41 @@ def _corregir_una(client: OpenAI, system_prompt: str, fila: dict) -> dict:
     return {**json.loads(resp.choices[0].message.content), "_tokens": (entrada, salida)}
 
 
-def encabezado_feedback(fila: dict) -> tuple[str, str | None]:
+def preguntas_enviadas(tarea: str) -> dict[str, dict]:
+    """Por correo, el último `envio` del log con Message-ID: la pregunta que el alumno respondió.
+
+    Se lee una vez por corrida y se pasa a `encabezado_feedback`: el log entero
+    por cada correo sería leerlo cientos de veces.
+    """
+    ultimos = {}
+    eventos = sorted(_datos.log.leer(flujo=_datos.TAREAS, item=tarea, evento="envio"),
+                     key=lambda e: _datos.log._instante(e.get("Timestamp")))
+    for e in eventos:
+        if (e.get("MessageId") or "").strip():
+            ultimos[(e.get("Correo") or "").strip().lower()] = e
+    return ultimos
+
+
+def encabezado_feedback(fila: dict, envio: dict | None = None) -> tuple[str, str | None]:
     """
     Asunto e In-Reply-To del correo con la corrección.
 
     Va como respuesta al correo de la pregunta, para que quede en el mismo hilo
     que la pregunta y la respuesta del alumno. Como correo aparte, con otro
-    asunto, en T2 de 2026-2 se creyó que no había salido. Sin message_id (la
-    pregunta nunca salió por correo) queda como antes.
+    asunto, en T2 de 2026-2 se creyó que no había salido.
+
+    El Message-ID sale del `envio` del log (`preguntas_enviadas`), que no se
+    pierde si el CSV de la tarea no alcanzó a guardarse; si el log no lo tiene,
+    del CSV. El asunto es el de esa pregunta con «Re: »: la de segunda
+    oportunidad lleva otro, y con el de la primera Gmail no lo juntaba. Sin
+    Message-ID (la pregunta nunca salió por correo) queda como antes.
     """
-    message_id = (fila.get("message_id") or "").strip()
+    envio = envio or {}
+    message_id = (envio.get("MessageId") or "").strip() or (fila.get("message_id") or "").strip()
     if not message_id:
         return f"Revisión de tu respuesta — {config.CURSO} {fila['tarea']}", None
-    return f"Re: Pregunta de comprensión — {config.CURSO} {fila['tarea']}", message_id
+    segunda = (envio.get("Detalle") or "").strip() == _enviar.SEGUNDA_OPORTUNIDAD
+    return f"Re: {_enviar.asunto_pregunta(fila['tarea'], segunda)}", message_id
 
 
 def _cargar_template_feedback() -> str:
@@ -141,16 +164,19 @@ def _construir_cuerpo_feedback(template: str, fila: dict) -> str:
 
 
 def armar_correo(template: str, fila: dict, nota, comentario: str,
-                 respuesta: str) -> tuple[str, str | None, str]:
-    """Asunto, In-Reply-To y cuerpo del correo con la corrección."""
-    asunto, en_hilo = encabezado_feedback(fila)
+                 respuesta: str, envio: dict | None = None) -> tuple[str, str | None, str]:
+    """Asunto, In-Reply-To y cuerpo del correo con la corrección.
+
+    `envio`: el de `preguntas_enviadas` para este alumno, si lo hay."""
+    asunto, en_hilo = encabezado_feedback(fila, envio)
     cuerpo = _construir_cuerpo_feedback(template, {**fila, "respuesta": respuesta,
                                                    "nota": nota, "comentario": comentario})
     return asunto, en_hilo, cuerpo
 
 
 def mandar_feedback(tarea: str, fila: dict, nota, comentario: str, template: str, *,
-                    respuesta: str, modelo: str, versiones_base: str, detalle: str) -> str:
+                    respuesta: str, modelo: str, versiones_base: str, detalle: str,
+                    envio: dict | None = None) -> str:
     """Manda el correo con la corrección y, solo si salió, lo registra.
 
     Primero el evento `evaluacion` en el log (con el Message-ID, la nota y el
@@ -162,7 +188,7 @@ def mandar_feedback(tarea: str, fila: dict, nota, comentario: str, template: str
     Lo usan corregir (envío automático) y feedback.py (después de la revisión).
     """
     correo = fila["alumno_correo"].strip().lower()
-    asunto, en_hilo, cuerpo = armar_correo(template, fila, nota, comentario, respuesta)
+    asunto, en_hilo, cuerpo = armar_correo(template, fila, nota, comentario, respuesta, envio)
     message_id = enviar_correo(correo, asunto, cuerpo, in_reply_to=en_hilo)
     plantilla = ("" if "correo_feedback.md@" in (versiones_base or "")
                  else versiones.anotar(config.PROMPTS / "correo_feedback.md", template))
@@ -212,6 +238,12 @@ def main(tarea: str, dry_run: bool = False, enviar: bool = True,
         if respuestas.get(f.get("alumno_correo", "").strip().lower())
         and not _datos.notas.ya_corregido(f.get("alumno_correo", ""), _datos.TAREAS, tarea)
     ]
+    # Con dos filas para el mismo correo, se corregía dos veces la misma respuesta
+    # y le llegaban dos correos. Vale la fila de la pregunta que se le envió.
+    pendientes, repetidas = storage.una_por_correo(pendientes)
+    for f in repetidas:
+        print(f"  ⊘ {f['alumno_nombre']:30s}: {f['alumno_correo'].strip().lower()} tiene otra fila en "
+              f"feedback_{tarea}.csv; se corrige una vez, con la pregunta que se le envió")
     # Cuándo respondió, según el correo (notas.csv), no cuándo se recolectó.
     for f in pendientes:
         correo = f["alumno_correo"].strip().lower()
@@ -248,6 +280,7 @@ def main(tarea: str, dry_run: bool = False, enviar: bool = True,
 
     system_prompt = _cargar_prompt_correccion()
     template_feedback = _cargar_template_feedback()
+    envios = preguntas_enviadas(tarea) if enviar and not dry_run else {}
     client = None if dry_run else OpenAI(api_key=config.cargar_api_key())
 
     print(f"Corrigiendo {len(pendientes)} respuesta(s)...\n")
@@ -304,7 +337,7 @@ def main(tarea: str, dry_run: bool = False, enviar: bool = True,
         try:
             mandar_feedback(tarea, fila, nota, comentario, template_feedback,
                             respuesta=fila_con_respuesta["respuesta"], modelo=config.MODELO,
-                            versiones_base=base_versiones, detalle="auto")
+                            versiones_base=base_versiones, detalle="auto", envio=envios.get(correo))
             print(f"     ✉ feedback enviado a {correo}")
         except Exception as e:
             print(f"     ✗ error enviando feedback: {e}. La corrección queda por revisar; "
