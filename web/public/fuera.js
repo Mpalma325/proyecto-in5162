@@ -127,8 +127,8 @@ export function panelFuera({ semestre, instancia, nombre, argumentos, alRevisar 
     const botonRevisar = (texto, clase) => el("button", { class: clase, type: "button", onclick: revisar }, texto);
     if (!datos) {
       nodo.replaceChildren(titulo,
-        el("p", { class: "nota-pie" }, `Las respuestas a ${nombre} que no calzaron con ningún alumno o que alguien `
-          + "abrió en Gmail antes de evaluar. Aparecen al evaluar o simular, o al revisar el buzón."),
+        el("p", { class: "nota-pie" }, `Respuestas a ${nombre} que no calzaron con un alumno o que alguien abrió `
+          + "en Gmail antes de evaluar."),
         el("div", { class: "acciones" }, botonRevisar("Revisar el buzón", "secundario")));
       return;
     }
@@ -206,8 +206,8 @@ export function panelFuera({ semestre, instancia, nombre, argumentos, alRevisar 
       }
     });
     partes.push(
-      el("p", { class: "nota-pie" }, "Lo asignado entra en la próxima evaluación, aunque esté leído en Gmail. "
-        + "Una leída sin asignar no se evalúa sola."),
+      el("p", { class: "nota-pie" }, "Lo asignado entra en la próxima evaluación. Lo leído en Gmail sin asignar "
+        + "no se evalúa."),
       ...filas, el("div", { class: "acciones" }, guardar), mensaje);
     nodo.replaceChildren(...partes.filter(Boolean));
   }

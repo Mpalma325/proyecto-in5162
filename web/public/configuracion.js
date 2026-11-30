@@ -86,8 +86,8 @@ export async function cargarConfiguracion(semestre) {
 
 /** Lo que pasa con una corrección según el modo, dicho para el docente. */
 export const describirModo = (modo) => (modo === AUTO
-  ? "cada corrección se le manda al alumno apenas queda lista"
-  : "las correcciones esperan en Tests › Revisar y el alumno no recibe nada hasta que se aprueban");
+  ? "cada corrección sale al alumno apenas queda lista"
+  : "las correcciones esperan en Tests › Revisar hasta que se aprueban");
 
 // ---------------------------------------------------------------- el interruptor de cada instancia
 
@@ -95,5 +95,5 @@ export const describirModo = (modo) => (modo === AUTO
 export const ROTULO_REVISION = "Revisar las correcciones antes de enviarlas";
 
 /** Lo que pasa en cada posición del interruptor, en una línea. */
-export const AYUDA_REVISION = "Encendido: cada corrección espera en Tests › Revisar hasta que la apruebes. "
-  + "Apagado: el alumno la recibe por correo apenas queda lista.";
+export const AYUDA_REVISION = "Encendido: cada corrección espera tu aprobación en Tests › Revisar. "
+  + "Apagado: sale apenas queda lista.";

@@ -36,11 +36,10 @@ import { cierreDelHorario, envioDelHorario, textoHorario } from "./horario.js";
 export function textoAlCierre(modo, cuando) {
   if (modo === AUTO) return `se evalúa ${cuando}, al cierre, con el feedback por correo.`;
   if (modo === REVISAR) {
-    return `se corrige ${cuando}, al cierre; las correcciones quedan esperando tu revisión en Tests › Revisar y el `
-      + "feedback no sale hasta que lo apruebes.";
+    return `se corrige ${cuando}, al cierre, y queda esperando tu revisión en Tests › Revisar.`;
   }
-  return `se corrige ${cuando}, al cierre; el feedback sale solo o espera tu revisión, según lo que diga `
-    + "«Revisar las correcciones antes de enviarlas» en esta instancia.";
+  return `se corrige ${cuando}, al cierre; el feedback sale solo o espera tu revisión, según el interruptor `
+    + "de la instancia.";
 }
 
 export const RUTA = "tests_semanales/data/preguntas.csv";
@@ -683,10 +682,9 @@ export function conRevision(datos, numero, modo) {
 export function textoCambioRevision(nombre, modo, esperando = 0) {
   if (modo !== AUTO) return null;
   const quedan = esperando === 1 ? "Queda 1 corrección esperando" : `Quedan ${esperando} correcciones esperando`;
-  return `Desde la próxima corrección de ${nombre}, el alumno recibe el feedback por correo apenas queda listo, sin que lo `
-    + "veas antes."
+  return `Desde la próxima corrección de ${nombre}, el alumno recibe el feedback por correo apenas queda listo.`
     + (esperando > 0 ? `\n\n${quedan} en Tests › Revisar. ${esperando === 1 ? "Esa no sale sola" : "Esas no salen solas"}: `
-      + "apruébalas y envíalas desde ahí (está «Aprobar todas»)." : "")
+      + "envíalas desde ahí («Aprobar todas»)." : "")
     + "\n\n¿Dejar de revisar antes de enviar?";
 }
 
@@ -878,8 +876,7 @@ export function cambiosProhibidos(antes, despues, enviados) {
     const d = columnaId(despues) === "Instancia" ? leerSemana(despues, n) : null;
     if (!d) { problemas.push(`${nombreDe(a)} ya se envió: no se puede quitar.`); continue; }
     if (nombreDe(d) !== nombreDe(a) || d.tema.trim() !== a.tema.trim()) {
-      problemas.push(`${nombreDe(a)} ya se envió: su tipo, número y tema quedan fijos, porque el asunto del feedback y `
-        + "el reconocimiento de las respuestas dependen de ellos.");
+      problemas.push(`${nombreDe(a)} ya se envió: su tipo, número y tema ya no se pueden cambiar.`);
     }
     if (d.estado === "borrador" && a.estado !== "borrador") problemas.push(`${nombreDe(a)} ya se envió: no puede volver a borrador.`);
   }
@@ -1119,7 +1116,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       mensaje.replaceChildren(caja("aviso", `No pude guardar las fechas: ${e.message}`));
       return;
     }
-    tras(`Fechas del horario en ${enLista(llenadas)}. Revísalas antes de confirmar: no se programa nada hasta entonces.`);
+    tras(`Fechas del horario en ${enLista(llenadas)}. Revísalas antes de confirmar.`);
   }
 
   // ------------------------------------------------ una variante: enunciado y pauta
@@ -1284,7 +1281,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     if (cambiaCierre) {
       try {
         await reprogramarCierre(borrador, sitio);
-        mensaje.replaceChildren(caja("exito", `${nombreDe(borrador)} guardada. La evaluación quedó programada para `
+        mensaje.replaceChildren(caja("exito", `${nombreDe(borrador)} guardada. Se evalúa `
           + `${textoProgramado(new Date(borrador.cierre))}, el nuevo cierre.`));
       } catch (e) {
         mensaje.replaceChildren(caja("aviso", `Se guardó el cierre nuevo, pero no pude reprogramar la evaluación: `
@@ -1306,15 +1303,15 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     if (!await confirmar(`Vas a confirmar ${nombreDe(s)}: la pregunta ${sale} a los alumnos que no la tienen, y `
       + `${textoAlCierre(modo, textoProgramado(new Date(s.cierre)))} Son correos reales.`
       + `${avisosAntes.length ? `\n\nOjo: ${avisosAntes.join(" ")}` : ""}`
-      + `\n\n${enviarAhora ? "" : "Hasta el envío puedes volverla a borrador, y eso anula lo programado. "}¿Confirmas?`,
+      + `\n\n${enviarAhora ? "" : "Hasta el envío puedes volverla a borrador. "}¿Confirmas?`,
     enviarAhora ? "Confirmar y enviar ahora" : "Confirmar", "real")) return;
     // «Ahora» es al aceptar el diálogo: el Worker no programa nada que haya pasado hace más de un minuto.
     if (enviarAhora) s.envio = isoAhora();
     let guardo = false;
     try {
       await confirmarInstancia(s, { ...sitio, guardar: async (...a) => { await sitio.guardar(...a); guardo = true; } });
-      tras(`${nombreDe(s)} quedó confirmada. La pregunta ${sale} y la evaluación queda programada para `
-        + `${textoProgramado(new Date(s.cierre))}. Lo programado se ve en «Últimos trabajos» de Tests.`);
+      tras(`${nombreDe(s)} quedó confirmada. La pregunta ${sale} y se evalúa `
+        + `${textoProgramado(new Date(s.cierre))}.`);
       if (alGuardar) await alGuardar(mensaje);
     } catch (e) {
       // Si alcanzó a guardar, el archivo la tiene en borrador con lo editado; si
@@ -1326,13 +1323,13 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
 
   async function volverElegida() {
     if (hayCambios()) { mensaje.replaceChildren(caja("aviso", "Guarda o descarta los cambios antes.")); return; }
-    if (!await confirmar(`¿Volver ${nombreDe(borrador)} a borrador? Se anulan el envío y la evaluación programados, `
-      + "y no sale nada hasta que la confirmes de nuevo.", "Volver a borrador", "peligro")) return;
+    if (!await confirmar(`¿Volver ${nombreDe(borrador)} a borrador? Se anulan el envío y la evaluación programados.`,
+      "Volver a borrador", "peligro")) return;
     try {
       const r = await volverABorrador(borrador, { ...sitio, enviados: enviadosDe(actual) });
       tras(r.fallaron.length
-        ? `Volvió a borrador, pero no pude anular ${r.fallaron.length} trabajo(s) programado(s); igual no mandan `
-          + "nada mientras esté en borrador. Anúlalos en «Últimos trabajos» de Tests."
+        ? `Volvió a borrador, pero no pude anular ${r.fallaron.length} trabajo(s) programado(s). No mandan nada `
+          + "mientras esté en borrador; anúlalos en «Últimos trabajos» de Tests."
         : `${nombreDe(borrador)} volvió a borrador${r.cancelados ? ` y se anularon ${r.cancelados} trabajo(s) programado(s)` : ""}.`,
       r.fallaron.length ? "aviso" : "exito");
     } catch (e) {
@@ -1341,7 +1338,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   }
 
   async function eliminarElegida() {
-    if (!await confirmar(`¿Eliminar ${nombreDe(borrador)}? Es un borrador que no se ha enviado; se pierden sus preguntas.`,
+    if (!await confirmar(`¿Eliminar ${nombreDe(borrador)}? Se pierden sus preguntas.`,
       "Eliminar", "peligro")) return;
     const nombre = nombreDe(borrador);
     try {
@@ -1383,7 +1380,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     const pintarNotaCierre = () => {
       notaCierre.textContent = lleno(borrador.cierre)
         ? `El alumno lee: «La fecha de entrega es: ${textoFecha(borrador.cierre)}».`
-        : "Es la fecha de entrega que lee el alumno, y la hora en que se evalúa.";
+        : "La fecha de entrega que lee el alumno y la hora en que se evalúa.";
     };
     pintarNotaCierre();
     const cierre = fechaHora(borrador.cierre, (v) => { borrador.cierre = v; pintarNotaCierre(); }, true);
@@ -1392,8 +1389,8 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
         el("span", { class: "nota-campo" }, enBorrador ? `Se llamará ${nombreDe(borrador)}.` : "Fijo desde que se confirmó.")),
       el("label", { class: "campo" }, "Envío (hora de Santiago)", envio,
         enBorrador
-          ? (horario ? el("span", { class: "nota-campo" }, `Según el horario del semestre, ${textoHorario(horario)}. `
-            + "Cambiarlo aquí vale solo para esta instancia.") : null)
+          ? (horario ? el("span", { class: "nota-campo" }, `Horario del semestre: ${textoHorario(horario)}. `
+            + "Lo que cambies aquí vale solo para esta instancia.") : null)
           : el("span", { class: "nota-campo" }, enviados ? "Ya salió." : "Para cambiarlo, vuelve a borrador.")),
       el("label", { class: "campo" }, "Cierre (hora de Santiago)", cierre, notaCierre),
     ];
@@ -1422,19 +1419,17 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
         el("button", { class: "secundario", type: "button", onclick: () => confirmarElegida({ enviarAhora: true }) },
           "Confirmar y enviar ahora"),
         enviados ? null : el("button", { class: "enlace peligro", type: "button", onclick: eliminarElegida }, "Eliminar"),
-        el("p", { class: "nota-pie" }, "En borrador se puede editar y simular el envío, pero no sale nada. Al confirmar "
-          + "se programan el envío y la evaluación."));
+        el("p", { class: "nota-pie" }, "En borrador no sale nada. Al confirmar se programan el envío y la evaluación."));
     }
     if (!enviados) {
       return el("div", { class: "acciones acciones-instancia" },
         el("button", { class: "secundario", type: "button", onclick: volverElegida }, "Volver a borrador"),
-        el("p", { class: "nota-pie" }, `Confirmada: la pregunta sale ${textoProgramado(new Date(borrador.envio))} y se `
-          + `evalúa ${textoProgramado(new Date(borrador.cierre))}. Si cambias el cierre, la evaluación se programa de nuevo.`));
+        el("p", { class: "nota-pie" }, `Confirmada: sale ${textoProgramado(new Date(borrador.envio))} y se `
+          + `evalúa ${textoProgramado(new Date(borrador.cierre))}. Cambiar el cierre reprograma la evaluación.`));
     }
-    return el("p", { class: "nota-pie congelado" }, `Ya se envió a ${enviados} alumnos. El nombre y el tema quedan fijos, `
-      + "porque el asunto del feedback y el reconocimiento de las respuestas dependen de ellos. Los demás cambios no "
-      + "les llegan a quienes ya la recibieron, pero la pauta sí cuenta al corregir. Si cambias el cierre, la "
-      + "evaluación se programa de nuevo.");
+    return el("p", { class: "nota-pie congelado" }, `Ya se envió a ${enviados} alumnos. El nombre y el tema quedan fijos. `
+      + "Los cambios no les llegan a quienes ya la recibieron, pero la pauta sí cuenta al corregir. Cambiar el cierre "
+      + "reprograma la evaluación.");
   }
 
   function panelSemana() {
@@ -1470,7 +1465,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
         : el("div", { class: "campos-semana campos-instancia" }, el("label", { class: "campo" }, "Tema", tema),
           ...camposInstancia().filter(Boolean)),
       legado ? null : revisionInstancia(),
-      legado ? el("p", { class: "nota-pie" }, "Si la semana ya se envió, los cambios no se reenvían. La pauta sí cuenta al corregir.")
+      legado ? el("p", { class: "nota-pie" }, "Los cambios no se reenvían; la pauta sí cuenta al corregir.")
         : accionesInstancia(),
       el("h4", { class: "titulo-preguntas" }, `Preguntas (${borrador.preguntas.length})`),
       borrador.preguntas.map(tarjetaPregunta),
@@ -1511,7 +1506,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     if (guardado === null) etag = null;
     const faltan = columnasFaltantes(datos);
     if (faltan.length) {
-      raiz.replaceChildren(caja("aviso", `preguntas.csv no tiene las columnas que usa este editor (${faltan.join(", ")}). `
+      raiz.replaceChildren(caja("aviso", `A preguntas.csv le faltan columnas (${faltan.join(", ")}). `
         + "Edítalo desde «Tabla completa»."));
       return;
     }

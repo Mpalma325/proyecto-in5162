@@ -79,8 +79,7 @@ const PESTANAS = [
     botonPrueba: "Simular envío",
     botonReal: "Enviar preguntas",
     alerta: "Cada alumno pendiente recibe la pregunta por correo. No se puede deshacer.",
-    confirmar: (a) => `Vas a mandar la pregunta de ${mencion(idDe(a))} a todos los alumnos que no la tienen. `
-      + "Son correos reales.",
+    confirmar: (a) => `Vas a mandar la pregunta de ${mencion(idDe(a))} a quienes no la tienen. Son correos reales.`,
   },
   {
     id: "evaluar", titulo: "2 · Evaluar respuestas", flujo: "tests.evaluar",
@@ -88,28 +87,25 @@ const PESTANAS = [
     botonPrueba: "Simular evaluación",
     botonReal: (n) => (enRevision(n) ? "Corregir y dejar para revisión" : "Evaluar y mandar feedback"),
     alerta: (n) => (enRevision(n)
-      ? "Se llama al modelo y cada corrección queda esperando en Revisar. El alumno no recibe nada todavía, salvo "
-        + "el correo de duplicado si respondió dos veces."
-      : "Se llama al modelo, la nota queda guardada y cada alumno recibe su feedback por correo."),
+      ? "Corrige con IA y deja las correcciones en Revisar. Al alumno solo le llega el aviso de duplicado si respondió dos veces."
+      : "Corrige con IA, guarda la nota y manda el feedback a cada alumno."),
     confirmar: (a) => (enRevision(idDe(a))
-      ? `Vas a corregir las respuestas de ${mencion(idDe(a))}. Las correcciones quedan esperando tu revisión en `
-        + "Tests › Revisar: el alumno no recibe nada todavía, salvo el correo de duplicado a quien respondió dos veces."
-      : `Vas a evaluar las respuestas de ${mencion(idDe(a))} y mandarle el feedback a cada `
-        + "alumno. Son correos reales y la nota queda guardada."),
+      ? `Vas a corregir las respuestas de ${mencion(idDe(a))}. Quedan en Tests › Revisar; al alumno solo le llega `
+        + "el aviso de duplicado si respondió dos veces."
+      : `Vas a evaluar las respuestas de ${mencion(idDe(a))} y mandar el feedback a cada alumno. Son correos reales.`),
   },
   // Revisar no pide un trabajo al abrirla: muestra las correcciones (revision.js).
   { id: "revisar", titulo: "3 · Revisar", revisar: true },
   {
     id: "resumen", titulo: "4 · Resumen semana", flujo: "tests.resumen",
-    texto: () => `Resumen de ${legado() ? "la semana" : "la instancia"} para el equipo docente, a partir de las `
-      + "evaluaciones.",
+    texto: () => `Resumen de ${legado() ? "la semana" : "la instancia"} para el equipo docente.`,
     info: "Llama al modelo. No manda correos.",
     boton: "Generar resumen",
     descarga: (a) => `tests_semanales/data/resumen_semana_${idDe(a)}.txt`,
   },
   {
     id: "tutoria", titulo: "Responder dudas", flujo: "tests.tutoria", aparte: true,
-    texto: "Responde los correos de alumnos con dudas sobre su corrección. La nota no se modifica.",
+    texto: "Responde las dudas de los alumnos sobre su corrección. No cambia notas.",
     prueba: "Solo simular",
     botonPrueba: "Simular respuestas",
     botonReal: "Responder dudas",
@@ -192,7 +188,7 @@ function lineaEstado() {
   if (estadoCurso === undefined) return el("p", { class: "estado-curso" }, "Leyendo en qué va el curso…");
   if (!estadoCurso) {
     return el("p", { class: "estado-curso" },
-      "No pude leer en qué va el curso (notas.csv). Las pestañas funcionan igual.");
+      "No pude leer notas.csv. Las pestañas funcionan igual.");
   }
   const p = proximoPaso();
   if (!p?.paso) return el("p", { class: "estado-curso" }, textoSinPaso(estadoCurso));
@@ -202,7 +198,7 @@ function lineaEstado() {
     const evaluar = irEn("evaluar las respuestas", "evaluar", p.semana);
     return el("p", { class: "estado-curso" },
       el("strong", {}, `${nombre(p.semana)}: `), `enviada a ${s.enviados}${envio ? ` el ${envio}` : ""}. `,
-      !p.cuando ? ["No tiene fecha de entrega en preguntas.csv. Cuando corresponda, toca ", evaluar, "."]
+      !p.cuando ? ["Sin fecha de entrega; cuando corresponda, toca ", evaluar, "."]
         : p.ya ? [`La entrega cerró el ${fechaCorta(p.cuando)}; toca `, evaluar, "."]
           : [`La entrega cierra el ${fechaCorta(p.cuando)} (${enCuanto(p.cuando)}); después toca `, evaluar, "."]);
   }
@@ -303,16 +299,16 @@ function estadoParaPestana(id, n) {
   if (id === "enviar") {
     const cuando = diaMes(s.primerEnvio);
     if (s.enviados) {
-      return `${Mencion(n)} ya se envió a ${s.enviados}${cuando ? ` el ${cuando}` : ""}. Si la envías de nuevo, `
-        + "solo le llega a quien todavía no la tiene.";
+      return `${Mencion(n)} ya se envió a ${s.enviados}${cuando ? ` el ${cuando}` : ""}. Reenviarla solo le llega `
+        + "a quien no la tiene.";
     }
     if (info?.estado === "borrador") {
-      return `${Mencion(n)} está en borrador: puedes simular el envío, pero para mandarla de verdad hay que `
-        + "confirmarla en Configuración › Preguntas.";
+      return `${Mencion(n)} está en borrador: solo se puede simular. Para enviarla, confírmala en `
+        + "Configuración › Preguntas.";
     }
     if (info?.envio && new Date(info.envio) > new Date()) {
-      return `${Mencion(n)} está confirmada y sale sola el ${fechaCorta(new Date(info.envio))}. Enviarla ahora `
-        + "adelanta el envío; a la hora programada ya no le llega a nadie más.";
+      return `${Mencion(n)} sale sola el ${fechaCorta(new Date(info.envio))}. Enviarla ahora adelanta el envío `
+        + "(nadie la recibe dos veces).";
     }
     return `${Mencion(n)} todavía no se envía.`;
   }
@@ -320,18 +316,17 @@ function estadoParaPestana(id, n) {
     if (s.corregidas) {
       const partes = [s.evaluadas ? `${s.evaluadas} con nota` : "", s.porRevisar ? `${s.porRevisar} sin enviar` : "",
         s.descartadas ? `${s.descartadas} descartadas` : ""].filter(Boolean);
-      return `${Mencion(n)} ya tiene ${s.corregidas} respuestas corregidas (${partes.join(", ")}). Si la corres de `
-        + "nuevo, solo se corrigen las respuestas nuevas.";
+      return `${Mencion(n)}: ${s.corregidas} corregidas (${partes.join(", ")}). Otra corrida solo corrige las nuevas.`;
     }
-    if (!s.enviados) return `${Mencion(n)} todavía no se envía: no hay respuestas que evaluar.`;
+    if (!s.enviados) return `${Mencion(n)} todavía no se envía.`;
     if (fecha && fecha > new Date()) {
-      return `La entrega de ${mencion(n)} cierra el ${fechaCorta(fecha)} (${enCuanto(fecha)}). Si evalúas antes, `
-        + "las respuestas que lleguen después quedan para otra corrida."
+      return `La entrega de ${mencion(n)} cierra el ${fechaCorta(fecha)} (${enCuanto(fecha)}). Lo que llegue `
+        + "después de evaluar queda para otra corrida."
         + (info?.estado !== "confirmada" ? "" : enRevision(n)
-          ? " Al cierre se corrige sola y las correcciones quedan esperando en Revisar."
+          ? " Al cierre se corrige sola y queda en Revisar."
           : " Al cierre se evalúa sola.");
     }
-    if (!fecha && !texto) return `${Mencion(n)} no tiene fecha de entrega en preguntas.csv: evalúa cuando corresponda.`;
+    if (!fecha && !texto) return `${Mencion(n)} no tiene fecha de entrega: evalúa cuando corresponda.`;
     return `La entrega de ${mencion(n)} ya cerró${fecha ? ` (${fechaCorta(fecha)})` : ` (${texto})`}.`;
   }
   if (id === "resumen") {
@@ -355,8 +350,8 @@ function descarga(t) {
     return elegirCandidatos({
       semestre: t.semestre, ruta: `tests_semanales/cache/candidatos_${semana}_${t.id}.json`,
       verbo: revisar ? "Corregir con IA" : "Evaluar", mandaFeedback: !revisar, aMano: revisar,
-      textoConfirmar: revisar ? (nombres) => `Vas a corregir con IA a: ${nombres}.\n\nNo sale feedback todavía: cada `
-        + "corrección espera tu revisión en Tests › Revisar. Las demás quedan como están. ¿Confirmas?" : undefined,
+      textoConfirmar: revisar ? (nombres) => `Vas a corregir con IA a: ${nombres}.\n\nQuedan en Tests › Revisar, `
+        + "sin feedback. Las demás quedan como están. ¿Confirmas?" : undefined,
       alProcesar: async (solo, extra = {}) => {
         const destino = document.getElementById("resultado");
         const id = await pedirTrabajo(t.semestre, "tests.evaluar", { [clave]: semana, prueba: false, solo, ...extra });
@@ -424,11 +419,11 @@ function formulario(p, destino) {
     const sinSimular = real && p.id === "evaluar" && !simulada(Number(semana.value));
     // Un borrador no sale de verdad (el motor también se niega): primero se confirma.
     const bloqueado = real && !todas?.checked && enBorrador(Number(semana.value));
-    alerta.replaceChildren(bloqueado ? caja("aviso", `${Mencion(Number(semana.value))} está en borrador. Confírmala en `
-      + "Configuración › Preguntas antes de mandarla de verdad; en borrador solo se puede simular.")
+    alerta.replaceChildren(bloqueado ? caja("aviso", `${Mencion(Number(semana.value))} está en borrador: solo se `
+      + "puede simular. Confírmala en Configuración › Preguntas.")
       : real ? el("div", { class: "nota-real" }, el("strong", {}, segunModo(p.alerta, Number(semana.value))),
         sinSimular ? el("p", { class: "precondicion" },
-          `No simulaste ${legado() ? "esta semana" : "esta instancia"}: no verás antes qué respuestas se evaluarán.`)
+          `Sin simular ${legado() ? "esta semana" : "esta instancia"}: no verás antes qué respuestas entran.`)
           : null) : "");
     // Solo lo toca el bloqueo: mientras se pide un trabajo, el clic lo deshabilita aparte.
     if (bloqueado || boton.classList.contains("bloqueado")) boton.disabled = Boolean(bloqueado);
@@ -535,7 +530,7 @@ function bloqueModo(n) {
     // Sin configuracion.json, lo de antes; si no se pudo leer, el trabajo revisa (configuracion.py).
     const conf = estadoCurso.configuracion;
     return [el("p", { class: "nota-pie" }, conf && !conf.existe
-      ? "Este semestre usa la configuración de antes: cada corrección se le manda al alumno apenas queda lista."
+      ? "Configuración de antes: cada corrección sale al alumno apenas queda lista."
       : `Después de corregir, ${describirModo(modoDe(n) || REVISAR)}.`)];
   }
   if (!instanciaDe(n)) return [];
