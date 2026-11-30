@@ -148,7 +148,7 @@ async function recalcularReporteria(destino) {
       }
       if (t.estado === "fallido") {
         destino.replaceChildren(caja("aviso",
-          "Guardado, pero no pude actualizar los resultados. Se actualizan con el próximo trabajo."));
+          "Guardado. Los resultados se actualizan con el próximo trabajo."));
         return;
       }
     }
@@ -617,8 +617,7 @@ function versionesAnteriores(ruta, versiones, { guardado, cargar }) {
   const nodo = el("details", { class: "versiones-prompt" },
     el("summary", {}, `Versiones anteriores (${versiones.length})`),
     el("div", { class: "contenido" },
-      el("p", { class: "nota-pie" }, "Cada versión se guarda la primera vez que se corrige con ella, y no se puede editar. "
-        + "Para volver a una, cárgala en el editor y guarda."),
+      el("p", { class: "nota-pie" }, "Para volver a una versión, cárgala en el editor y guarda."),
       lista));
   let usos = null; // { huella: uso }, o null si el log no se pudo leer
   let leido = null;
@@ -628,9 +627,9 @@ function versionesAnteriores(ruta, versiones, { guardado, cargar }) {
     try { vigente = await huella(guardado()); } catch { /* sin crypto.subtle: ninguna se marca */ }
     const orden = ordenarVersiones(versiones, usos || {});
     lista.replaceChildren(...[
-      usos ? null : caja("aviso", "No pude leer el registro de envíos: las versiones aparecen sin las semanas en que se usaron."),
+      usos ? null : caja("aviso", "No pude leer el registro de envíos: las versiones aparecen sin fechas de uso."),
       vigente && !versiones.some((v) => v.huella === vigente) ? el("p", { class: "nota-pie" },
-        "El texto guardado ahora todavía no se usó para corregir: aparece aquí la primera vez que se use.") : null,
+        "El texto guardado todavía no se usó para corregir.") : null,
       ...orden.map((v) => filaVersion(v, { uso: usos?.[v.huella], conUsos: Boolean(usos), esVigente: v.huella === vigente,
         guardado, cargar }))].filter(Boolean));
   }
@@ -696,7 +695,7 @@ function editorPrompt(ruta) {
         area.dispatchEvent(new Event("input"));
         // Puede coincidir con lo guardado si solo difiere en espacios al principio o al final (la huella los ignora).
         mensaje.replaceChildren(area.value !== texto
-          ? caja("info", `Cargaste la versión ${h}. Todavía no está guardada: revísala y guarda para usarla.`)
+          ? caja("info", `Cargaste la versión ${h}. Guarda para usarla.`)
           : caja("info", "Es el mismo texto que está guardado ahora."));
         area.scrollIntoView({ behavior: "smooth", block: "center" });
       },
@@ -778,10 +777,9 @@ function vistaContexto() {
   };
 
   return [
-    el("p", {}, "Material que la IA lee al generar las preguntas de tareas: .html, .md, .txt, .R o .py. Opcional."),
+    el("p", {}, "Material opcional que la IA lee al generar las preguntas de tareas (.html, .md, .txt, .R o .py)."),
     el("div", { class: "fila-campos" }, el("label", { class: "campo" }, "Archivos", ficheros), subir),
-    el("p", { class: "nota-pie" }, "Un archivo con el mismo nombre reemplaza al anterior. Se usan hasta 40 mil "
-      + "caracteres por archivo."),
+    el("p", { class: "nota-pie" }, "Mismo nombre reemplaza al anterior. Hasta 40 mil caracteres por archivo."),
     mensaje,
     lista.length ? el("div", { class: "tabla-envoltura" }, el("table", {},
       el("thead", {}, el("tr", {}, ["Archivo", "Tamaño", "Subido", ""].map((c) => el("th", {}, c)))),
@@ -1150,15 +1148,15 @@ function vistaParametros() {
       GRUPO_CONTROL_TRATAMIENTO: grupos.checked ? "true" : "false",
       GRUPO_SEED: String(Math.round(entre(semilla, 0, 99999))),
     }), "Guardado.", () => avisarGrupos()),
-    tutoria: formulario("Tutoría automática", "Cada día a las 18:00 (hora de Santiago) responde por correo las dudas "
-      + "que los alumnos mandaron sobre su corrección, en el semestre activo. Manda correos reales.", [
+    tutoria: formulario("Tutoría automática", "Cada día a las 18:00 responde por correo las dudas de los alumnos "
+      + "sobre su corrección. Manda correos reales.", [
       el("label", { class: "campo interruptor" }, tutoria, "Responder dudas todos los días a las 18:00"),
     ], () => ({ TUTORIA_AUTOMATICA: tutoria.checked ? "true" : "false" }), "Guardado."),
   };
   // Un interruptor encendido se ve aunque su módulo esté apagado, para poder
   // apagarlo. Al apagarlo la sección sigue a la vista hasta volver a la pestaña.
   const avisoGrupos = el("p", { class: "nota-pie" },
-    "El experimento está apagado en Módulos activos, pero el reparto en dos grupos sigue encendido.");
+    "El experimento está apagado, pero el reparto en dos grupos sigue encendido.");
   secciones.grupos.insertBefore(avisoGrupos, secciones.grupos.querySelector(".fila-campos"));
   const avisarGrupos = () => {
     avisoGrupos.hidden = seMuestra(activosAhora(), "experimento") || valor("GRUPO_CONTROL_TRATAMIENTO") === "false";
@@ -1171,8 +1169,8 @@ function vistaParametros() {
   ajustarSecciones();
   return [
     el("p", { class: "nota-pie" }, "Valen para todos los semestres, desde el próximo trabajo."),
-    formulario("Módulos activos", "Lo que apagues deja de verse en el menú y en las pestañas. No se borra nada: "
-      + "al prenderlo de nuevo vuelve como estaba.", [modulos], leerModulos_,
+    formulario("Módulos activos", "Lo que apagues se oculta del menú y las pestañas. No se borra nada.",
+      [modulos], leerModulos_,
     "Guardado. El menú y las pestañas ya muestran solo lo activo.", () => {
       mostrarSegunModulos(activosAhora());
       const nueva = pestanasDatos();
@@ -1195,22 +1193,20 @@ function vistaParametros() {
     secciones.tareas,
     secciones.grupos,
     secciones.tutoria,
-    formulario("Remitente de los correos", "El nombre que ve el alumno en los correos automáticos. La dirección no cambia.", [
+    formulario("Remitente de los correos", "El nombre que ve el alumno en los correos. La dirección no cambia.", [
         campoExplicado("Nombre del remitente", remitente, "Por ejemplo, «Coordinación IN5162». Vacío: solo la dirección."),
       ], () => ({ NOMBRE_REMITENTE: remitente.value.trim() }), "Guardado."),
-    formulario("Precios de la API", "US$ por millón de tokens, los de la página de precios de tu proveedor. "
-      + "Sirven para mostrar cuánto costó cada trabajo; sin precio se muestran los tokens. "
-      + "«En caché» es el precio de la entrada que el proveedor reutiliza (cached input); si la dejas vacía, se cobra como entrada.",
+    formulario("Precios de la API", "US$ por millón de tokens, para mostrar cuánto costó cada trabajo. "
+      + "«En caché» es la entrada reutilizada (cached input); vacía, se cobra como entrada.",
       [precios], leerPrecios_,
       "Guardado."),
     el("details", { class: "para-admin" },
       el("summary", {}, "Credenciales"),
       el("div", { class: "contenido" },
-        el("p", {}, "La clave de OpenAI y el correo con su contraseña de aplicación viven en el motor "
-          + "(Secret Manager de Google Cloud). No pasan por esta página ni por el navegador."),
-        el("p", { class: "nota-pie" }, "Para cambiarlas, en la carpeta del proyecto (en Cloud Shell): "
-          + "python3 instalar.py credenciales. Pide la clave nueva, la prueba y reinicia el motor. "
-          + "Si el curso se instaló a mano, sin instalar.py: actualiza el .env y corre motor/desplegar.ps1."))),
+        el("p", {}, "La clave de OpenAI y la contraseña del correo están en el motor (Secret Manager de Google "
+          + "Cloud), fuera de esta página."),
+        el("p", { class: "nota-pie" }, "Para cambiarlas, en Cloud Shell, en la carpeta del proyecto: "
+          + "python3 instalar.py credenciales. Sin instalar.py: actualiza el .env y corre motor/desplegar.ps1."))),
   ];
 }
 
@@ -1279,8 +1275,8 @@ function cabecera() {
   sel.addEventListener("change", async () => {
     if (!await descartarCambios()) { sel.value = semestre; return; }
     // El semestre activo es uno para todos, también para las tareas programadas.
-    if (!await confirmar(`Desde ahora el sitio y las tareas programadas (como las respuestas a dudas) usan ${sel.value} `
-      + "para todos los docentes. ¿Activarlo?", "Activar")) { sel.value = semestre; return; }
+    if (!await confirmar(`${sel.value} pasa a ser el semestre activo para todos, también para las tareas `
+      + "programadas. ¿Activarlo?", "Activar")) { sel.value = semestre; return; }
     cambiarSemestre({ id: sel.value, activo: true }, mensaje);
   });
   const nuevo = el("input", { type: "text", placeholder: "2027-1", size: 12 });
@@ -1292,8 +1288,8 @@ function cabecera() {
       return;
     }
     if (!await descartarCambios()) return;
-    if (semestre && !await confirmar(`Se crea ${id} desde la plantilla y queda activo para todos, en lugar de ${semestre}, `
-      + "también para las tareas programadas. ¿Crear y activar?", "Crear y activar")) return;
+    if (semestre && !await confirmar(`Se crea ${id} desde la plantilla y reemplaza a ${semestre} como activo para `
+      + "todos, también para las tareas programadas. ¿Crear y activar?", "Crear y activar")) return;
     // Mientras copia la plantilla, el botón no se puede volver a apretar.
     crear.disabled = true;
     crear.textContent = "Creando…";
@@ -1468,8 +1464,8 @@ function seccionEscala() {
             error = "";
             ahora.textContent = `Ahora: ${textoEscala(actual)}.`;
             archivos = await api(`/api/archivos/${encodeURIComponent(semestre)}`).catch(() => archivos);
-            salida.append(caja("exito", "Escala guardada y notas recalculadas. Resultados la usa desde ahora "
-              + "(si la tienes abierta, recárgala)."));
+            salida.append(caja("exito", "Escala guardada y notas recalculadas. Si tienes Resultados abierto, "
+              + "recárgalo."));
           }
         }
         pintar();
@@ -1501,9 +1497,8 @@ function seccionEscala() {
       el("label", { class: "interruptor" }, conAprobacion, "Escala con nota de aprobación (exigencia)"),
       tramos,
       tabla,
-      el("p", { class: "nota-pie" }, "Cambiarla recalcula las notas de Tests que ya están, también las que el "
-        + "alumno ya vio por correo, y no le avisa a nadie. Un ajuste fuera de la escala queda como está. "
-        + "«Ver qué cambia» no guarda nada."),
+      el("p", { class: "nota-pie" }, "Cambiarla recalcula todas las notas de Tests, también las que el alumno ya "
+        + "vio, sin avisarle. Los ajustes fuera de la escala no cambian. «Ver qué cambia» no guarda nada."),
       el("div", { class: "acciones" }, ver, pideId, guardar),
       salida].filter(Boolean));
     pintar();
@@ -1545,10 +1540,9 @@ function camposHorario(actual, alCambiar) {
       nota.replaceChildren(el("p", { class: "nota-pie" }, "Cada instancia nueva parte con el envío y el cierre vacíos."));
     } else {
       const { envio, cierre } = fechasDelHorario(horario);
-      nota.replaceChildren(el("p", { class: "nota-pie" }, `Cada instancia nueva parte con el envío que sigue al de la `
-        + `anterior y el cierre que le toca; si hoy creas la primera, sale el ${textoFecha(envio)} y cierra el `
-        + `${textoFecha(cierre)}. Cambiar las fechas de una instancia vale solo para ella. No se programa nada hasta `
-        + "confirmarla."));
+      nota.replaceChildren(el("p", { class: "nota-pie" }, `Cada instancia nueva toma el envío y cierre siguientes. `
+        + `Si hoy creas la primera: sale el ${textoFecha(envio)} y cierra el ${textoFecha(cierre)}. Nada se programa `
+        + "hasta confirmarla."));
     }
     if (avisar) alCambiar();
   };
@@ -1577,10 +1571,10 @@ function vistaSemestre() {
   cargarConfiguracion(semestre).then((conf) => {
     if (!conf.existe) {
       nodo.replaceChildren(
-        el("p", {}, `${semestre} usa la configuración de antes: cada corrección de Tests se le manda al alumno `
-          + "apenas queda lista, con puntajes y nota."),
-        el("p", { class: "nota-pie" }, "Los semestres nuevos traen configuracion.json desde la plantilla, y ahí se "
-          + "elige el horario de los tests, qué muestra el correo y la escala de notas."));
+        el("p", {}, `${semestre} usa la configuración de antes: cada corrección de Tests sale al alumno apenas `
+          + "queda lista, con puntajes y nota."),
+        el("p", { class: "nota-pie" }, "Los semestres nuevos traen configuracion.json, con horario, contenido del "
+          + "correo y escala de notas."));
       return;
     }
     const datos = conf.datos || {};
@@ -1636,23 +1630,23 @@ function vistaSemestre() {
     });
     // replaceChildren escribe un null como el texto "null": se filtra.
     nodo.replaceChildren(...[
-      conf.ilegible ? caja("aviso", "configuracion.json no se puede leer: las instancias que no dicen si se revisan "
-        + "esperan revisión. Guardar lo reemplaza.") : null,
-      conf.errorHorario ? caja("aviso", `El horario de configuracion.json no se entiende: ${conf.errorHorario} Mientras `
-        + "tanto, las instancias nuevas parten sin fechas. Guardar lo reemplaza.") : null,
-      el("p", { class: "nota-pie" }, "Si las correcciones de Tests se revisan antes de enviarlas se elige en cada "
-        + "instancia, en Configuración › Preguntas o en Tests › Evaluar."),
+      conf.ilegible ? caja("aviso", "configuracion.json no se puede leer: las instancias sin modo esperan "
+        + "revisión. Guardar lo reemplaza.") : null,
+      conf.errorHorario ? caja("aviso", `El horario de configuracion.json no se entiende: ${conf.errorHorario} `
+        + "Las instancias nuevas parten sin fechas. Guardar lo reemplaza.") : null,
+      el("p", { class: "nota-pie" }, "La revisión antes de enviar se elige en cada instancia (Configuración › "
+        + "Preguntas o Tests › Evaluar)."),
       el("h4", {}, "Horario de los tests"),
       horario.nodo,
       el("h4", {}, "En el correo de corrección, mostrar"),
       el("label", { class: "campo" }, muestra),
-      el("p", { class: "nota-pie" }, "La nota se calcula y se guarda igual. Con «Solo puntajes» el correo trae el "
-        + "puntaje de cada pregunta sin la nota; con «Ningún número», solo los comentarios."),
+      el("p", { class: "nota-pie" }, "La nota se guarda igual. «Solo puntajes»: puntaje por pregunta, sin nota. "
+        + "«Ningún número»: solo comentarios."),
       ...(conRubricas ? [
         el("h4", {}, "Corrección de Tests"),
         el("label", { class: "campo" }, correccion),
-        el("p", { class: "nota-pie" }, "La rúbrica se usa solo en las instancias con todas sus rúbricas aprobadas; "
-          + "las demás se corrigen con la pauta. Las rúbricas están en Configuración › Tests › Rúbricas."),
+        el("p", { class: "nota-pie" }, "La rúbrica se usa solo en instancias con todas sus rúbricas aprobadas; "
+          + "las demás, con la pauta."),
       ] : []),
       el("div", { class: "acciones" }, guardar), mensaje,
       el("h4", {}, "Escala de notas de Tests"),

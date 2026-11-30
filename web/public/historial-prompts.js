@@ -178,8 +178,8 @@ export function diffLineas(antes, despues, { tope = TOPE_DIFF } = {}) {
   const n = medioA.length;
   const m = medioB.length;
   if ((n + 1) * (m + 1) > tope) {
-    aviso = `Los textos son demasiado largos para compararlos línea a línea (${n} y ${m} líneas distintas): `
-      + "se muestra todo lo distinto como quitado y agregado.";
+    aviso = `Demasiado largos para comparar línea a línea (${n} y ${m} líneas distintas): lo distinto se `
+      + "muestra como quitado y agregado.";
     // Con bucles: push(...lista) pasa cada línea como argumento y con cientos de
     // miles revienta la pila, justo en el camino que debía degradar.
     for (const l of medioA) marcas.push(["quita", l]);

@@ -14,9 +14,8 @@ export const PROMPTS = {
     variables: ["{NOMBRE}", "{TEMA}", "{FECHA_ENTREGA}", "{BLOQUE_PREGUNTAS}", "{SEMANA}", "{TITULO}", "{ESCALA}"] },
   "tests_semanales/prompts/evaluar_respuesta.md": {
     titulo: "Cómo corrige la IA cada respuesta",
-    uso: "Antes de cambiarlo, conviene probarlo en Configuración › La IA › Probar criterio. Puede pedir la "
-      + "salida en JSON, con «puntaje» por pregunta y «originalidad» (la nota la calcula la escala del semestre), "
-      + "o en HTML con NOTA FINAL y ORIGINALIDAD, como los semestres anteriores.",
+    uso: "Pruébalo antes en Configuración › La IA › Probar criterio. Salida en JSON («puntaje» por pregunta y "
+      + "«originalidad») o en HTML con NOTA FINAL y ORIGINALIDAD.",
     variables: ["{{PREGUNTAS}}", "{{PAUTAS}}"],
     // El formato lo decide el texto (correccion.pide_json): cada uno busca sus etiquetas.
     obligatorias: (texto) => (pideJson(texto) ? ['"puntaje"', '"originalidad"'] : ["NOTA FINAL:", "ORIGINALIDAD:"]) },
@@ -56,7 +55,7 @@ export function problemasDePrompt(info, texto) {
   const obligatorias = typeof info?.obligatorias === "function" ? info.obligatorias(texto) : info?.obligatorias || [];
   for (const etiqueta of obligatorias) {
     if (!texto.includes(etiqueta)) {
-      problemas.push(`Falta «${etiqueta}»: el sistema lo busca en lo que responde la IA para guardar la nota.`);
+      problemas.push(`Falta «${etiqueta}»: sin eso no se lee la nota.`);
     }
   }
   if (info?.formato) {
@@ -69,7 +68,7 @@ export function problemasDePrompt(info, texto) {
       problemas.push(`Variables que no existen: ${desconocidas.map((v) => `{${v}}`).join(", ")}. El envío fallaría.`);
     }
     if (/[{}]/.test(sinDobles.replace(/\{[^{}]*\}/g, ""))) {
-      problemas.push("Hay una llave { o } suelta. Para escribir una llave en el correo, ponla doble: {{ o }}.");
+      problemas.push("Hay una llave { o } suelta. Para escribirla en el correo, ponla doble: {{ o }}.");
     }
   }
   return problemas;

@@ -166,7 +166,7 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
   const rotuloTodas = el("span", {}, "Todas las semanas");
   const campoSemana = el("label", { hidden: true }, rotuloSemana, semana);
   const semilla = el("input", { type: "number", min: "0", max: "99999", value: "19",
-    title: "La misma semilla elige las mismas respuestas: así dos prompts se comparan sobre la misma muestra." });
+    title: "La misma semilla elige las mismas respuestas, para comparar dos prompts sobre la misma muestra." });
   const costo = el("p", { class: "costo-estimado" });
   const botonMuestra = el("button", { class: "secundario", type: "button" }, "Ver qué respuestas usaría");
   const botonProbar = el("button", { class: "primario", type: "button" }, "Probar el criterio");
@@ -251,12 +251,11 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
         .join(" ")));
     } else if (!total) {
       costo.replaceChildren(el("span", { class: "tenue" },
-        `Hasta ${cuantas} llamadas a la API. No hay correcciones anteriores con qué estimar el costo.`));
+        `Hasta ${cuantas} llamadas a la API (sin datos para estimar el costo).`));
     } else {
       costo.replaceChildren(el("strong", {}, `Costo estimado: ≈ ${textoConsumo(total)}`), " ",
-        el("span", { class: "tenue" }, `(hasta ${cuantas} ${cuantas === 1 ? "respuesta" : "respuestas"}, con lo que `
-          + `costó en promedio cada una de ${porRespuesta.llamadas.toLocaleString("es-CL")} correcciones registradas, `
-          + `con ${porRespuesta.modelo})`));
+        el("span", { class: "tenue" }, `(hasta ${cuantas} ${cuantas === 1 ? "respuesta" : "respuestas"}, según el `
+          + `promedio de ${porRespuesta.llamadas.toLocaleString("es-CL")} correcciones con ${porRespuesta.modelo})`));
     }
     botonProbar.textContent = `Probar el criterio con ${malos.length ? "?" : cuantas} ${cuantas === 1 ? "respuesta" : "respuestas"}`;
   }
@@ -293,7 +292,7 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
         largoVigente: vigente.length, precios });
       const cuanto = total ? `Costo estimado: ≈ ${textoConsumo(total)}.` : `Hasta ${argumentos.n} llamadas a la API.`;
       if (!await confirmar(`Vas a reevaluar hasta ${argumentos.n} respuestas con este prompt. ${cuanto}\n\n`
-        + "No se manda ningún correo ni cambia ninguna nota. ¿Seguir?", botonProbar.textContent)) return;
+        + "No manda correos ni cambia notas. ¿Seguir?", botonProbar.textContent)) return;
     }
     for (const b of [botonMuestra, botonProbar]) b.disabled = true;
     try {
@@ -359,9 +358,8 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
   actualizar();
 
   return [
-    el("p", {}, "Reevalúa respuestas que ya se corrigieron con otro prompt y compara, respuesta por respuesta, "
-      + "la nota y la originalidad de antes con las nuevas. No manda correos, no cambia notas ni el prompt del "
-      + "semestre: para usar el prompt nuevo, cópialo en Prompts."),
+    el("p", {}, "Reevalúa respuestas ya corregidas con otro prompt y compara nota y originalidad. No manda correos "
+      + "ni cambia notas ni el prompt del semestre (eso se hace en Prompts)."),
     el("label", { class: "campo" }, "Partir de", origen),
     el("label", { class: "campo" }, "Prompt candidato", area),
     el("div", { class: "form-trabajo" },

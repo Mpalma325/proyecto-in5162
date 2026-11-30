@@ -194,7 +194,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
     if (abierta === clave && !await descartar()) return;
     const e = estados[clave];
     if (e.cambios.length && !await confirmar(`Desde que se generó la rúbrica de ${clave}, ${R.textoCambios(e.cambios)}. `
-      + "Aprobarla la deja para la versión de ahora, tal como está. ¿Aprobar?", "Aprobar")) return;
+      + "Se aprueba tal como está. ¿Aprobar?", "Aprobar")) return;
     const nuevos = { ...datos, rubricas: { ...datos.rubricas,
       [clave]: R.aprobada(datos.rubricas[clave], items[clave], ahora[clave]) } };
     try {
@@ -345,8 +345,8 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
   probar.addEventListener("click", async () => {
     const k = Object.keys(items).filter((c) => items[c].grupos.includes("Control")).length;
     const cuanto = todas.checked ? "todas las respuestas corregidas" : `hasta ${Number(cuantas.value)} respuestas`;
-    if (!await confirmar(`Se corrigen con la rúbrica ${cuanto} de ${nombreActual()}: una llamada a la API por `
-      + `pregunta y respuesta (${k} por respuesta). No manda correos ni cambia notas. ¿Probar?`, "Probar")) return;
+    if (!await confirmar(`Se corrigen con la rúbrica ${cuanto} de ${nombreActual()} (${k} llamadas a la API por `
+      + "respuesta). No manda correos ni cambia notas. ¿Probar?", "Probar")) return;
     if (!await descartar()) return;
     correr("tests.probar_rubrica", todas.checked ? { todas: true } : { n: Number(cuantas.value) });
   });
@@ -444,7 +444,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
     return el("p", { class: "nota-pie" }, viejas && Object.values(estados).every((x) => R.revisada(x.estado))
       ? `Hay ${viejas === 1 ? "una rúbrica desactualizada: revísala" : `${viejas} rúbricas desactualizadas: revísalas`} `
         + "antes de corregir."
-      : "Mientras falten rúbricas aprobadas, esta instancia se corrige con la pauta.");
+      : "Mientras falten rúbricas aprobadas, se corrige con la pauta.");
   }
 
   /** Dibuja todo menos la salida del trabajo, que sigue su curso. `aviso` va arriba. */
@@ -469,13 +469,13 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
         el("thead", {}, el("tr", {}, el("th", {}, "Pregunta"), el("th", {}, "Estado"), el("th", {}))),
         el("tbody", {}, claves.map(filaPregunta)))),
       huerfanas.length ? el("p", { class: "nota-pie" }, `${huerfanas.join(", ")}: ya no ${huerfanas.length === 1
-        ? "corresponde" : "corresponden"} a una pregunta de la instancia; se borra${huerfanas.length === 1 ? "" : "n"} `
+        ? "corresponde" : "corresponden"} a una pregunta; se borra${huerfanas.length === 1 ? "" : "n"} `
         + "al generar las que faltan.") : null,
       el("div", { class: "acciones" }, generarFaltan),
-      criterios ? null : caja("aviso", "No pude leer los criterios: no se sabe si cambiaron desde que se generó cada rúbrica."),
+      criterios ? null : caja("aviso", "No pude leer los criterios: no sé si cambiaron desde cada rúbrica."),
       editor,
       el("h4", {}, "Probar"),
-      el("p", { class: "nota-pie" }, "Corrige con la rúbrica respuestas ya evaluadas y compara la nota. No manda "
+      el("p", { class: "nota-pie" }, "Corrige respuestas ya evaluadas con la rúbrica y compara la nota. No manda "
         + "correos ni cambia notas."),
       el("div", { class: "form-trabajo" },
         el("label", {}, "Cuántas respuestas", cuantas),
@@ -537,8 +537,8 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
   })();
 
   return [
-    el("p", { class: "uso-pestana" }, "Una rúbrica por pregunta, con cinco niveles por criterio. La IA la propone; "
-      + "tú la revisas, la apruebas y la pruebas sobre respuestas ya corregidas."),
+    el("p", { class: "uso-pestana" }, "Una rúbrica por pregunta, con cinco niveles por criterio. La IA la propone "
+      + "y tú la apruebas."),
     el("div", { class: "fila-campos" }, el("label", { class: "campo" }, "Instancia", elegir)),
     cuerpo,
     salida,
