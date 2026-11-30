@@ -341,6 +341,26 @@ def tutoria_sobre_el_feedback():
               f"=== ESTUDIANTE (ronda 0) ===\n{texto_alumno}" in mensajes_al_modelo[0], mensajes_al_modelo[0][-600:])
         check("y no AYUDANTE", f"=== AYUDANTE (ronda 0) ===\n{texto_alumno}" not in mensajes_al_modelo[0])
 
+        titulo("12c. un ajuste de nota llega al modelo de la tutoría")
+        con_ajuste = [{"Evento": "ajuste", "Nota": "7,0", "Ronda": "",
+                       "Detalle": "sin motivo indicado (antes: 5,5; por equipo@ejemplo.cl; avisado por correo)"}]
+        mensajes_al_modelo.clear()
+        with patch.object(ia_prompts.ia, "completar",
+                          side_effect=lambda s, u, **k: (mensajes_al_modelo.append(u), Respuesta("<p>ok</p>"))[1]):
+            ia_prompts.responder_duda(["P1"], ["pauta"], "respuesta", "<p>eval</p>", "¿por qué un 7?", "Ana",
+                                      historial=con_ajuste)
+        msg = mensajes_al_modelo[0]
+        check("dice la nota vigente y la anterior",
+              "AJUSTE DE NOTA DEL EQUIPO DOCENTE" in msg and "quedó en 7,0 (antes 5,5)" in msg, msg[-700:])
+        check("sin motivo, lo dice y pide no inventar", "No se registró el motivo" in msg and "no inventes" in msg)
+        check("no le pasa al modelo quién hizo el ajuste", "equipo@ejemplo.cl" not in msg)
+        con_ajuste[0]["Detalle"] = "la respuesta estaba completa (antes: 5,5; por equipo@ejemplo.cl)"
+        mensajes_al_modelo.clear()
+        with patch.object(ia_prompts.ia, "completar",
+                          side_effect=lambda s, u, **k: (mensajes_al_modelo.append(u), Respuesta("<p>ok</p>"))[1]):
+            ia_prompts.responder_duda(["P1"], ["pauta"], "r", "<p>eval</p>", "¿por qué?", "Ana", historial=con_ajuste)
+        check("con motivo, lo pasa", "Motivo registrado: la respuesta estaba completa" in mensajes_al_modelo[0])
+
         titulo("13. LA NOTA NO CAMBIA")
         check("sigue siendo 6,0",
               datos.notas.estado(alumno, datos.TESTS, "5", sid)["Nota"] == "6,0",
