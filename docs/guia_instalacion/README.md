@@ -11,7 +11,7 @@ Esta guía instala, para un curso, una copia propia del sistema de tests semanal
 | [5. Mantenimiento](05_mantenimiento.md) | Actualizar, cambiar una clave, revisar el estado, cambiar quién entra, recuperar la instalación | Consulta |
 | [6. Problemas](06_problemas.md) | Cada mensaje de error del instalador y del sitio, y qué hacer | Consulta |
 
-## Lo que necesitas tener a mano
+## Lo que necesita tener a mano
 
 - Un computador con un navegador. No se instala nada en él: el instalador corre en Google Cloud Shell, una terminal que se abre en el navegador.
 - Una tarjeta de crédito. Google Cloud la pide para activar la facturación aunque no cobre, OpenAI cobra por adelantado y Cloudflare puede pedirla para activar sus planes gratuitos.
@@ -22,7 +22,7 @@ En la página 2 se crean las cuatro cuentas, que es lo único que se hace a mano
 
 ## Cómo leer esta guía
 
-Lo que aparece `así` se escribe o se copia tal cual. ABC123, «Taller de Datos», profesor@ejemplo.cl y curso.abc123@gmail.com son ejemplos: cámbialos por los datos de tu curso.
+Lo que aparece `así` se escribe o se copia tal cual. ABC123, «Taller de Datos», profesor@ejemplo.cl y curso.abc123@gmail.com son ejemplos: cámbielos por los datos de su curso.
 
 Los botones y menús se nombran como aparecen en cada servicio. Google muestra su consola y su cuenta en español; Cloudflare y OpenAI muestran sus paneles en inglés, así que esos rótulos van en inglés.
 

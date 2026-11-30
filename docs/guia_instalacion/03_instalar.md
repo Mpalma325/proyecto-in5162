@@ -1,18 +1,18 @@
 # 3. Instalar
 
-Necesitas las cuatro cuentas de la página 2, con la sesión iniciada en la misma ventana del navegador. Cloud Shell trabaja con la cuenta de Google que tenga la sesión abierta, y el proyecto de Google Cloud queda a nombre de esa cuenta. Las claves se crean en esa misma ventana a medida que el instalador las pide.
+Necesita las cuatro cuentas de la página 2, con la sesión iniciada en la misma ventana del navegador. Cloud Shell trabaja con la cuenta de Google que tenga la sesión abierta, y el proyecto de Google Cloud queda a nombre de esa cuenta. Las claves se crean en esa misma ventana a medida que el instalador las pide.
 
 ## 3.1 Abrir Cloud Shell con el sistema
 
-Cloud Shell es una terminal de Google que se abre en el navegador y ya trae los programas que usa el instalador. Hay dos formas de abrirla con el sistema descargado; usa una.
+Cloud Shell es una terminal de Google que se abre en el navegador y ya trae los programas que usa el instalador. Hay dos formas de abrirla con el sistema descargado; use una.
 
 ### Opción A: el botón
 
-1. Abre este enlace: [Abrir en Cloud Shell](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/Mpalma325/proyecto-in5162)
+1. Abra este enlace: [Abrir en Cloud Shell](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/Mpalma325/proyecto-in5162)
 
    La dirección completa es `https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/Mpalma325/proyecto-in5162`.
-2. Cloud Shell pregunta si confías en el repositorio. Marca la casilla «Confiar en el repositorio» (Trust repo) y haz clic en «Confirmar» (Confirm). Sin esa casilla, Cloud Shell abre en modo temporal (ephemeral mode) y borra la carpeta al cerrar la sesión, y con ella todo lo que guarda el instalador. Si después ves un aviso de que la sesión está en modo temporal, cierra la pestaña y vuelve a abrir el enlace marcando la casilla.
-3. Cloud Shell descarga el sistema en la carpeta `~/cloudshell_open/proyecto-in5162` y abre un editor con una terminal abajo, ya ubicada en esa carpeta. Si no ves la terminal, ábrela desde el menú «Terminal», «Nueva terminal» (New Terminal), y escribe:
+2. Cloud Shell pregunta si confía en el repositorio. Marque la casilla «Confiar en el repositorio» (Trust repo) y haga clic en «Confirmar» (Confirm). Sin esa casilla, Cloud Shell abre en modo temporal (ephemeral mode) y borra la carpeta al cerrar la sesión, y con ella todo lo que guarda el instalador. Si después ve un aviso de que la sesión está en modo temporal, cierre la pestaña y vuelva a abrir el enlace marcando la casilla.
+3. Cloud Shell descarga el sistema en la carpeta `~/cloudshell_open/proyecto-in5162` y abre un editor con una terminal abajo, ya ubicada en esa carpeta. Si no ve la terminal, ábrala desde el menú «Terminal», «Nueva terminal» (New Terminal), y escriba:
 
    ```
    cd ~/cloudshell_open/proyecto-in5162
@@ -20,8 +20,8 @@ Cloud Shell es una terminal de Google que se abre en el navegador y ya trae los 
 
 ### Opción B: a mano
 
-1. Entra a `shell.cloud.google.com`. También puedes abrir `console.cloud.google.com` y hacer clic en el ícono «Activar Cloud Shell» (un recuadro con `>_`, arriba a la derecha).
-2. En la terminal, escribe estas dos líneas, presionando Enter después de cada una:
+1. Entre a `shell.cloud.google.com`. También puede abrir `console.cloud.google.com` y hacer clic en el ícono «Activar Cloud Shell» (un recuadro con `>_`, arriba a la derecha).
+2. En la terminal, escriba estas dos líneas, presionando Enter después de cada una:
 
    ```
    git clone https://github.com/Mpalma325/proyecto-in5162
@@ -30,18 +30,18 @@ Cloud Shell es una terminal de Google que se abre en el navegador y ya trae los 
 
    El sistema queda en la carpeta `~/proyecto-in5162`.
 
-### Comprobar que estás en la carpeta
+### Comprobar que está en la carpeta
 
-Escribe `ls instalar.py` y presiona Enter. La terminal debe responder `instalar.py`. Si dice `No such file or directory`, no estás en la carpeta del sistema: repite el `cd` de la opción que usaste.
+Escriba `ls instalar.py` y presione Enter. La terminal debe responder `instalar.py`. Si dice `No such file or directory`, no está en la carpeta del sistema: repita el `cd` de la opción que usó.
 
 ### Cómo se usa la terminal
 
-- Para pegar, usa Ctrl+V o clic derecho y «Pegar» (Paste).
+- Para pegar, use Ctrl+V o clic derecho y «Pegar» (Paste).
 - Cada comando se ejecuta al presionar Enter.
-- Para abrir un enlace que muestra el instalador, haz clic en él con la tecla Ctrl presionada; se abre en otra pestaña de la misma ventana. Si no se abre, selecciónalo con el mouse, haz clic derecho, elige «Copiar» (Copy) y pégalo en una pestaña nueva.
-- Cuando el instalador pide una clave, lo que escribes o pegas no aparece en pantalla. Es lo normal: pega una sola vez y presiona Enter.
+- Para abrir un enlace que muestra el instalador, haga clic en él con la tecla Ctrl presionada; se abre en otra pestaña de la misma ventana. Si no se abre, selecciónelo con el mouse, haga clic derecho, elija «Copiar» (Copy) y péguelo en una pestaña nueva.
+- Cuando el instalador pide una clave, lo que escribe o pega no aparece en pantalla. Es lo normal: pegue una sola vez y presione Enter.
 - Ctrl+C detiene el instalador. Se puede volver a correr y retoma donde quedó.
-- Deja la pestaña abierta mientras dura la instalación. Si Cloud Shell se desconecta, vuelve a abrirlo, entra a la carpeta con `cd` y corre el mismo comando: el instalador retoma.
+- Deje la pestaña abierta mientras dura la instalación. Si Cloud Shell se desconecta, vuelva a abrirlo, entre a la carpeta con `cd` y corra el mismo comando: el instalador retoma.
 
 ## 3.2 Node.js
 
@@ -52,7 +52,7 @@ El instalador necesita Node.js 22 o más nuevo. Si Cloud Shell trae uno más ant
   + Node v22.12.0, instalado con nvm
 ```
 
-**No verificado.** No se ha comprobado qué versión de Node trae Cloud Shell ni dónde guarda nvm. Si el instalador responde `No pude instalar Node.js 22`, escribe estas dos líneas y corre de nuevo el instalador:
+**No verificado.** No se ha comprobado qué versión de Node trae Cloud Shell ni dónde guarda nvm. Si el instalador responde `No pude instalar Node.js 22`, escriba estas dos líneas y corra de nuevo el instalador:
 
 ```
 nvm install 22
@@ -61,9 +61,9 @@ nvm use 22
 
 ## 3.3 Correr el instalador
 
-Si quieres ver antes todo lo que va a hacer, sin crear ni cambiar nada, corre `python3 instalar.py --simular`. Hace las mismas preguntas, no comprueba las claves, no guarda las respuestas y muestra cada comando en vez de ejecutarlo.
+Si quiere ver antes todo lo que va a hacer, sin crear ni cambiar nada, corra `python3 instalar.py --simular`. Hace las mismas preguntas, no comprueba las claves, no guarda las respuestas y muestra cada comando en vez de ejecutarlo.
 
-Para instalar, escribe:
+Para instalar, escriba:
 
 ```
 python3 instalar.py
@@ -83,7 +83,7 @@ Los números de versión pueden ser otros. Cada etapa empieza con una línea `==
 
 ## 3.4 Las preguntas
 
-El instalador pregunta en este orden y comprueba cada dato apenas lo escribes. Cada respuesta queda guardada en el archivo `.env` de la carpeta del sistema: si vuelves a correr el instalador, no pregunta de nuevo lo que ya está bien, solo lo muestra (las claves aparecen como `(ya guardada)`).
+El instalador pregunta en este orden y comprueba cada dato apenas lo escribe. Cada respuesta queda guardada en el archivo `.env` de la carpeta del sistema: si vuelve a correr el instalador, no pregunta de nuevo lo que ya está bien, solo lo muestra (las claves aparecen como `(ya guardada)`).
 
 Cuando una pregunta trae un valor entre corchetes, como `[abc123-cursos]`, presionar Enter sin escribir nada acepta ese valor.
 
@@ -94,19 +94,19 @@ Cuando una pregunta trae un valor entre corchetes, como `[abc123-cursos]`, presi
 Código del curso, como lo verán los alumnos (ej. IN3401):
 ```
 
-Escribe el código, por ejemplo `ABC123`. Puede ir en minúsculas: el instalador lo pasa a mayúsculas.
+Escriba el código, por ejemplo `ABC123`. Puede ir en minúsculas: el instalador lo pasa a mayúsculas.
 
 ```
 Nombre del curso (ej. Economía de la Empresa):
 ```
 
-Escribe `Taller de Datos`.
+Escriba `Taller de Datos`.
 
 ```
 Firma de los correos automáticos [Equipo ABC123]:
 ```
 
-Enter deja la firma que aparece entre corchetes: «Equipo» y el código del curso. Si quieres otra, escríbela como debe aparecer al final de los correos.
+Enter deja la firma que aparece entre corchetes: «Equipo» y el código del curso. Si quiere otra, escríbala como debe aparecer al final de los correos.
 
 ### Qué quieres hacer con la plataforma
 
@@ -114,17 +114,17 @@ Enter deja la firma que aparece entre corchetes: «Equipo» y el código del cur
 === Qué quieres hacer con la plataforma
 ```
 
-Ninguna pregunta pide texto libre. Las de alternativas se responden con el número; debajo de cada alternativa aparece lo que hace la plataforma si la eliges. Las notas, la exigencia y la hora se escriben en un campo, y si el valor no sirve el instalador dice por qué y lo pide de nuevo. En todas, Enter acepta lo que aparece entre corchetes. Solo se pregunta lo que corresponde a lo que marcaste, así que no siempre son las mismas.
+Ninguna pregunta pide texto libre. Las de alternativas se responden con el número; debajo de cada alternativa aparece lo que hace la plataforma si la elige. Las notas, la exigencia y la hora se escriben en un campo, y si el valor no sirve el instalador dice por qué y lo pide de nuevo. En todas, Enter acepta lo que aparece entre corchetes. Solo se pregunta lo que corresponde a lo que marcó, así que no siempre son las mismas.
 
-1. Qué quieres hacer. Acepta varios números separados por comas, por ejemplo `1,5`. Las alternativas son Tests por correo, Preguntas sin nota (para estudiar cómo responde un grupo, sin calificar), Tareas grupales, Corrección con rúbrica, Seguir el avance, Analizar las respuestas y Experimento con dos grupos. Hay que marcar Tests, Preguntas sin nota o Tareas, porque lo demás trabaja sobre sus respuestas, y Tests y Preguntas sin nota no van juntos. Con Tests, el sitio trae también «Afinar la pauta». Lo que no marques no aparece en el sitio: si eliges solo Tests, el menú no muestra Tareas.
-2. Quién decide cuándo le llega la corrección al alumno: tú apruebas cada una, las apruebas solo las primeras semanas, o salen solas.
-3. Cómo se califica en Tests: con nota, con porcentaje (de 0 a 100) o con puntaje (de 0 al máximo que elijas).
-4. Con nota: la nota mínima y la máxima (1,0 y 7,0), la exigencia (60 %) y la nota de aprobación (4,0). Con exigencia 0 la nota sube pareja de la mínima a la máxima y no se pregunta la aprobación. Si marcaste Tareas, la nota mínima y la máxima se preguntan aunque no uses Tests, porque también son las de Tareas.
+1. Qué quiere hacer. Acepta varios números separados por comas, por ejemplo `1,5`. Las alternativas son Tests por correo, Preguntas sin nota (para estudiar cómo responde un grupo, sin calificar), Tareas grupales, Corrección con rúbrica, Seguir el avance, Analizar las respuestas y Experimento con dos grupos. Hay que marcar Tests, Preguntas sin nota o Tareas, porque lo demás trabaja sobre sus respuestas, y Tests y Preguntas sin nota no van juntos. Con Tests, el sitio trae también «Afinar la pauta». Lo que no marque no aparece en el sitio: si elige solo Tests, el menú no muestra Tareas.
+2. Quién decide cuándo le llega la corrección al alumno: usted aprueba cada una, las aprueba solo las primeras semanas, o salen solas.
+3. Cómo se califica en Tests: con nota, con porcentaje (de 0 a 100) o con puntaje (de 0 al máximo que elija).
+4. Con nota: la nota mínima y la máxima (1,0 y 7,0), la exigencia (60 %) y la nota de aprobación (4,0). Con exigencia 0 la nota sube pareja de la mínima a la máxima y no se pregunta la aprobación. Si marcó Tareas, la nota mínima y la máxima se preguntan aunque no use Tests, porque también son las de Tareas.
 5. Con puntaje: el puntaje máximo (10).
 6. Qué números ve el alumno en el correo de su corrección: todos, solo el puntaje de cada pregunta, o ninguno. Con Preguntas sin nota no se pregunta: el correo no muestra números.
-7. Qué hace la tutoría con las dudas de los alumnos sobre su corrección: responde sola una vez al día, responde cuando tú la lances, o no se usa. Si eliges que responda sola, pregunta a qué hora de Chile, en punto (18:00).
+7. Qué hace la tutoría con las dudas de los alumnos sobre su corrección: responde sola una vez al día, responde cuando usted la lance, o no se usa. Si elige que responda sola, pregunta a qué hora de Chile, en punto (18:00).
 
-Con las respuestas, el curso parte configurado. Qué partes del sitio se muestran, la tutoría diaria y su hora, los dos grupos y las notas de Tareas quedan en los parámetros del sitio. La revisión, la escala, lo que muestra el correo y los textos de los correos de Tests quedan en la plantilla con que se crea cada semestre. Todo se cambia después en el sitio. Para responder de nuevo el cuestionario, corre `python3 instalar.py cuestionario` (página 5).
+Con las respuestas, el curso parte configurado. Qué partes del sitio se muestran, la tutoría diaria y su hora, los dos grupos y las notas de Tareas quedan en los parámetros del sitio. La revisión, la escala, lo que muestra el correo y los textos de los correos de Tests quedan en la plantilla con que se crea cada semestre. Todo se cambia después en el sitio. Para responder de nuevo el cuestionario, corra `python3 instalar.py cuestionario` (página 5).
 
 ### El correo del curso
 
@@ -137,7 +137,7 @@ Correo del curso (Gmail o Google Workspace):
 Contraseña de aplicación de ese correo (las 16 letras; los espacios no importan):
 ```
 
-Escribe el correo. Abre el enlace, crea la contraseña de aplicación (página 2, sección 2.1) y pégala. El instalador inicia sesión en los dos servidores de Gmail que usa el sistema, el de envío (SMTP) y el de lectura del buzón (IMAP), y sale sin mandar ni leer ningún correo. Si funciona, responde:
+Escriba el correo. Abra el enlace, cree la contraseña de aplicación (página 2, sección 2.1) y péguela. El instalador inicia sesión en los dos servidores de Gmail que usa el sistema, el de envío (SMTP) y el de lectura del buzón (IMAP), y sale sin mandar ni leer ningún correo. Si funciona, responde:
 
 ```
   ✓ curso.abc123@gmail.com inició sesión en smtp.gmail.com (envío) y en imap.gmail.com (lectura).
@@ -154,15 +154,15 @@ Si Gmail rechaza los datos, el instalador dice en cuál de los dos servidores fa
 Clave de la API de OpenAI (sk-...):
 ```
 
-Abre el primer enlace, crea la clave (página 2, sección 2.2) y pégala. El instalador le pide al modelo una respuesta corta, que gasta una fracción de centavo del saldo. Así comprueba que la clave sirve y que la cuenta tiene saldo. Si funciona, responde:
+Abra el primer enlace, cree la clave (página 2, sección 2.2) y péguela. El instalador le pide al modelo una respuesta corta, que gasta una fracción de centavo del saldo. Así comprueba que la clave sirve y que la cuenta tiene saldo. Si funciona, responde:
 
 ```
   ✓ La clave de OpenAI sirve y la cuenta tiene saldo (una respuesta corta de gpt-5.4-mini).
 ```
 
-Si responde `✗ La clave sirve, pero la cuenta de OpenAI no tiene saldo (insufficient_quota)...`, carga saldo como dice la página 2 (2.2), vuelve a la terminal y presiona Enter: el instalador deja la misma clave y la prueba de nuevo. Un pago recién hecho puede tardar unos minutos en verse; si el mensaje se repite, espera y presiona Enter otra vez. Los demás mensajes de OpenAI están en la página 6.
+Si responde `✗ La clave sirve, pero la cuenta de OpenAI no tiene saldo (insufficient_quota)...`, cargue saldo como dice la página 2 (2.2), vuelva a la terminal y presione Enter: el instalador deja la misma clave y la prueba de nuevo. Un pago recién hecho puede tardar unos minutos en verse; si el mensaje se repite, espere y presione Enter otra vez. Los demás mensajes de OpenAI están en la página 6.
 
-También puede responder `✓ La clave sirve, pero la cuenta no tiene el modelo gpt-5.4-mini, que es el que se usa por defecto, así que no pude comprobar el saldo...`. La instalación sigue igual. En la página 4 se elige otro modelo; revisa el saldo en `platform.openai.com/settings/organization/billing`.
+También puede responder `✓ La clave sirve, pero la cuenta no tiene el modelo gpt-5.4-mini, que es el que se usa por defecto, así que no pude comprobar el saldo...`. La instalación sigue igual. En la página 4 se elige otro modelo; revise el saldo en `platform.openai.com/settings/organization/billing`.
 
 ### Cloudflare
 
@@ -176,7 +176,7 @@ También puede responder `✓ La clave sirve, pero la cuenta no tiene el modelo 
 Token de la API de Cloudflare:
 ```
 
-Abre el enlace, crea el token (página 2, sección 2.3) y pégalo. Desde ahí el instalador sigue solo:
+Abra el enlace, cree el token (página 2, sección 2.3) y péguelo. Desde ahí el instalador sigue solo:
 
 ```
   ✓ cuenta de Cloudflare: Curso.abc123@gmail.com's Account (0123456789abcdef0123456789abcdef)
@@ -191,8 +191,8 @@ Otras cosas que pueden pasar en este paso:
 - Si Cloudflare no reconoce el token, el instalador responde `✗ Cloudflare no reconoce el token o no está activo...`, muestra de nuevo el enlace y vuelve a pedir el token. Suele pasar cuando el token se copió incompleto.
 - Si el token alcanza a más de una cuenta de Cloudflare, el instalador las muestra numeradas y pregunta `¿Cuál es la del curso? (el número)`.
 - Si no puede listar las cuentas, pregunta `Account ID de Cloudflare:`. Son 32 letras y números; están en la barra de direcciones de `dash.cloudflare.com`, justo después de `dash.cloudflare.com/`.
-- Si no puede activar Zero Trust, responde `✗ No pude activar Zero Trust desde aquí (...)`, muestra un enlace a `one.dash.cloudflare.com` y espera. Actívalo como dice la página 2 (2.3) y presiona Enter.
-- Si R2 no está activado, muestra el enlace y espera: `Falta activar R2, donde quedan los archivos de cada semestre...`. Actívalo como dice la página 2 (2.3) y presiona Enter.
+- Si no puede activar Zero Trust, responde `✗ No pude activar Zero Trust desde aquí (...)`, muestra un enlace a `one.dash.cloudflare.com` y espera. Actívelo como dice la página 2 (2.3) y presione Enter.
+- Si R2 no está activado, muestra el enlace y espera: `Falta activar R2, donde quedan los archivos de cada semestre...`. Actívelo como dice la página 2 (2.3) y presione Enter.
 
 **No verificado.** La activación de Zero Trust desde el instalador no se ha probado en una cuenta nueva. Si Cloudflare exige elegir el plan en el panel antes, el instalador cae en el enlace del punto anterior.
 
@@ -203,9 +203,9 @@ Otras cosas que pueden pasar en este paso:
   ✓ gcloud con la sesión de curso.abc123@gmail.com
 ```
 
-Esta línea dice con qué cuenta de Google trabaja Cloud Shell. Tiene que ser la cuenta del curso, porque el proyecto queda a su nombre. Si muestra otra cuenta, presiona Ctrl+C, cierra Cloud Shell y vuelve a abrirlo desde una ventana privada donde solo esté abierta la cuenta del curso.
+Esta línea dice con qué cuenta de Google trabaja Cloud Shell. Tiene que ser la cuenta del curso, porque el proyecto queda a su nombre. Si muestra otra cuenta, presione Ctrl+C, cierre Cloud Shell y vuelva a abrirlo desde una ventana privada donde solo esté abierta la cuenta del curso.
 
-Al llegar aquí, Cloud Shell puede abrir una ventana «Autorizar Cloud Shell» (Authorize Cloud Shell). Haz clic en «Autorizar».
+Al llegar aquí, Cloud Shell puede abrir una ventana «Autorizar Cloud Shell» (Authorize Cloud Shell). Haga clic en «Autorizar».
 
 ```
   El motor va en un proyecto de Google Cloud solo para este curso. Si ya
@@ -213,7 +213,7 @@ Al llegar aquí, Cloud Shell puede abrir una ventana «Autorizar Cloud Shell» (
 Id del proyecto de Google Cloud [abc123-cursos]:
 ```
 
-Presiona Enter. El instalador crea el proyecto, lo vincula a la cuenta de facturación y crea la alerta de presupuesto:
+Presione Enter. El instalador crea el proyecto, lo vincula a la cuenta de facturación y crea la alerta de presupuesto:
 
 ```
   + proyecto abc123-cursos
@@ -226,12 +226,12 @@ El monto de la alerta va en la moneda de la cuenta de facturación: 1000 si es C
 
 Otras cosas que pueden pasar en este paso:
 
-- El id de un proyecto es único entre todos los proyectos de Google. Si `abc123-cursos` ya existe en otra cuenta, el instalador responde `✗ Google no creó el proyecto abc123-cursos (...)` y propone otro id con cuatro caracteres al final, por ejemplo `[abc123-cursos-7f3a]`. Presiona Enter.
-- Si la cuenta del curso no tiene una cuenta de facturación, el instalador muestra el enlace para crearla (`console.cloud.google.com/billing/create`) y espera. Créala como dice la página 2 (2.4) y presiona Enter.
+- El id de un proyecto es único entre todos los proyectos de Google. Si `abc123-cursos` ya existe en otra cuenta, el instalador responde `✗ Google no creó el proyecto abc123-cursos (...)` y propone otro id con cuatro caracteres al final, por ejemplo `[abc123-cursos-7f3a]`. Presione Enter.
+- Si la cuenta del curso no tiene una cuenta de facturación, el instalador muestra el enlace para crearla (`console.cloud.google.com/billing/create`) y espera. Créela como dice la página 2 (2.4) y presione Enter.
 - Si hay más de una cuenta de facturación, las muestra numeradas y pregunta `¿Con cuál se paga este curso? (el número)`.
-- Si ya tenías un proyecto, escribe su id en vez de presionar Enter. El instalador lo usa y solo lo vincula a la facturación si no lo estaba.
+- Si ya tenía un proyecto, escriba su id en vez de presionar Enter. El instalador lo usa y solo lo vincula a la facturación si no lo estaba.
 
-Google tarda a veces un minuto en dar por vigentes los permisos de un proyecto recién creado, y algunas de sus consultas tienen una cuota por minuto compartida. En esos casos el instalador muestra `Google respondió con un error pasajero (...); reintento en 20 s...` y vuelve a intentar solo; no hay que hacer nada. Si el instalador muestra `✗ No pude vincular la facturación (...)`, da el enlace a la página del proyecto donde se vincula y espera a que presiones Enter.
+Google tarda a veces un minuto en dar por vigentes los permisos de un proyecto recién creado, y algunas de sus consultas tienen una cuota por minuto compartida. En esos casos el instalador muestra `Google respondió con un error pasajero (...); reintento en 20 s...` y vuelve a intentar solo; no hay que hacer nada. Si el instalador muestra `✗ No pude vincular la facturación (...)`, da el enlace a la página del proyecto donde se vincula y espera a que presione Enter.
 
 ### Quién puede entrar al sitio
 
@@ -242,7 +242,7 @@ Google tarda a veces un minuto en dar por vigentes los permisos de un proyecto r
 Correos del equipo docente, separados por coma:
 ```
 
-Escribe los correos separados por coma, incluido el tuyo: `profesor@ejemplo.cl, ayudante@ejemplo.cl`. Para cambiar esta lista más adelante, sigue la página 5.
+Escriba los correos separados por coma, incluido el suyo: `profesor@ejemplo.cl, ayudante@ejemplo.cl`. Para cambiar esta lista más adelante, siga la página 5.
 
 ## 3.5 Lo que hace después
 
@@ -271,9 +271,9 @@ Si la cuenta de Cloudflare todavía no tiene un subdominio de workers.dev, el in
 Subdominio (minúsculas, números y guiones) [abc123-cursos-7f3a]:
 ```
 
-Presiona Enter o escribe otro nombre.
+Presione Enter o escriba otro nombre.
 
-Según la documentación de Cloudflare, el permiso Workers Scripts del token alcanza para registrar el subdominio. Si aun así el instalador responde `✗ Cloudflare no lo aceptó (...). Prueba con otro.` con todos los nombres que pruebas, presiona Ctrl+C y créalo desde el panel: en `dash.cloudflare.com`, abre «Workers & Pages» y, en la columna derecha, la opción para elegir o cambiar el subdominio («Subdomain»). Después corre de nuevo `python3 instalar.py`: encuentra el subdominio y no vuelve a preguntar.
+Según la documentación de Cloudflare, el permiso Workers Scripts del token alcanza para registrar el subdominio. Si aun así el instalador responde `✗ Cloudflare no lo aceptó (...). Prueba con otro.` con todos los nombres que prueba, presione Ctrl+C y créelo desde el panel: en `dash.cloudflare.com`, abre «Workers & Pages» y, en la columna derecha, la opción para elegir o cambiar el subdominio («Subdomain»). Después corra de nuevo `python3 instalar.py`: encuentra el subdominio y no vuelve a preguntar.
 
 ### Base de datos y parámetros
 
@@ -290,7 +290,7 @@ Crea las tablas del sitio y guarda los parámetros que salen del cuestionario, u
   ✓ un solo grupo: todos reciben la misma pregunta
 ```
 
-La primera línea dice qué partes del sitio quedan a la vista; si marcaste todo, dice «el sitio muestra todo». Si elegiste Tareas, aparecen también la nota mínima y la máxima. La tutoría automática queda apagada salvo que hayas elegido que responda sola; en ese caso aparece también la hora. Si vuelves a correr el instalador, estos parámetros no cambian lo que hayas cambiado en el sitio. Su lugar en el sitio es Configuración › La IA › Parámetros (la página 4 lo explica).
+La primera línea dice qué partes del sitio quedan a la vista; si marcó todo, dice «el sitio muestra todo». Si eligió Tareas, aparecen también la nota mínima y la máxima. La tutoría automática queda apagada salvo que haya elegido que responda sola; en ese caso aparece también la hora. Si vuelve a correr el instalador, estos parámetros no cambian lo que haya cambiado en el sitio. Su lugar en el sitio es Configuración › La IA › Parámetros (la página 4 lo explica).
 
 ### El motor en Google Cloud
 
@@ -309,9 +309,9 @@ Activa los servicios de Google Cloud que usa el motor, crea las dos colas (`abc1
   ✓ motor en https://abc123-motor-xxxxxxxxxx-uc.a.run.app
 ```
 
-Un proyecto creado por el instalador con una cuenta @gmail.com no pertenece a ninguna organización, así que este paso no tiene restricciones. Si en cambio escribiste el id de un proyecto de una organización (por ejemplo, la de una universidad), lee esto:
+Un proyecto creado por el instalador con una cuenta @gmail.com no pertenece a ninguna organización, así que este paso no tiene restricciones. Si en cambio escribió el id de un proyecto de una organización (por ejemplo, la de una universidad), lea esto:
 
-**No verificado.** Si la organización tiene la política *Domain Restricted Sharing*, Google no deja publicar el motor con acceso abierto, y el sitio no puede llamarlo. Se detecta así: durante esta etapa aparece un aviso o error de `gcloud` que menciona la política IAM o `allUsers`, o al final `python3 instalar.py estado` muestra `✗ motor responde` (sección 3.7). Si pasa, sigue la página 6, «El motor no responde»: ahí está cómo mover el motor a un proyecto «Sin organización».
+**No verificado.** Si la organización tiene la política *Domain Restricted Sharing*, Google no deja publicar el motor con acceso abierto, y el sitio no puede llamarlo. Se detecta así: durante esta etapa aparece un aviso o error de `gcloud` que menciona la política IAM o `allUsers`, o al final `python3 instalar.py estado` muestra `✗ motor responde` (sección 3.7). Si pasa, siga la página 6, «El motor no responde»: ahí está cómo mover el motor a un proyecto «Sin organización».
 
 ### Access
 
@@ -336,7 +336,7 @@ Crea en Cloudflare la aplicación que cierra el sitio, con la lista de correos. 
 === Plantilla de semestre, con el nombre del curso
 ```
 
-Publica el sitio y sube la plantilla con la que se crea cada semestre: los prompts y correos, con el código, el nombre del curso y la firma ya escritos, y la configuración y la escala que elegiste en el cuestionario. Un sitio recién creado puede tardar unos minutos en responder. Mientras tanto aparece, hasta seis veces:
+Publica el sitio y sube la plantilla con la que se crea cada semestre: los prompts y correos, con el código, el nombre del curso y la firma ya escritos, y la configuración y la escala que eligió en el cuestionario. Un sitio recién creado puede tardar unos minutos en responder. Mientras tanto aparece, hasta seis veces:
 
 ```
   El sitio todavía no responde (...); reintento en 20 s...
@@ -348,11 +348,11 @@ Es normal. Termina con:
   ✓ 21 archivos nuevos, 0 ya estaban (esos no se tocan)
 ```
 
-Si no elegiste Tests ni Preguntas sin nota en el cuestionario, son 20: falta la escala de Tests.
+Si no eligió Tests ni Preguntas sin nota en el cuestionario, son 20: falta la escala de Tests.
 
 ## 3.6 El final
 
-Una instalación completa termina así (con tus datos):
+Una instalación completa termina así (con sus datos):
 
 ```
 === Listo
@@ -361,15 +361,15 @@ Motor:   https://abc123-motor-xxxxxxxxxx-uc.a.run.app
 Entran:  profesor@ejemplo.cl, ayudante@ejemplo.cl
 ```
 
-Guarda la dirección del sitio en tus marcadores y compártela con el equipo. La del motor la usa el sitio; solo se abre para diagnosticar un problema (página 6).
+Guarde la dirección del sitio en sus marcadores y compártala con el equipo. La del motor la usa el sitio; solo se abre para diagnosticar un problema (página 6).
 
-Después viene «Lo que sigue, en el sitio»: los pasos de la página 4 que corresponden a lo que elegiste en el cuestionario, con el lugar del sitio donde se hace cada uno. Si la alerta de presupuesto no se pudo crear, el último punto da la dirección donde se crea a mano: `console.cloud.google.com/billing/budgets`.
+Después viene «Lo que sigue, en el sitio»: los pasos de la página 4 que corresponden a lo que eligió en el cuestionario, con el lugar del sitio donde se hace cada uno. Si la alerta de presupuesto no se pudo crear, el último punto da la dirección donde se crea a mano: `console.cloud.google.com/billing/budgets`.
 
-Si usaste un proyecto que ya existía, puede aparecer antes un párrafo que empieza con `El motor corre con su propia cuenta de servicio` y muestra uno o dos comandos `gcloud projects remove-iam-policy-binding ...`. Es un paso de seguridad opcional: le quita a la cuenta de servicio por defecto del proyecto permisos que el motor no usa. El sistema funciona sin hacerlo. Si el proyecto es solo para este curso, copia cada comando, pégalo en la terminal y presiona Enter. En un proyecto creado por el instalador ese párrafo no aparece, porque la cuenta por defecto no tiene esos permisos.
+Si usó un proyecto que ya existía, puede aparecer antes un párrafo que empieza con `El motor corre con su propia cuenta de servicio` y muestra uno o dos comandos `gcloud projects remove-iam-policy-binding ...`. Es un paso de seguridad opcional: le quita a la cuenta de servicio por defecto del proyecto permisos que el motor no usa. El sistema funciona sin hacerlo. Si el proyecto es solo para este curso, copie cada comando, péguelo en la terminal y presione Enter. En un proyecto creado por el instalador ese párrafo no aparece, porque la cuenta por defecto no tiene esos permisos.
 
 ## 3.7 Comprobar la instalación
 
-En la terminal, escribe:
+En la terminal, escriba:
 
 ```
 python3 instalar.py estado
@@ -404,14 +404,14 @@ Todo en su lugar.
 
 Las dos últimas líneas muestran el código HTTP con que respondieron el motor y el sitio. Si alguna falla, la línea muestra el código y el comienzo del texto de la respuesta, por ejemplo `✗ motor responde  (HTTP 403: 403 Forbidden Error: Forbidden Your client does not have permission to get URL /salud from this serv…)`; la página 6, «El motor no responde», dice qué hacer.
 
-Si alguna línea tiene `✗`, corre de nuevo `python3 instalar.py`: crea lo que falta sin tocar lo que ya existe. Una línea con `?` significa que Cloudflare no respondió al consultar; espera unos minutos y vuelve a consultar.
+Si alguna línea tiene `✗`, corra de nuevo `python3 instalar.py`: crea lo que falta sin tocar lo que ya existe. Una línea con `?` significa que Cloudflare no respondió al consultar; espere unos minutos y vuelva a consultar.
 
 ## 3.8 Entrar al sitio
 
-1. Abre la dirección del sitio (`https://abc123.abc123-cursos.workers.dev`).
-2. Aparece la página de inicio de sesión de Cloudflare Access, en la dirección del equipo (`abc123.cloudflareaccess.com`). Escribe tu correo, que tiene que ser uno de la lista del equipo, y pide el código («Send me a code»).
-3. Cloudflare manda un código a ese correo. Si no llega en unos minutos, revisa la carpeta de spam.
-4. Escribe el código en la página. Se abre el sitio en la página Inicio, con el menú «Inicio», «Tests», «Tareas», «Resultados», «Configuración» y «Cerrar sesión».
+1. Abra la dirección del sitio (`https://abc123.abc123-cursos.workers.dev`).
+2. Aparece la página de inicio de sesión de Cloudflare Access, en la dirección del equipo (`abc123.cloudflareaccess.com`). Escriba su correo, que tiene que ser uno de la lista del equipo, y pida el código («Send me a code»).
+3. Cloudflare manda un código a ese correo. Si no llega en unos minutos, revise la carpeta de spam.
+4. Escriba el código en la página. Se abre el sitio en la página Inicio, con el menú «Inicio», «Tests», «Tareas», «Resultados», «Configuración» y «Cerrar sesión».
 
 La sesión dura 24 horas; después Cloudflare vuelve a pedir el código.
 
