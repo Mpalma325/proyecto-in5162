@@ -838,7 +838,7 @@ function botonDetener(t) {
     onclick: async (e) => {
       const boton = e.currentTarget;
       if (!await confirmar(programado ? `¿Cancelar este trabajo programado para ${textoProgramado(programado)}? No va a correr.`
-        : "¿Detener este trabajo? Para antes del alumno siguiente; lo que ya hizo queda guardado.",
+        : "¿Detener este trabajo? Lo que ya hizo queda guardado.",
       programado ? "Anular el trabajo" : "Detener", "peligro")) return;
       boton.disabled = true;
       try {

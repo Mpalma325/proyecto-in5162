@@ -520,7 +520,7 @@ function vistaDiff(vigente, version) {
   const { bloques, aviso } = diffLineas(vigente, version);
   const { agregadas, quitadas } = contarCambios(bloques);
   if (!agregadas && !quitadas) {
-    return caja("info", "Tiene el mismo texto que la vigente, salvo espacios o saltos al principio o al final.");
+    return caja("info", "Igual a la vigente, salvo espacios o saltos en los bordes.");
   }
   const linea = (tipo, texto) => el("div", { class: `linea-diff ${tipo}` },
     el("span", { class: "signo" }, tipo === "agrega" ? "+" : tipo === "quita" ? "−" : " "),
@@ -583,7 +583,7 @@ function filaVersion(v, { uso, conUsos, esVigente, guardado, cargar }) {
           mensaje.replaceChildren(caja("exito", "Copiado."));
         } catch {
           // Sin permiso para el portapapeles (o una página sin https).
-          mensaje.replaceChildren(caja("aviso", "El navegador no dejó copiar. Selecciona el texto del cuadro y cópialo a mano."));
+          mensaje.replaceChildren(caja("aviso", "El navegador no dejó copiar: selecciona el texto y cópialo a mano."));
         }
       });
       const usar = el("button", { class: "secundario", type: "button" }, "Cargar en el editor");
@@ -779,7 +779,8 @@ function vistaContexto() {
   return [
     el("p", {}, "Material opcional que la IA lee al generar las preguntas de tareas (.html, .md, .txt, .R o .py)."),
     el("div", { class: "fila-campos" }, el("label", { class: "campo" }, "Archivos", ficheros), subir),
-    el("p", { class: "nota-pie" }, "Mismo nombre reemplaza al anterior. Hasta 40 mil caracteres por archivo."),
+    el("p", { class: "nota-pie" }, "Un archivo con el mismo nombre reemplaza al anterior. Hasta 40 mil caracteres "
+      + "por archivo."),
     mensaje,
     lista.length ? el("div", { class: "tabla-envoltura" }, el("table", {},
       el("thead", {}, el("tr", {}, ["Archivo", "Tamaño", "Subido", ""].map((c) => el("th", {}, c)))),
@@ -1073,7 +1074,7 @@ function mostrarSugerencia(f, guardado, sugerido, duda) {
     duda);
   f.filaNota.hidden = false;
   if (d.accion === "sin-dato" || d.accion === "ambiguo") {
-    f.nota.replaceChildren(d.accion === "ambiguo" ? "La fuente lo trae a varios precios (mira el aviso de arriba): queda como está."
+    f.nota.replaceChildren(d.accion === "ambiguo" ? "La fuente trae varios precios (ver aviso de arriba): queda como está."
       : "La fuente no trae este modelo: queda como está.");
     return d;
   }
@@ -1630,7 +1631,7 @@ function vistaSemestre() {
     });
     // replaceChildren escribe un null como el texto "null": se filtra.
     nodo.replaceChildren(...[
-      conf.ilegible ? caja("aviso", "configuracion.json no se puede leer: las instancias sin modo esperan "
+      conf.ilegible ? caja("aviso", "configuracion.json no se puede leer: las instancias sin modo elegido esperan "
         + "revisión. Guardar lo reemplaza.") : null,
       conf.errorHorario ? caja("aviso", `El horario de configuracion.json no se entiende: ${conf.errorHorario} `
         + "Las instancias nuevas parten sin fechas. Guardar lo reemplaza.") : null,

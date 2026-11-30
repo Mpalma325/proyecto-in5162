@@ -740,7 +740,7 @@ function seccionOriginalidad() {
       tarjeta(`Nivel medio de originalidad por ${unidad(1)}`, gLinea),
       tarjeta(`Composición por ${unidad(1)}`, gComposicion)),
     tarjeta("Nota media según la originalidad que se le vio", gVsNota, {
-      pie: "Evaluaciones por barra: en la tabla de abajo.",
+      pie: "La tabla de abajo dice cuántas evaluaciones hay en cada barra.",
     }),
     el("hr"),
     el("div", { class: "grilla2" },

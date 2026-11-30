@@ -472,7 +472,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
         ? "corresponde" : "corresponden"} a una pregunta; se borra${huerfanas.length === 1 ? "" : "n"} `
         + "al generar las que faltan.") : null,
       el("div", { class: "acciones" }, generarFaltan),
-      criterios ? null : caja("aviso", "No pude leer los criterios: no sé si cambiaron desde cada rúbrica."),
+      criterios ? null : caja("aviso", "No pude leer los criterios; no se sabe si cambiaron."),
       editor,
       el("h4", {}, "Probar"),
       el("p", { class: "nota-pie" }, "Corrige respuestas ya evaluadas con la rúbrica y compara la nota. No manda "

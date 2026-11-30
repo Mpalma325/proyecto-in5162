@@ -87,7 +87,8 @@ const PESTANAS = [
     botonPrueba: "Simular evaluación",
     botonReal: (n) => (enRevision(n) ? "Corregir y dejar para revisión" : "Evaluar y mandar feedback"),
     alerta: (n) => (enRevision(n)
-      ? "Corrige con IA y deja las correcciones en Revisar. Al alumno solo le llega el aviso de duplicado si respondió dos veces."
+      ? "Corrige con IA y deja las correcciones en Revisar. Al alumno solo le llega el aviso de duplicado si "
+        + "respondió dos veces."
       : "Corrige con IA, guarda la nota y manda el feedback a cada alumno."),
     confirmar: (a) => (enRevision(idDe(a))
       ? `Vas a corregir las respuestas de ${mencion(idDe(a))}. Quedan en Tests › Revisar; al alumno solo le llega `

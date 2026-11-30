@@ -1095,7 +1095,7 @@ function vistaEnviar(p, destino) {
     let aviso = "";
     if (real && hora && m) {
       const pl = plan(hora, m);
-      aviso = `Sale ${textoProgramado(pl.inicio)}, plazo hasta las ${horaCorta(pl.plazo)}. Se recolecta a las `
+      aviso = `Sale ${textoProgramado(pl.inicio)}, con plazo hasta las ${horaCorta(pl.plazo)}. Se recolecta a las `
         + `${horaCorta(pl.recolectar)} y se corrige a las ${horaCorta(pl.corregir)}, sin feedback (se revisa en el `
         + "paso 4). Una vez que sale no se puede deshacer.";
     } else if (real) {
@@ -1145,8 +1145,8 @@ function vistaEnviar(p, destino) {
         pedidos.push(await pedirTrabajo(semestre, "tareas.corregir",
           { tarea, prueba: false, no_enviar: true, a_las: pl.corregir.toISOString(),
             ...(solo ? { solo, sin_tarde: true } : {}) }));
-        hecho.replaceChildren(caja("exito", `Programado: sale ${textoProgramado(pl.inicio)}, plazo hasta las `
-          + `${horaCorta(pl.plazo)}, se recolecta a las ${horaCorta(pl.recolectar)} y se corrige a las `
+        hecho.replaceChildren(caja("exito", `Programado: sale ${textoProgramado(pl.inicio)}, con plazo hasta las `
+          + `${horaCorta(pl.plazo)}; se recolecta a las ${horaCorta(pl.recolectar)} y se corrige a las `
           + `${horaCorta(pl.corregir)}. Lo que llegue tarde se recolecta a mano.`));
         await seguir(pedidos[0], destino);
       }
