@@ -135,7 +135,7 @@ function gasto(consumo, precios) {
       `Registrado desde el ${fechaCorta(primero)}`,
       // Los trabajos de antes, o los de un modelo que no tenía precio cuando
       // corrieron, no traen su US$: se calculan con los precios de hoy.
-      notaMezcla(semestre) ? "Los trabajos que no registraron su costo se calcularon con los precios de hoy" : "",
+      notaMezcla(semestre) ? "Lo que no registró su costo se calculó con los precios de hoy" : "",
     ].filter(Boolean).join(". ")}.`));
 }
 
@@ -149,7 +149,7 @@ const SIGUE_EN = {
 function siguePaso(t) {
   if (t.flujo === "tests.experimento" && t.estado === "terminado") {
     return el("p", {}, el("a", { href: "/datos#datos/probar" },
-      "Ver la comparación y descargar el CSV en Configuración › La IA › Probar criterio"));
+      "Ver la comparación y el CSV en Configuración › La IA › Probar criterio"));
   }
   const sigue = SIGUE_EN[t.flujo];
   if (!sigue || !t.prueba || t.estado !== "terminado") return null;

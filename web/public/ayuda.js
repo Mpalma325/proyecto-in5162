@@ -58,8 +58,8 @@ async function iniciar() {
   const contenido = el("div");
   todo.addEventListener("change", () => dibujar(contenido, activos, todo.checked));
   app.replaceChildren(
-    el("p", { class: "nota-pie" }, `Este manual muestra lo que el curso tiene encendido: ${nombresActivos(activos).join(", ")}. `,
-      "Los módulos se prenden y apagan en ", el("a", { href: DONDE_SE_ACTIVAN }, "Configuración › La IA › Parámetros"), "."),
+    el("p", { class: "nota-pie" }, `Módulos encendidos: ${nombresActivos(activos).join(", ")}. Se cambian en `,
+      el("a", { href: DONDE_SE_ACTIVAN }, "Configuración › La IA › Parámetros"), "."),
     el("label", { class: "interruptor" }, todo, "Mostrar también lo que está apagado"),
     contenido);
   dibujar(contenido, activos, false);
