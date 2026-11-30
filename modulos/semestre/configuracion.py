@@ -15,8 +15,10 @@ La configuración de un semestre: `configuracion.json`, en su raíz.
 - `correccion` (opcional): con qué se corrige Tests, `pauta` (lo de siempre)
   o `rubrica` (las rúbricas aprobadas de cada pregunta,
   modulos/tests/corregir_rubrica.py). Ausente, `pauta`. Con `rubrica`, una
-  instancia cuyas rúbricas no están todas aprobadas y al día se corrige con
-  la pauta y el trabajo dice qué falta.
+  instancia cuyas rúbricas no están todas aprobadas y al día no se corrige:
+  el trabajo dice qué falta y dónde aprobarlo. La página lo elige en
+  Configuración › Tests › Corrección, y si el semestre no tiene el archivo lo
+  crea con lo que regía sin él (`auto` y `nota`).
 - `horario` (opcional): con qué Envío y Cierre parte una instancia nueva de
   Tests, por ejemplo `{"envio": {"dia": "viernes", "hora": "12:00"},
   "cierre": {"dia": "lunes", "hora": "10:15"}}`. Lo usa solo la página
@@ -24,7 +26,7 @@ La configuración de un semestre: `configuracion.json`, en su raíz.
   fechas que quedaron en preguntas.csv al confirmar.
 
 La escribe solo la página (Configuración › Semestre, que ya no muestra el
-modo: se elige en cada instancia). Un semestre sin el archivo (2026-2 y
+modo: se elige en cada instancia; la corrección, en Configuración › Tests). Un semestre sin el archivo (2026-2 y
 anteriores) sigue como siempre: `auto` y `nota`. Los semestres nuevos lo
 traen de la plantilla, con `revisar` de respaldo.
 """

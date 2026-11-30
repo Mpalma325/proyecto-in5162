@@ -1,8 +1,9 @@
-// Configuración › Tests › Rúbricas (módulo «rubricas»).
+// Configuración › Tests › Rúbricas: se ve cuando el semestre corrige con
+// rúbrica (Configuración › Tests › Corrección).
 //
 // Las rúbricas de cada instancia de Tests, una por pregunta (modulos/tests/
-// rubrica.py): su estado, generarlas (tests.rubrica), verlas y editarlas,
-// aprobarlas y probarlas sobre respuestas ya corregidas
+// rubrica.py): su estado, generarlas (tests.rubrica) o escribirlas a mano,
+// verlas y editarlas, aprobarlas y probarlas sobre respuestas ya corregidas
 // (tests.probar_rubrica). Lo editado y lo aprobado se guarda en
 // tests_semanales/rubricas/<instancia>.json con el etag que se leyó, como los
 // demás archivos de Configuración. Una rúbrica aprobada o editada que quedó
@@ -169,25 +170,18 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
 
   /**
    * Sin `clave`, las que faltan: sin rúbrica, o propuestas desactualizadas
-   * (rubrica.generar no toca las aprobadas ni las editadas). Con `clave`, esa
-   * pregunta aunque ya tenga; --pregunta N genera también la otra versión de
-   * esa pregunta si Control y Tratamiento son distintas.
+   * (rubrica.generar no toca las aprobadas ni las editadas). Con `clave`, solo
+   * esa pregunta aunque ya tenga: si Control y Tratamiento tienen cada uno la
+   * suya, va el grupo y la del otro no se toca.
    */
   async function generar(clave = null) {
     if (!await descartar()) return;
     if (!clave) { correr("tests.rubrica", {}); return; }
-    const n = R.numeroDe(clave);
-    const hermanas = Object.keys(items).filter((c) => R.numeroDe(c) === n);
-    const revisadas = hermanas.filter((c) => R.revisada(estados[c].estado));
-    // Una que falta, al lado de una ya revisada: como «las que faltan», para no reemplazar la otra.
-    if (estados[clave].estado === "sin" && revisadas.length) { correr("tests.rubrica", {}); return; }
-    if (revisadas.length) {
-      const que = hermanas.length > 1 ? `${hermanas.join(" y ")} se generan de nuevo. ` : "";
-      const pierde = revisadas.map((c) => `${c} (${estados[c].estado})`).join(" y ");
-      if (!await confirmar(`${que}${pierde} ${revisadas.length === 1 ? "queda" : "quedan"} como propuesta nueva. `
-        + "¿Generar?", "Generar de nuevo", "real")) return;
-    }
-    correr("tests.rubrica", { pregunta: n });
+    const e = estados[clave];
+    if (R.revisada(e.estado) && !await confirmar(`${clave} (${e.estado}) queda como propuesta nueva. ¿Generar?`,
+      "Generar de nuevo", "real")) return;
+    const grupo = R.grupoDe(clave);
+    correr("tests.rubrica", { pregunta: R.numeroDe(clave), ...(grupo ? { grupo } : {}) });
   }
 
   async function aprobar(clave) {
@@ -211,12 +205,16 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
 
   const editor = el("div", { class: "editor-rubrica" });
 
-  /** Abre el editor de una pregunta; `exito` es lo que se acaba de guardar, para decirlo ahí mismo. */
+  /**
+   * Abre el editor de una pregunta; `exito` es lo que se acaba de guardar, para
+   * decirlo ahí mismo. Sin rúbrica, el editor parte en blanco («Escribir a
+   * mano»): no se guarda nada hasta «Guardar cambios», y queda editada.
+   */
   async function abrir(clave, exito = "") {
     if (abierta !== clave && !await descartar()) return;
     abierta = clave;
     marcar(false);
-    const guardada = datos.rubricas[clave];
+    const guardada = datos.rubricas[clave] || R.enBlanco(items[clave], ahora[clave], criterios);
     const item = items[clave];
     const estado = estados[clave];
     const ref = guardada.referentes || {};
@@ -302,7 +300,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
         el("h5", {}, "Pauta"), el("div", { class: "respuesta" }, guardada.pauta || "—")) : null;
 
     editor.replaceChildren(...[
-      el("h4", {}, `${clave} · ${R.textoEstado(estado.estado)}`),
+      el("h4", {}, `${clave} · ${datos.rubricas[clave] ? R.textoEstado(estado.estado) : "escrita a mano"}`),
       estado.cambios.length ? caja("aviso", `Desactualizada: ${R.textoCambios(estado.cambios)} desde que se generó.`
         + (estado.cambios.includes("criterios") ? " Genérala de nuevo para usar los criterios de ahora." : "")) : null,
       el("details", { class: "pregunta-rubrica" }, el("summary", {}, "La pregunta y la pauta"),
@@ -432,19 +430,23 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
         e.cambios.length ? el("span", { class: "marca-estado falta" }, `desactualizada: ${R.textoCambios(e.cambios)}`) : null),
       el("td", { class: "acciones-fila" },
         tiene ? boton("Ver y editar", "ver") : null,
+        // A mano se parte de los criterios: sin ellos no hay de dónde.
+        !tiene && criterios ? boton("Escribir a mano", "ver") : null,
         R.sePuedeAprobar(e) ? boton("Aprobar", "aprobar") : null,
         boton(tiene ? "Generar de nuevo" : "Generar", "generar")));
   }
 
   function lineaCorreccion(resumen) {
-    const enlace = el("a", { href: "#datos/semestre" }, "Notas y correo");
-    if (correccion !== "rubrica") return el("p", { class: "nota-pie" }, "Los Tests se corrigen con la pauta. Se cambia en ", enlace, ".");
+    if (correccion !== "rubrica") {
+      return el("p", { class: "nota-pie" }, "Este semestre corrige con pauta: las rúbricas no se usan. Se cambia en ",
+        el("a", { href: "#datos/correccion" }, "Corrección"), ".");
+    }
     if (resumen.lista) return el("p", {}, el("span", { class: "marca-estado ok" }, "✓ Lista: se corrige con la rúbrica"));
     const viejas = Object.values(estados).filter((x) => R.revisada(x.estado) && x.cambios.length).length;
-    return el("p", { class: "nota-pie" }, viejas && Object.values(estados).every((x) => R.revisada(x.estado))
-      ? `Hay ${viejas === 1 ? "una rúbrica desactualizada: revísala" : `${viejas} rúbricas desactualizadas: revísalas`} `
-        + "antes de corregir."
-      : "Mientras falten rúbricas aprobadas, se corrige con la pauta.");
+    return caja("aviso", viejas && Object.values(estados).every((x) => R.revisada(x.estado))
+      ? `${viejas === 1 ? "Una rúbrica está desactualizada: revísala" : `${viejas} rúbricas están desactualizadas: revísalas`}. `
+        + "Hasta entonces esta instancia no se corrige."
+      : "Mientras falte alguna aprobada, esta instancia no se corrige.");
   }
 
   /** Dibuja todo menos la salida del trabajo, que sigue su curso. `aviso` va arriba. */
@@ -538,7 +540,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
 
   return [
     el("p", { class: "uso-pestana" }, "Una rúbrica por pregunta, con cinco niveles por criterio. La IA la propone "
-      + "y tú la apruebas."),
+      + "y tú la apruebas, o la escribes tú."),
     el("div", { class: "fila-campos" }, el("label", { class: "campo" }, "Instancia", elegir)),
     cuerpo,
     salida,

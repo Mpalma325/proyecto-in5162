@@ -7,6 +7,8 @@
 //
 // Los grupos de pestañas de un módulo apagado en MODULOS (modulos.js) no se
 // muestran; los módulos se prenden y apagan en Parámetros › Módulos activos.
+// Probar criterio y Rúbricas van con la corrección del semestre (Tests ›
+// Corrección): con pauta se ve la primera; con rúbrica, la segunda.
 
 import {
   api, avisoApagado, barraPestanas, caja, conDetalle, confirmar, el, fechaCorta, mostrarSegunModulos, navegacion,
@@ -31,8 +33,8 @@ import {
 import { vistaProbarCriterio } from "./probar.js";
 import { vistaRubricas } from "./rubricas.js";
 import {
-  faltaBase, leerModulos, moduloDePestana, MODULOS, pestanaVisible, seccionesConfiguracion, seccionesParametros,
-  seMuestra, valorModulos,
+  conCorreccion, faltaBase, INTERRUPTORES, leerModulos, moduloDePestana, pestanaVisible, seccionesConfiguracion,
+  seccionesParametros, seMuestra, textoOtraCorreccion, valorInterruptores,
 } from "./modulos.js";
 
 document.getElementById("nav").replaceWith(navegacion());
@@ -61,6 +63,7 @@ let semestres = [];
 let semestre = null; // el activo
 let archivos = []; // [{ ruta, bytes, etag }] del semestre activo
 let parametros = {}; // clave -> { valor, actualizado, por }
+let correccion = "pauta"; // con qué corrige Tests el semestre activo (configuracion.json)
 let sinGuardar = false; // hay un editor con cambios que no se guardaron
 
 // La dirección es #datos/<pestaña>[/<semana>]: la semana (o instancia) de
@@ -1222,23 +1225,26 @@ function vistaParametros() {
 /**
  * Módulos activos: una casilla por módulo (modulos.js), con lo que muestra.
  * Los que trabajan sobre Tests quedan sin efecto mientras Tests esté apagado.
- * Sin Tests ni Tareas no se puede guardar. Devuelve [lista, leer].
+ * Sin Tests ni Tareas no se puede guardar. Afinar la pauta y Rúbricas no
+ * tienen casilla: van con la corrección (Tests › Corrección). Devuelve [lista, leer].
  */
 function camposModulos() {
   const marcados = activosAhora();
-  const casillas = new Map(MODULOS.map((m) => [m.id, el("input", { type: "checkbox", checked: marcados.has(m.id) })]));
-  const elegidos = () => MODULOS.filter((m) => casillas.get(m.id).checked).map((m) => m.id);
+  const casillas = new Map(INTERRUPTORES.map((m) => [m.id, el("input", { type: "checkbox", checked: marcados.has(m.id) })]));
+  const elegidos = () => INTERRUPTORES.filter((m) => casillas.get(m.id).checked).map((m) => m.id);
   const revisar = () => {
     casillas.get("tests").setCustomValidity(faltaBase(elegidos()) || "");
-    for (const m of MODULOS) if (m.requiere) casillas.get(m.id).disabled = !casillas.get(m.requiere).checked;
+    for (const m of INTERRUPTORES) if (m.requiere) casillas.get(m.id).disabled = !casillas.get(m.requiere).checked;
   };
   for (const c of casillas.values()) c.addEventListener("change", revisar);
   revisar();
-  const lista = el("div", { class: "lista-modulos" }, MODULOS.map((m) => el("label", { class: "interruptor" },
+  const lista = el("div", { class: "lista-modulos" }, ...INTERRUPTORES.map((m) => el("label", { class: "interruptor" },
     casillas.get(m.id),
     el("span", {}, el("strong", {}, m.nombre),
-      el("span", { class: "explicacion" }, `${m.muestra}${m.requiere ? " Necesita Tests." : ""}`)))));
-  return [lista, () => ({ MODULOS: valorModulos(elegidos()) })];
+      el("span", { class: "explicacion" }, `${m.muestra}${m.requiere ? " Necesita Tests." : ""}`)))),
+  el("p", { class: "nota-pie" }, "Afinar la pauta y Rúbricas van con la forma de corregir los Tests, que se elige en ",
+    el("a", { href: "#datos/correccion" }, "Tests › Corrección"), "."));
+  return [lista, () => ({ MODULOS: valorInterruptores(elegidos(), marcados) })];
 }
 
 // ---------------------------------------------------------------- semestre y estado
@@ -1383,8 +1389,13 @@ function vistaPreguntas() {
 // se calcula y se guarda igual; esto decide solo qué ve el alumno.
 const MUESTRAS = [["nota", "Puntajes y nota"], ["puntajes", "Solo puntajes"], ["nada", "Ningún número"]];
 
-// Con qué se corrigen los Tests (correccion), con el módulo de rúbricas.
-const CORRECCIONES = [["pauta", "Con la pauta"], ["rubrica", "Con la rúbrica"]];
+// Con qué se corrigen los Tests (correccion): una u otra, nunca las dos.
+const CORRECCIONES = [
+  ["pauta", "Con pauta", "La IA puntúa cada respuesta de 0 a 3 según la pauta de la pregunta. "
+    + "Probar criterio queda en La IA."],
+  ["rubrica", "Con rúbrica", "La IA califica cada criterio en cinco niveles con la rúbrica de la pregunta. Cada "
+    + "pregunta necesita su rúbrica aprobada: mientras falte una, esa instancia no se corrige ni se envía."],
+];
 
 const DECIMALES = [[0, "sin decimales"], [1, "un decimal"], [2, "dos decimales"]];
 
@@ -1568,8 +1579,9 @@ function camposHorario(actual, alCambiar) {
 }
 
 /**
- * configuracion.json: el horario de los Tests, qué muestra el correo, con qué
- * se corrigen (`correccion`, solo con el módulo de rúbricas) y la escala de notas. Si las correcciones se revisan antes de enviarlas se elige
+ * configuracion.json: el horario de los Tests, qué muestra el correo y la
+ * escala de notas. Con qué se corrigen va aparte (vistaCorreccion), y se
+ * guarda tal cual. Si las correcciones se revisan antes de enviarlas se elige
  * en cada instancia (Configuración › Preguntas, o Tests › Evaluar y Revisar);
  * la clave `revision` del archivo queda de respaldo y se guarda tal cual. Un
  * semestre sin el archivo (2026-2 y anteriores) usa la configuración de antes
@@ -1588,28 +1600,22 @@ function vistaSemestre() {
     }
     const datos = conf.datos || {};
     const muestra = el("select", {}, MUESTRAS.map(([v, t]) => el("option", { value: v, selected: conf.muestra === v }, t)));
-    // Sin el módulo no se ve ni se cambia: la clave queda como esté en el archivo.
-    const conRubricas = seMuestra(activosAhora(), "rubricas");
-    const correccion = el("select", { "aria-label": "Corrección de Tests" }, CORRECCIONES.map(([v, t]) =>
-      el("option", { value: v, selected: conf.correccion === v }, t)));
     // Un archivo o un horario que no se entienden se pueden reemplazar sin cambiar nada antes.
     const guardar = el("button", { class: "primario", type: "button",
       disabled: !(conf.ilegible || conf.errorHorario) }, "Guardar");
     const mensaje = el("div");
     const cambiaMuestra = () => muestra.value !== conf.muestra || conf.ilegible;
-    const cambiaCorreccion = () => conRubricas && correccion.value !== conf.correccion;
     // Un horario que no se entendía también cuenta como cambio: Guardar lo reemplaza.
     const cambiaHorario = (h) => !mismoHorario(h, conf.horario) || Boolean(conf.errorHorario);
     let horario = null;
     const cambio = () => {
       const { horario: h, error } = horario.leido();
-      const hay = cambiaMuestra() || cambiaHorario(h) || cambiaCorreccion();
+      const hay = cambiaMuestra() || cambiaHorario(h);
       guardar.disabled = !hay || Boolean(error);
       sinGuardar = Boolean(hay);
     };
     horario = camposHorario(conf.horario, cambio);
     muestra.addEventListener("change", cambio);
-    correccion.addEventListener("change", cambio);
     guardar.addEventListener("click", async () => {
       const { horario: h, error } = horario.leido();
       if (error) return;
@@ -1617,19 +1623,15 @@ function vistaSemestre() {
       const partes = [];
       if (cambiaMuestra()) partes.push(`el correo muestra ${MUESTRAS.find(([v]) => v === muestra.value)?.[1] ?? muestra.value}`);
       if (cambiaHorario(h)) partes.push(h ? `horario: ${textoHorario(h)}` : "sin horario por defecto");
-      if (cambiaCorreccion()) partes.push(`Tests se corrigen ${correccion.value === "rubrica" ? "con la rúbrica" : "con la pauta"}`);
       try {
         // Las demás claves (también `revision`, el respaldo de las instancias) se guardan como estaban.
         const nuevo = { ...datos, ...(conf.ilegible ? { revision: conf.modo } : {}), correo_muestra: muestra.value };
         // Sin horario: la clave no se agrega, y si estaba queda en null.
         if (h || "horario" in datos) nuevo.horario = h;
-        // Con la pauta y sin la clave, no se agrega: es lo mismo.
-        if (cambiaCorreccion()) nuevo.correccion = correccion.value;
         await guardarArchivo(RUTA_CONFIGURACION, `${JSON.stringify(nuevo, null, 2)}\n`, "application/json; charset=utf-8",
           `Configuración del semestre: ${partes.join("; ")}`);
         sinGuardar = false;
-        Object.assign(conf, { muestra: muestra.value, ilegible: false, horario: h, errorHorario: "",
-          ...(conRubricas ? { correccion: correccion.value } : {}) });
+        Object.assign(conf, { muestra: muestra.value, ilegible: false, horario: h, errorHorario: "" });
         Object.assign(datos, nuevo);
         mensaje.replaceChildren(caja("exito", "Guardado."));
       } catch (e) {
@@ -1651,15 +1653,68 @@ function vistaSemestre() {
       el("label", { class: "campo" }, muestra),
       el("p", { class: "nota-pie" }, "La nota se guarda igual. «Solo puntajes»: puntaje por pregunta, sin nota. "
         + "«Ningún número»: solo comentarios."),
-      ...(conRubricas ? [
-        el("h4", {}, "Corrección de Tests"),
-        el("label", { class: "campo" }, correccion),
-        el("p", { class: "nota-pie" }, "La rúbrica se usa solo en instancias con todas sus rúbricas aprobadas; "
-          + "las demás, con la pauta."),
-      ] : []),
       el("div", { class: "acciones" }, guardar), mensaje,
       el("h4", {}, "Escala de notas de Tests"),
       seccionEscala()].filter(Boolean));
+  }).catch((e) => nodo.replaceChildren(caja("aviso", `No pude leer configuracion.json: ${e.message}`)));
+  return [nodo];
+}
+
+/**
+ * Configuración › Tests › Corrección: con qué se corrigen los Tests del
+ * semestre, pauta o rúbrica (configuracion.json, «correccion»). Con rúbrica no
+ * hay respaldo con la pauta: una instancia a la que le falta alguna rúbrica
+ * aprobada no se corrige (modulos/tests/corregir_rubrica.py). Un semestre sin
+ * el archivo lo crea con lo que regía sin él (sin revisión y con la nota en el
+ * correo), así nada más cambia. Las demás claves se guardan como estaban.
+ */
+function vistaCorreccion() {
+  const nodo = el("div", {}, el("p", { class: "cargando" }, "Leyendo configuracion.json…"));
+  cargarConfiguracion(semestre).then((conf) => {
+    const radios = new Map(CORRECCIONES.map(([v]) => [v, el("input", { type: "radio", name: "correccion-tests",
+      value: v, checked: conf.correccion === v })]));
+    const elegida = () => [...radios].find(([, r]) => r.checked)?.[0] ?? conf.correccion;
+    const guardar = el("button", { class: "primario", type: "button", disabled: true }, "Guardar");
+    const mensaje = el("div");
+    const cambio = () => {
+      sinGuardar = elegida() !== conf.correccion;
+      guardar.disabled = !sinGuardar;
+      mensaje.replaceChildren();
+    };
+    for (const r of radios.values()) r.addEventListener("change", cambio);
+    guardar.addEventListener("click", async () => {
+      const valor = elegida();
+      guardar.disabled = true;
+      const base = conf.existe && !conf.ilegible ? conf.datos : { revision: conf.modo, correo_muestra: conf.muestra };
+      const nuevo = { ...base, correccion: valor };
+      try {
+        await guardarArchivo(RUTA_CONFIGURACION, `${JSON.stringify(nuevo, null, 2)}\n`, "application/json; charset=utf-8",
+          `Corrección de Tests: ${valor === "rubrica" ? "con rúbrica" : "con pauta"}`);
+        sinGuardar = false;
+        Object.assign(conf, { existe: true, ilegible: false, datos: nuevo, correccion: valor });
+        correccion = valor;
+        const barra = pestanasDatos();
+        barraDatos?.replaceWith(barra);
+        barraDatos = barra;
+        mensaje.replaceChildren(caja("exito", valor === "rubrica"
+          ? el("span", {}, "Guardado. Revisa que cada instancia tenga sus rúbricas aprobadas en ",
+            el("a", { href: "#datos/rubricas" }, "Rúbricas"), ".")
+          : "Guardado."));
+      } catch (e) {
+        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        guardar.disabled = false;
+      }
+    });
+    nodo.replaceChildren(...[
+      el("p", { class: "uso-pestana" }, "Cómo corrige la IA los Tests de este semestre: con la pauta o con la "
+        + "rúbrica de cada pregunta."),
+      conf.ilegible ? caja("aviso", "configuracion.json no se puede leer. Guardar lo reemplaza, y las instancias "
+        + "sin modo elegido esperan revisión.") : null,
+      el("div", { class: "lista-modulos" }, CORRECCIONES.map(([v, titulo, explicacion]) => el("label",
+        { class: "interruptor" }, radios.get(v),
+        el("span", {}, el("strong", {}, titulo), el("span", { class: "explicacion" }, explicacion))))),
+      el("p", { class: "nota-pie" }, "Vale para lo que se corrija desde ahora. Lo ya corregido no cambia."),
+      el("div", { class: "acciones" }, guardar), mensaje].filter(Boolean));
   }).catch((e) => nodo.replaceChildren(caja("aviso", `No pude leer configuracion.json: ${e.message}`)));
   return [nodo];
 }
@@ -1673,6 +1728,7 @@ const SECCIONES = [
     ["alumnos", "Alumnos", () => [editorCsv(RUTAS.alumnos,
       { alGuardar: recalcularReporteria, revisar: problemasAlumnos })]],
     ["preguntas", "Preguntas", vistaPreguntas],
+    ["correccion", "Corrección", vistaCorreccion],
     ["rubricas", "Rúbricas", () => vistaRubricas({ semestre, instancia: semanaPreguntas,
       alElegir: (n) => { semanaPreguntas = n; history.replaceState(null, "", `#datos/rubricas/${n}`); },
       alCambiar: (hay) => { sinGuardar = hay; } })],
@@ -1699,13 +1755,27 @@ const PESTANAS = SECCIONES.flatMap(([, ps]) => ps);
 
 /** Los módulos encendidos, según los parámetros cargados (modulos.js). */
 const activosAhora = () => leerModulos(valor("MODULOS"));
+/** Los que se ven en Configuración: los encendidos, con Probar criterio o Rúbricas según la corrección. */
+const activosVista = () => conCorreccion(activosAhora(), correccion);
+
+/**
+ * En lugar de una pestaña que no se ve: el módulo apagado o, si es de la
+ * otra forma de corregir, eso y dónde se cambia.
+ */
+function avisoOculta(id) {
+  const modulo = moduloDePestana("datos", id);
+  const otra = textoOtraCorreccion(modulo);
+  if (!otra) return avisoApagado(modulo);
+  if (!seMuestra(activosAhora(), "tests")) return avisoApagado("tests");
+  return caja("info", el("span", {}, `${otra} `, el("a", { href: "#datos/correccion" }, "Se cambia en Tests › Corrección"), "."));
+}
 
 // La barra dibujada: al guardar Módulos activos se reemplaza sin redibujar la página.
 let barraDatos = null;
 function pestanasDatos() {
   return barraPestanas({
     etiqueta: "Secciones de datos", actual: sub, alElegir: irA,
-    grupos: seccionesConfiguracion(SECCIONES, activosAhora())
+    grupos: seccionesConfiguracion(SECCIONES, activosVista())
       .map(([rotulo, ps]) => ({ rotulo, pestanas: ps.map(([id, titulo]) => ({ id, titulo })) })),
   });
 }
@@ -1719,12 +1789,12 @@ function dibujar() {
   history.replaceState(null, "", `#datos/${sub}${conSemana}`);
   // Parámetros no depende del semestre: valen para todos.
   const sinSemestre = !semestre && sub !== "parametros";
-  const apagada = !pestanaVisible(activosAhora(), "datos", sub);
+  const apagada = !pestanaVisible(activosVista(), "datos", sub);
   barraDatos = pestanasDatos();
   app.replaceChildren(
     ...cabecera(),
     barraDatos,
-    ...(apagada ? [avisoApagado(moduloDePestana("datos", sub))]
+    ...(apagada ? [avisoOculta(sub)]
       : sinSemestre ? [caja("info", "Crea o elige un semestre arriba para cargar sus datos.")]
         : vista().filter(Boolean)));
 }
@@ -1736,6 +1806,8 @@ async function cargar() {
     parametros = Object.fromEntries(params.map((p) => [p.clave, p]));
     semestre = semestres.find((s) => s.activo)?.id ?? null;
     archivos = semestre ? await api(`/api/archivos/${encodeURIComponent(semestre)}`) : [];
+    // Sin poder leerla, como si no estuviera: con pauta.
+    correccion = semestre ? (await cargarConfiguracion(semestre).catch(() => null))?.correccion || "pauta" : "pauta";
     sinGuardar = false;
     dibujar();
   } catch (e) {

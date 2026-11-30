@@ -772,8 +772,14 @@ check("la página puede guardar las rúbricas de una instancia y nada más de es
                                          "tests_semanales/rubricas/x/3.json", "tests_semanales/criterios.json",
                                          "tests_semanales/data/probar_rubrica_3_20261130-101500.csv")),
       _editables)
-check("la pestaña Rúbricas está en Configuración › Tests, junto a Preguntas",
-      re.search(r'\["preguntas", "Preguntas", vistaPreguntas\],\n\s+\["rubricas", "Rúbricas"', datos_js) is not None)
+check("Corrección y Rúbricas están en Configuración › Tests, después de Preguntas",
+      re.search(r'\["preguntas", "Preguntas", vistaPreguntas\],\n\s+\["correccion", "Corrección", vistaCorreccion\],'
+                r'\n\s+\["rubricas", "Rúbricas"', datos_js) is not None)
+check("las pestañas de Configuración siguen la corrección del semestre, y Notas y correo ya no la elige",
+      "seccionesConfiguracion(SECCIONES, activosVista())" in datos_js
+      and 'pestanaVisible(activosVista(), "datos", sub)' in datos_js
+      and "correccion = semestre ? (await cargarConfiguracion(semestre)" in datos_js
+      and "const nuevo = { ...base, correccion: valor };" in datos_js and "cambiaCorreccion" not in datos_js)
 check("Generar y Probar piden los trabajos reales (prueba: false), nunca otro flujo",
       'pedirTrabajo(semestre, flujo, { ...argumentoInstancia(), ...argumentos, prueba: false })' in _rubricas_js
       and set(re.findall(r'correr\("([a-z_.]+)"', _rubricas_js)) == {"tests.rubrica", "tests.probar_rubrica"})
@@ -974,6 +980,12 @@ if shutil.which("node"):
         check("y rubrica.py la ve al día: no la regenera sola (editada)",
               _ed["estado"] == "editada" and _rubrica.desactualizada(_ed, {"pregunta": _ed["pregunta"], "pauta": _ed["pauta"]},
                                                                      _base) == [] and _ed["huellas"] == _hoy)
+        # Escrita a mano en la página: la corrección la usa como si la hubiera aprobado.
+        _am = _desde_js.get("aMano") or {}
+        _item_am = {"pregunta": _am.get("pregunta", ""), "pauta": _am.get("pauta", "")}
+        check("una rúbrica escrita a mano la acepta rubrica.py, al día y como aprobada",
+              _rubrica.validar_salida(_am, _base)[0] is not None and _am.get("estado") in ("aprobada", "editada")
+              and _rubrica.desactualizada(_am, _item_am, _base) == [], _rubrica.validar_salida(_am, _base)[1])
 else:
     print("  (sin node en el PATH: no se prueba rubrica.js)")
 

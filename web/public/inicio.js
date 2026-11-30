@@ -12,6 +12,7 @@ import { AUTO } from "./configuracion.js";
 import { leerCsv } from "./csv.js";
 import { formatoUsd, leerConsumo, notaMezcla, sumarConsumo } from "./consumo.js";
 import { moduloDeFlujo, seMuestra } from "./modulos.js";
+import { faltasDeInstancias } from "./rubrica.js";
 
 document.getElementById("nav").replaceWith(navegacion());
 const app = document.getElementById("app");
@@ -53,8 +54,13 @@ export function textoModoInicio(modo) {
  * Tests no hay ciclo (`c` es null), y los trabajos fallidos de un módulo
  * apagado no se cuentan.
  */
-function atencion(c, trabajos, consumo, precios, activos) {
+function atencion(c, trabajos, consumo, precios, activos, sinRubricas = []) {
   const items = [];
+  // Con rúbrica, una instancia sin todas aprobadas no se corrige: se dice qué
+  // falta, y su evaluación fallida no se repite como otro aviso.
+  for (const [n, faltas] of sinRubricas) items.push(el("li", {}, avisoSinRubricas(c.nombre(n), faltas), " ",
+    el("a", { href: `/datos#datos/rubricas/${n}` }, "Aprobarlas")));
+  const bloqueadas = new Set(sinRubricas.map(([n]) => String(n)));
   const sinNota = c ? c.sinNota() : 0;
   if (sinNota) {
     items.push(el("li", {}, `${sinNota} ${sinNota === 1 ? "respuesta" : "respuestas"} sin nota. `,
@@ -66,7 +72,8 @@ function atencion(c, trabajos, consumo, precios, activos) {
     items.push(el("li", {}, avisoPorRevisar(cuantas, c.nombre(n)), " ",
       el("a", { href: `/tests#revisar/${n}` }, "Revisar")));
   }
-  for (const f of fallidosSinResolver(trabajos).filter((t) => seMuestra(activos, moduloDeFlujo(t.flujo)))) {
+  for (const f of fallidosSinResolver(trabajos).filter((t) => seMuestra(activos, moduloDeFlujo(t.flujo))
+    && !(t.flujo === "tests.evaluar" && bloqueadas.has(String(t.argumentos?.instancia))))) {
     const sobre = f.argumentos?.instancia ? ` de ${sobreQue(f.argumentos)}`
       : f.argumentos?.semana ? ` de la semana ${f.argumentos.semana}` : f.argumentos?.tarea ? ` de ${f.argumentos.tarea}` : "";
     const veces = f.intentos > 1 ? `, ${f.intentos} intentos` : "";
@@ -80,6 +87,33 @@ function atencion(c, trabajos, consumo, precios, activos) {
   }
   return items.length ? el("section", { class: "atencion-inicio" }, el("h2", {}, "Requiere atención"),
     el("ul", {}, items)) : null;
+}
+
+/** «Control 2 no se corrige hasta aprobar sus rúbricas: P1 sin rúbrica · Control P2 propuesta.» */
+export function avisoSinRubricas(nombre, faltas) {
+  return `${nombre} no se corrige hasta aprobar sus rúbricas: ${faltas.join(" · ")}.`;
+}
+
+/**
+ * Las instancias que todavía se van a corregir: las enviadas sin corregir y
+ * la próxima ya confirmada. Con rúbrica, a esas les tiene que estar todo aprobado.
+ */
+export function porCorregir(c) {
+  const salida = c.enviadas().filter((n) => !c.estadoDe(n).corregidas || c.estadoDe(n).sinNota);
+  const p = c.proximoPaso();
+  if (p?.paso === "enviar" && !p.borrador && !salida.includes(p.semana)) salida.push(p.semana);
+  return salida;
+}
+
+/** Lo que falta para corregir con rúbrica (rubrica.js), si el semestre corrige así. */
+async function faltasRubricas(c, semestre) {
+  if (c?.configuracion?.correccion !== "rubrica") return [];
+  const leer = async (ruta) => {
+    const r = await fetch(`/api/archivo/${encodeURIComponent(semestre)}/${ruta.split("/").map(encodeURIComponent).join("/")}`,
+      { cache: "no-store" });
+    return r.ok ? r.text() : null;
+  };
+  return faltasDeInstancias(c.preguntas, porCorregir(c), leer).catch(() => []);
 }
 
 /** «12 correcciones esperando revisión (Control 2)». */
@@ -223,12 +257,13 @@ async function iniciar() {
       api(`/api/consumo/${encodeURIComponent(semestre)}`).catch(() => []),
       preciosApi(),
     ]);
+    const sinRubricas = c ? await faltasRubricas(c, semestre) : [];
     app.replaceChildren(...[
       el("div", { class: "cabeza-operacion cabeza-inicio" }, chipSemestre(semestre),
         conTests ? buscadorAlumno(semestre) : null),
       c ? tarjetaSemana(c)
         : c === false ? caja("aviso", "No pude leer en qué va el curso (notas.csv).") : null,
-      c === false ? null : atencion(c, trabajos, consumo, precios, activos),
+      c === false ? null : atencion(c, trabajos, consumo, precios, activos, sinRubricas),
       gasto(consumo, precios),
       historial.nodo,
       detalleTrabajo,

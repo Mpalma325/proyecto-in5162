@@ -701,6 +701,15 @@ try:
     check("una pregunta fuera de 1 a 3 se rechaza", False)
 except ValueError:
     check("una pregunta fuera de 1 a 3 se rechaza", True)
+check("con grupo, solo la versión de ese grupo",
+      rub({"instancia": 3, "pregunta": 1, "grupo": "Tratamiento", "prueba": False})
+      == ["-m", "modulos.tests.rubrica", "3", "--pregunta", "1", "--grupo", "Tratamiento"])
+for _malo in ({"instancia": 3, "grupo": "Control"}, {"instancia": 3, "pregunta": 1, "grupo": "Otro"}):
+    try:
+        rub(_malo)
+        check(f"un grupo sin pregunta o desconocido se rechaza: {_malo}", False)
+    except ValueError:
+        check(f"un grupo sin pregunta o desconocido se rechaza: {_malo}", True)
 _, probar = trabajo.FLUJOS["tests.probar_rubrica"]
 check("probar rúbrica: 10 respuestas, semilla 19, en prueba",
       probar({"instancia": 3}) == ["-m", "modulos.tests.probar_rubrica", "3", "-n", "10", "--semilla", "19", "--dry-run"])

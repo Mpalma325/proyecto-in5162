@@ -75,10 +75,11 @@ def main(semana: int) -> int:
     print(f"  al corregir        {'el feedback sale solo' if automatico else 'esperan revisión en Tests › Revisar'}")
     # Con qué se corrige (configuracion.json `correccion`); con rúbrica, solo si están todas aprobadas.
     plan = _corregir_rubrica.preparar(semana, prueba=True)
-    print(f"  se corrige con     {'la rúbrica' if plan.con_rubrica else 'la pauta'}")
-    if plan.pedido == _configuracion.RUBRICA and not plan.con_rubrica:
+    print(f"  se corrige con     {'la rúbrica' if plan.metodo == _configuracion.RUBRICA else 'la pauta'}")
+    if plan.bloqueada:
         for aviso in plan.avisos:
             print(f"  {aviso}")
+        problemas.append("falta aprobar rúbricas: la instancia no se corrige")
 
     # 3. el curso
     con_correo = [a for a in datos.alumnos.leer() if a.get("Correo", "").strip()]
@@ -165,6 +166,9 @@ def main(semana: int) -> int:
             print(f"    - {p}")
     if not a_evaluar:
         print("  Nada que evaluar: o no llegaron respuestas nuevas, o ya están todas corregidas.")
+    elif plan.bloqueada:
+        print(f"  {len(a_evaluar)} respuesta(s) esperan, pero no se corrigen hasta aprobar las rúbricas "
+              "en Configuración › Tests › Rúbricas.")
     else:
         duplicados = len(de_alumnos) - len(a_evaluar)
         print(f"  Listo para evaluar {len(a_evaluar)} respuesta(s).")

@@ -136,5 +136,49 @@ const niveles = R.nivelesDe({ Niveles: "P1 3/4/2/2 · P2 4/–/3/2",
 check("los racionales de una respuesta, por pregunta", niveles.map((p) => `${p.pregunta}:${p.criterios.length}`).join(" ") === "P1:1 P2:2");
 check("un CSV con racionales rotos no rompe la tabla", j(R.nivelesDe({ Racionales: "{no" })) === "[]");
 
-fs.writeFileSync(process.argv[3], JSON.stringify({ editada }), "utf8");
+// ---------------------------------------------------------------- escribirla a mano
+const blanco = R.enBlanco(item, ahora, base);
+check("en blanco: los criterios de ahora, sin niveles ni referentes, y al día",
+  j(blanco.criterios.map((c) => c.id)) === j(base.criterios.map((c) => c.id))
+  && blanco.criterios.every((c) => R.NIVELES.every((n) => c.niveles[n] === ""))
+  && !blanco.referentes.nucleo && !R.estadoDe(blanco, ahora).cambios.length && blanco.origen === "a mano");
+check("en blanco no se puede guardar: dice qué falta",
+  R.problemasRubrica(blanco, definiciones).length === 4 + base.criterios.length, j(R.problemasRubrica(blanco, definiciones)));
+const aMano = R.conEdicion(blanco, {
+  referentes: { nucleo: "La mejor alternativa a la que se renuncia.", elementos_requeridos: ["alternativa"],
+    respuesta_canonica: "Es el valor de la mejor alternativa a la que se renuncia al decidir.",
+    respuesta_modal_ia: "Define el concepto, da tres ejemplos genéricos y concluye." },
+  criterios: blanco.criterios.map((c) => R.criterioGuardado({ id: c.id, aplica: true,
+    niveles: Object.fromEntries(R.NIVELES.map((n) => [n, `Nivel ${n} escrito a mano por el docente.`])) },
+  conCondicion.includes(c.id))),
+}, item, ahora);
+check("escrita a mano y guardada: editada, al día y aceptada",
+  aMano.estado === "editada" && !R.estadoDe(aMano, ahora).cambios.length
+  && R.problemasRubrica(aMano, definiciones).length === 0, j(R.problemasRubrica(aMano, definiciones)));
+
+// ---------------------------------------------------------------- generar una sola y lo que falta
+check("el grupo de una clave: «Tratamiento P2» es de Tratamiento; «P2», de los dos",
+  R.grupoDe("Tratamiento P2") === "Tratamiento" && R.grupoDe("Control P1") === "Control" && R.grupoDe("P2") === null);
+check("lo que falta, en corto y en orden de pregunta",
+  j(R.faltasCortas({ "Tratamiento P2": { estado: "aprobada", cambios: ["pauta"] }, P1: { estado: "sin", cambios: [] },
+    "Control P2": { estado: "propuesta", cambios: [] }, P3: { estado: "editada", cambios: [] } }))
+  === j(["P1 sin rúbrica", "Control P2 propuesta", "Tratamiento P2 desactualizada"]));
+check("con todas aprobadas y al día, no falta nada",
+  R.faltasCortas({ P1: { estado: "aprobada", cambios: [] }, P2: { estado: "editada", cambios: [] } }).length === 0);
+{
+  const csv = "Instancia,Tipo,Numero,Control P1,Control Pauta P1,Control P2,Control Pauta P2\n"
+    + `4,Control,4,${item.pregunta},${item.pauta},¿Y el costo hundido?,No cambia la decisión.\n`
+    + `5,Control,5,${item.pregunta},${item.pauta},,\n`;
+  const archivosInicio = {
+    "tests_semanales/criterios.json": JSON.stringify(base),
+    "tests_semanales/rubricas/4.json": JSON.stringify({ instancia: 4, rubricas: { P1: { ...generada, estado: "aprobada" } } }),
+    "tests_semanales/rubricas/5.json": JSON.stringify({ instancia: 5, rubricas: { P1: aMano } }),
+  };
+  const faltan = await R.faltasDeInstancias(leerCsv(csv), [4, 5, 9],
+    async (ruta) => archivosInicio[ruta] ?? null);
+  check("Inicio: la 4 tiene P2 sin rúbrica; la 5, escrita a mano, está lista; la 9 no existe",
+    j(faltan) === j([[4, ["P2 sin rúbrica"]]]), j(faltan));
+}
+
+fs.writeFileSync(process.argv[3], JSON.stringify({ editada, aMano }), "utf8");
 process.exit(fallas ? 1 : 0);

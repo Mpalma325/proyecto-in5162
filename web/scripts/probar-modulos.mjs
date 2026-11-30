@@ -68,7 +68,7 @@ probar("menú solo con Tareas: sin Tests", menu(soloTareas) === "Inicio,Tareas,R
 
 // Las mismas pestañas que SECCIONES de datos.js (sin las vistas).
 const SECCIONES = [
-  ["Tests", [["alumnos", "Alumnos"], ["preguntas", "Preguntas"], ["rubricas", "Rúbricas"]]],
+  ["Tests", [["alumnos", "Alumnos"], ["preguntas", "Preguntas"], ["correccion", "Corrección"], ["rubricas", "Rúbricas"]]],
   ["Tareas", [["entregas", "Entregas"], ["feedback", "Feedback"], ["contexto", "Contexto"]]],
   ["La IA", [["prompts", "Prompts"], ["probar", "Probar criterio"], ["parametros", "Parámetros"]]],
   ["Semestre", [["semestre", "Notas y correo"]]],
@@ -77,18 +77,50 @@ const SECCIONES = [
 const config = (activos) => m.seccionesConfiguracion(SECCIONES, activos)
   .map(([rotulo, ps]) => `${rotulo}:${ps.map(([id]) => id).join("+")}`).join(" ");
 probar("Configuración con todo queda igual que antes",
-  config(todos) === "Tests:alumnos+preguntas+rubricas Tareas:entregas+feedback+contexto La IA:prompts+probar+parametros "
-  + "Semestre:semestre Registro:historial", config(todos));
+  config(todos) === "Tests:alumnos+preguntas+correccion+rubricas Tareas:entregas+feedback+contexto "
+  + "La IA:prompts+probar+parametros Semestre:semestre Registro:historial", config(todos));
 probar("Configuración solo con Tests: sin el grupo Tareas, Probar criterio ni Rúbricas",
-  config(soloTests) === "Tests:alumnos+preguntas La IA:prompts+parametros Semestre:semestre Registro:historial",
+  config(soloTests) === "Tests:alumnos+preguntas+correccion La IA:prompts+parametros Semestre:semestre Registro:historial",
   config(soloTests));
 probar("Configuración solo con Tareas: Alumnos queda (la usan las tareas) bajo «Semestre», sin Notas y correo",
   config(soloTareas) === "Semestre:alumnos Tareas:entregas+feedback+contexto La IA:prompts+parametros Registro:historial",
   config(soloTareas));
-probar("Configuración con Tests y rúbricas: Rúbricas junto a Preguntas",
-  config(m.leerModulos("tests,rubricas")).startsWith("Tests:alumnos+preguntas+rubricas "), config(m.leerModulos("tests,rubricas")));
+probar("Configuración con Tests y rúbricas: Rúbricas junto a Preguntas y Corrección",
+  config(m.leerModulos("tests,rubricas")).startsWith("Tests:alumnos+preguntas+correccion+rubricas "),
+  config(m.leerModulos("tests,rubricas")));
 probar("Configuración con Tareas y rúbricas marcadas, sin Tests: no aparecen",
   !config(m.leerModulos("tareas,rubricas")).includes("rubricas"), config(m.leerModulos("tareas,rubricas")));
+// ---------------------------------------------------------------- pauta o rúbrica
+const conPauta = (activos) => config(m.conCorreccion(activos, "pauta"));
+const conRubrica = (activos) => config(m.conCorreccion(activos, "rubrica"));
+probar("con pauta: Probar criterio y no Rúbricas, aunque estén marcados los dos",
+  conPauta(todos) === "Tests:alumnos+preguntas+correccion Tareas:entregas+feedback+contexto "
+  + "La IA:prompts+probar+parametros Semestre:semestre Registro:historial", conPauta(todos));
+probar("con rúbrica: Rúbricas y no Probar criterio, aunque estén marcados los dos",
+  conRubrica(todos) === "Tests:alumnos+preguntas+correccion+rubricas Tareas:entregas+feedback+contexto "
+  + "La IA:prompts+parametros Semestre:semestre Registro:historial", conRubrica(todos));
+probar("la corrección prende su herramienta aunque no esté marcada (solo Tests)",
+  conRubrica(soloTests).startsWith("Tests:alumnos+preguntas+correccion+rubricas ")
+  && conPauta(soloTests).includes("La IA:prompts+probar+parametros"), `${conRubrica(soloTests)} | ${conPauta(soloTests)}`);
+probar("sin Tests, ni Corrección ni las herramientas de corregir",
+  !/correccion|rubricas|probar/.test(conRubrica(soloTareas)) && !/correccion|rubricas|probar/.test(conPauta(soloTareas)),
+  conRubrica(soloTareas));
+probar("una corrección que no se entiende (o sin archivo) cuenta como pauta",
+  [undefined, null, "", "Rubrica", "otra"].every((c) => config(m.conCorreccion(todos, c)) === conPauta(todos)));
+probar("conCorreccion no cambia la lista que recibe", ids(soloTests) === "tests"
+  && (m.conCorreccion(soloTests, "rubrica"), ids(soloTests) === "tests"));
+probar("Módulos activos no tiene casilla para Afinar la pauta ni Rúbricas",
+  m.INTERRUPTORES.map((x) => x.id).join(",") === "tests,tareas,seguimiento,analisis,experimento",
+  m.INTERRUPTORES.map((x) => x.id).join(","));
+probar("y al guardar las casillas, criterio y rubricas quedan como estaban",
+  m.valorInterruptores(["tests", "analisis"], m.leerModulos("tests,criterio")) === "tests,analisis,criterio"
+  && m.valorInterruptores(["tests"], m.leerModulos("tests,tareas")) === "tests"
+  && m.valorInterruptores(["tareas"], todos) === "tareas,criterio,rubricas");
+probar("el aviso de una pestaña de la otra corrección dice por qué no está",
+  m.textoOtraCorreccion("rubricas") === "Rúbricas por criterio es para corregir con rúbrica, y este semestre corrige con pauta."
+  && m.textoOtraCorreccion("criterio") === "Afinar la pauta es para corregir con pauta, y este semestre corrige con rúbrica."
+  && m.textoOtraCorreccion("tests") === null && m.textoOtraCorreccion(undefined) === null);
+
 probar("Parámetros y Alumnos se ven siempre",
   [soloTests, soloTareas].every((a) => m.pestanaVisible(a, "datos", "parametros") && m.pestanaVisible(a, "datos", "alumnos")));
 

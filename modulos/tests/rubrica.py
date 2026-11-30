@@ -18,6 +18,8 @@ evalúa y no entra a la nota de esa pregunta.
 Uso:
     python -m modulos.tests.rubrica 3                 # las preguntas sin rúbrica o desactualizadas
     python -m modulos.tests.rubrica 3 --pregunta 2    # solo P2, aunque ya tenga
+    python -m modulos.tests.rubrica 3 --pregunta 2 --grupo Tratamiento
+                                                      # solo «Tratamiento P2», si cada grupo tiene la suya
     python -m modulos.tests.rubrica 3 --forzar        # todas de nuevo
     python -m modulos.tests.rubrica 3 --dry-run       # muestra qué haría, sin llamar al modelo
 """
@@ -339,15 +341,23 @@ def desactualizada(guardada: dict, item: dict, criterios: dict) -> list[str]:
 
 
 def generar(instancia: int, pregunta: int | None = None, forzar: bool = False,
-            dry_run: bool = False) -> dict:
+            dry_run: bool = False, grupo: str | None = None) -> dict:
     """Genera las rúbricas que faltan (o la pedida) y las guarda como propuesta.
-    Devuelve {clave: "generada" | "al día" | "fallo: ..." | "se generaría"}."""
+    Devuelve {clave: "generada" | "al día" | "fallo: ..." | "se generaría"}.
+
+    Con `pregunta`, esa pregunta aunque ya tenga rúbrica: las dos versiones si
+    Control y Tratamiento tienen cada una la suya, o solo la de `grupo`.
+    """
     criterios = leer_criterios()
     items = preguntas_de(instancia)
+    if grupo is not None and pregunta is None:
+        raise RubricaError("Para elegir el grupo hay que decir la pregunta.")
     if pregunta is not None:
-        items = {k: v for k, v in items.items() if k.endswith(f"P{pregunta}")}
+        items = {k: v for k, v in items.items() if k.endswith(f"P{pregunta}")
+                 and (grupo is None or k in (f"P{pregunta}", f"{grupo} P{pregunta}"))}
         if not items:
-            raise RubricaError(f"La instancia {instancia} no tiene P{pregunta}.")
+            raise RubricaError(f"La instancia {instancia} no tiene P{pregunta}"
+                               + (f" para {grupo}." if grupo else "."))
     datos = leer_rubricas(instancia)
     plantilla = ruta_prompt().read_text(encoding="utf-8")
     version = versiones.huella(plantilla)
@@ -400,11 +410,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Genera rúbricas de una instancia de Tests desde los criterios.")
     ap.add_argument("instancia", type=int)
     ap.add_argument("--pregunta", type=int, choices=(1, 2, 3))
+    ap.add_argument("--grupo", choices=GRUPOS, help="con --pregunta: solo la versión de ese grupo")
     ap.add_argument("--forzar", action="store_true", help="genera todas de nuevo")
     ap.add_argument("--dry-run", action="store_true", help="no llama al modelo ni escribe")
     a = ap.parse_args(argv)
     try:
-        resultado = generar(a.instancia, a.pregunta, a.forzar, a.dry_run)
+        resultado = generar(a.instancia, a.pregunta, a.forzar, a.dry_run, a.grupo)
     except RubricaError as e:
         print(f"✗ {e}")
         return 1

@@ -68,8 +68,11 @@ Con `"correccion": "rubrica"` en `configuracion.json` (sin la clave, `pauta`),
 docente. Lo resuelve `corregir_rubrica.preparar` al empezar la corrida, por
 instancia: la rúbrica se usa solo si todas las preguntas que recibió cada grupo
 tienen la suya aprobada (o editada) y al día con la pregunta, la pauta y
-`criterios.json`. Si falta una, la instancia entera se corrige con la pauta y la
-salida dice qué falta. `chequeo` dice con qué se va a corregir.
+`criterios.json`. Si falta una, la instancia no se corrige: no se lee el buzón,
+no sale nada, el trabajo termina fallido y la salida dice qué falta y que se
+aprueba en Configuración › Tests › Rúbricas. Inicio lo muestra en «Requiere
+atención». No hay respaldo con la pauta. `chequeo` dice con qué se va a
+corregir y si la instancia está frenada.
 
 El modelo pone un nivel de 1 a 5 y un racional por criterio que aplica, en una
 llamada por pregunta. La nota la calcula el código: cada nivel vale 0, 1, 2, 3
@@ -80,8 +83,9 @@ pregunta no se evalúa ni cuenta. La originalidad sale del criterio
 `originalidad`: con nivel medio bajo 2,5 es Baja, de 2,5 a menos de 3,5 Media,
 y de 3,5 en adelante Alta. El detalle está en `correccion.py`.
 
-Si el modelo no da una evaluación válida en sus dos intentos, esa respuesta se
-corrige con la pauta y queda por revisar, aunque la instancia sea automática.
+Si el modelo no da una evaluación válida en sus dos intentos, esa respuesta
+cuenta como un error del modelo, igual que con la pauta: queda sin leer en el
+buzón y se corrige en la corrida siguiente.
 
 El resultado sigue el mismo camino que una corrección con la pauta: evento
 `correccion` (con `metodo=` en el Detalle y los niveles en EvaluacionIA),

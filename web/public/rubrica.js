@@ -78,6 +78,9 @@ export function preguntasDe(tabla, instancia) {
 /** El número de la pregunta de una clave: «Control P2» -> 2. */
 export const numeroDe = (clave) => Number(String(clave).slice(-1));
 
+/** El grupo de una clave: «Tratamiento P2» -> "Tratamiento"; «P2», que es de los dos, -> null. */
+export const grupoDe = (clave) => GRUPOS.find((g) => String(clave).startsWith(`${g} `)) ?? null;
+
 // ---------------------------------------------------------------- huellas
 
 /**
@@ -153,6 +156,67 @@ export function textoCambios(cambios) {
 export function sePuedeAprobar({ estado, cambios }) {
   if (estado === "sin" || cambios.includes("criterios")) return false;
   return estado === "propuesta" || cambios.length > 0;
+}
+
+/**
+ * Lo que impide corregir una instancia con rúbrica, en corto: «P1 sin
+ * rúbrica», «P2 propuesta», «Control P3 desactualizada». Vacío si está lista.
+ * `estados` es { clave: estadoDe(...) }. La misma regla que
+ * corregir_rubrica.faltantes: aprobada o editada, y al día.
+ */
+export function faltasCortas(estados) {
+  return Object.entries(estados).sort(([a], [b]) => numeroDe(a) - numeroDe(b) || a.localeCompare(b))
+    .map(([clave, e]) => (e.estado === "sin" ? `${clave} sin rúbrica`
+      : !revisada(e.estado) ? `${clave} propuesta`
+        : e.cambios.length ? `${clave} desactualizada` : null))
+    .filter(Boolean);
+}
+
+/**
+ * Para Inicio: las instancias de `instancias` a las que les falta algo para
+ * corregirse con rúbrica, como [[n, faltasCortas], …]. `tabla` es preguntas.csv
+ * leído; `leer(ruta)` trae el texto de un archivo del semestre (null si no
+ * existe). Los criterios son los del semestre o, sin ellos, los de la base.
+ */
+export async function faltasDeInstancias(tabla, instancias, leer) {
+  const propios = await leer(RUTA_CRITERIOS).catch(() => null);
+  let criterios = null;
+  try {
+    criterios = propios ? JSON.parse(propios.replace(/^\uFEFF/, ""))
+      : await fetch(CRITERIOS_BASE, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
+  } catch { criterios = null; }
+  if (!Array.isArray(criterios?.criterios)) criterios = null;
+  const salida = [];
+  for (const n of instancias) {
+    const items = preguntasDe(tabla, n);
+    if (!items || !Object.keys(items).length) continue;
+    let guardadas = {};
+    try {
+      const texto = await leer(rutaRubricas(n));
+      guardadas = texto ? JSON.parse(texto.replace(/^\uFEFF/, "")).rubricas || {} : {};
+    } catch { guardadas = {}; }
+    const estados = {};
+    for (const [clave, item] of Object.entries(items)) estados[clave] = estadoDe(guardadas[clave], await huellas(item, criterios));
+    const faltas = faltasCortas(estados);
+    if (faltas.length) salida.push([n, faltas]);
+  }
+  return salida;
+}
+
+/**
+ * Una rúbrica en blanco para escribirla a mano: los criterios de ahora con
+ * los niveles vacíos y los referentes por llenar. Al guardarla queda
+ * «editada», que cuenta como aprobada (conEdicion). Las huellas son las de
+ * ahora: está al día con la pregunta, la pauta y los criterios.
+ */
+export function enBlanco(item, ahora, criterios) {
+  return {
+    estado: "propuesta", grupos: item.grupos, pregunta: item.pregunta, pauta: item.pauta,
+    huellas: { ...ahora }, origen: "a mano",
+    referentes: { nucleo: "", elementos_requeridos: [], respuesta_canonica: "", respuesta_modal_ia: "" },
+    criterios: criterios.criterios.map((c) => ({ id: c.id, ...(condicional(c) ? { aplica: true } : {}),
+      niveles: Object.fromEntries(NIVELES.map((n) => [n, ""])) })),
+  };
 }
 
 /**
