@@ -11,6 +11,10 @@ Dos formas de encontrar la respuesta de un alumno, según cómo se envió:
   mirando los headers In-Reply-To y References.
 
 Ambas venían duplicadas con implementaciones distintas; acá conviven.
+
+Aparte, buscar_respuestas_leidas encuentra entre los ya leídos los que
+responden por hilo a un envío: la respuesta que alguien abrió en Gmail antes de
+que el sistema la procesara. Abre el buzón en solo lectura.
 """
 
 import email
@@ -18,11 +22,43 @@ import email.utils
 import imaplib
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timezone
 from email.utils import parseaddr
 
 from . import credenciales
 from .limpieza import _adjuntos, _decodificar_header, _extraer_cuerpo, _limpiar_respuesta
+
+
+def _orden(correo: dict) -> datetime:
+    """La fecha de un correo para ordenar. Una sin zona («-0000», o la de ahora
+    si no se pudo leer) se toma como UTC: mezclada con las que sí tienen,
+    ordenar levantaba TypeError y se caía la lectura entera."""
+    f = correo["fecha"]
+    return f if f.tzinfo else f.replace(tzinfo=timezone.utc)
+
+
+# El `uid` de un correo encontrado entre los ya leídos. Su número es de otra
+# sesión del buzón, y además ya está leído: marcar_leidos lo salta.
+PREFIJO_LEIDO = "leido:"
+
+
+def _como_respuesta(msg_id, msg, asunto: str) -> dict:
+    """Un correo del buzón como lo usan los flujos."""
+    _, remitente = parseaddr(msg.get("From", ""))
+    try:
+        fecha = email.utils.parsedate_to_datetime(msg.get("Date", ""))
+    except Exception:
+        fecha = datetime.now()
+    return {
+        "uid": msg_id.decode() if isinstance(msg_id, bytes) else msg_id,
+        "remitente": remitente.lower(),
+        "asunto": asunto,
+        "message_id": (msg.get("Message-ID") or "").strip(),
+        "in_reply_to": (msg.get("In-Reply-To") or "").strip(),
+        "referencias": (msg.get("References") or "").strip(),
+        "fecha": fecha,
+        "texto": _limpiar_respuesta(_extraer_cuerpo(msg)),
+    }
 
 
 def buscar_no_leidos(filtro_asunto=None, filtro=None) -> list[dict]:
@@ -56,31 +92,89 @@ def buscar_no_leidos(filtro_asunto=None, filtro=None) -> list[dict]:
             asunto = _decodificar_header(msg.get("Subject", ""))
             if filtro_asunto is not None and not filtro_asunto(asunto):
                 continue
-            if filtro is not None and not filtro({
-                "asunto": asunto,
-                "in_reply_to": (msg.get("In-Reply-To") or "").strip(),
-                "referencias": (msg.get("References") or "").strip(),
-            }):
+            if filtro is not None and not filtro(_cabeceras(msg, asunto)):
                 continue
 
-            _, remitente = parseaddr(msg.get("From", ""))
-            try:
-                fecha = email.utils.parsedate_to_datetime(msg.get("Date", ""))
-            except Exception:
-                fecha = datetime.now()
+            resultado.append(_como_respuesta(msg_id, msg, asunto))
 
-            resultado.append({
-                "uid": msg_id.decode() if isinstance(msg_id, bytes) else msg_id,
-                "remitente": remitente.lower(),
-                "asunto": asunto,
-                "message_id": (msg.get("Message-ID") or "").strip(),
-                "in_reply_to": (msg.get("In-Reply-To") or "").strip(),
-                "referencias": (msg.get("References") or "").strip(),
-                "fecha": fecha,
-                "texto": _limpiar_respuesta(_extraer_cuerpo(msg)),
-            })
+        resultado.sort(key=_orden)
 
-        resultado.sort(key=lambda r: r["fecha"])
+    return resultado
+
+
+def _cabeceras(msg, asunto: str) -> dict:
+    """Lo que recibe un `filtro`: asunto, In-Reply-To y References."""
+    return {
+        "asunto": asunto,
+        "in_reply_to": (msg.get("In-Reply-To") or "").strip(),
+        "referencias": (msg.get("References") or "").strip(),
+    }
+
+
+_MESES_IMAP = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _fecha_imap(d) -> str:
+    """«23-Nov-2026», como la pide SEARCH SINCE. Sin strftime: depende del idioma del sistema."""
+    return f"{d.day:02d}-{_MESES_IMAP[d.month - 1]}-{d.year}"
+
+
+def buscar_leidos(filtro, desde=None) -> list[dict]:
+    """Los correos ya leídos del INBOX que `filtro` acepta, parseados como buscar_no_leidos.
+
+    Sirve para encontrar una respuesta que alguien abrió en Gmail antes de que
+    el sistema la procesara. Abre el buzón en solo lectura: no marca ni
+    desmarca nada, así la señal de «sin leer» que usan los flujos queda igual.
+
+    `filtro` recibe las cabeceras ({asunto, in_reply_to, referencias}).
+    `desde` (una fecha) limita la búsqueda a lo llegado desde ese día. Primero
+    se bajan solo esas cabeceras, en tandas, y el correo entero solo de los que
+    pasan el filtro: en un semestre se acumulan cientos de leídos.
+
+    El `uid` de cada uno lleva PREFIJO_LEIDO: marcar_leidos no lo toca.
+    """
+    creds = credenciales.obtener()
+    resultado = []
+
+    with imaplib.IMAP4_SSL(credenciales.IMAP_HOST, credenciales.IMAP_PORT) as imap:
+        imap.login(creds["remitente"], creds["password"])
+        imap.select("INBOX", readonly=True)
+
+        criterio = "SEEN" if desde is None else f"SEEN SINCE {_fecha_imap(desde)}"
+        status, data = imap.search(None, criterio)
+        if status != "OK" or not data or not data[0]:
+            return resultado
+
+        ids = data[0].split()
+        elegidos = []
+        for i in range(0, len(ids), 200):
+            tanda = ids[i:i + 200]
+            status, partes = imap.fetch(b",".join(tanda), "(BODY.PEEK[HEADER.FIELDS (SUBJECT IN-REPLY-TO REFERENCES)])")
+            if status != "OK" or not partes:
+                continue
+            for parte in partes:
+                # Cada correo llega como (b'12 (BODY[HEADER.FIELDS ...] {57}', b'Subject: ...'),
+                # seguido de un b')' que no trae nada.
+                if not isinstance(parte, tuple) or len(parte) < 2:
+                    continue
+                m = re.match(rb"\s*(\d+)\s", parte[0])
+                if not m:
+                    continue
+                cab = email.message_from_bytes(parte[1])
+                if filtro(_cabeceras(cab, _decodificar_header(cab.get("Subject", "")))):
+                    elegidos.append(m.group(1))
+
+        for msg_id in elegidos:
+            status, partes = imap.fetch(msg_id, "(BODY.PEEK[])")
+            if status != "OK" or not partes or not partes[0]:
+                continue
+            msg = email.message_from_bytes(partes[0][1])
+            correo = _como_respuesta(msg_id, msg, _decodificar_header(msg.get("Subject", "")))
+            correo["uid"] = f"{PREFIJO_LEIDO}{correo['uid']}"
+            correo["leida"] = True
+            resultado.append(correo)
+
+        resultado.sort(key=_orden)
 
     return resultado
 
@@ -148,6 +242,18 @@ def buscar_respuestas_semana(semana: int, nombre: str | None = None,
     if nombre is None:
         return buscar_no_leidos(lambda asunto: es_del_modulo(asunto, semana))
     return buscar_no_leidos(filtro=lambda c: es_respuesta_de_instancia(c, nombre, propios, ajenos))
+
+
+def buscar_respuestas_leidas(propios, ajenos=(), desde=None) -> list[dict]:
+    """Los correos ya leídos que responden por hilo a alguno de `propios`.
+
+    Solo por In-Reply-To y References, sin mirar el asunto: entre los leídos
+    hay de todo (aclaraciones, reenvíos del equipo) y el nombre de la instancia
+    en el asunto no basta para decir que es una respuesta.
+    """
+    if not propios:
+        return []
+    return buscar_leidos(lambda c: es_respuesta_de_instancia(c, "", propios, ajenos), desde=desde)
 
 
 def buscar_respuestas(message_ids: list[str]) -> dict[str, list[dict]]:
@@ -236,7 +342,11 @@ def marcar_leido(uid: str) -> None:
 
 
 def marcar_leidos(uids: list[str]) -> None:
-    """Marca múltiples correos como leídos en una sola conexión."""
+    """Marca múltiples correos como leídos en una sola conexión.
+
+    Los que salieron de buscar_leidos (PREFIJO_LEIDO) se saltan: ya están leídos.
+    """
+    uids = [u for u in uids if not str(u).startswith(PREFIJO_LEIDO)]
     if not uids:
         return
     creds = credenciales.obtener()

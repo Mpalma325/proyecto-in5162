@@ -29,6 +29,9 @@ Auxiliares: `preguntas.py` (lee `preguntas.csv`), `storage.py` (el formato
 viejo, en retirada), `ia_prompts.py` (los prompts de este flujo),
 `correccion.py` (lee la corrección y calcula la nota, ver abajo),
 `decisiones.py` (lo que decidió el docente en la revisión),
+`respuestas.py` (con qué se reconoce en el buzón una respuesta a la instancia),
+`buzon.py` (de qué alumno es cada correo y qué quedó fuera de la evaluación),
+`asignados.py` (lo que el equipo asignó a mano en la página),
 `config.py` (proxy al config del subproyecto, donde está el `.env`).
 
 ## La corrección y la nota
@@ -91,6 +94,26 @@ python -m modulos.tests.experimento --prompt candidato.md -n 20
 
 La app invoca exactamente estos mismos comandos como subprocesos, así que
 correrlos a mano o desde la interfaz hace lo mismo.
+
+## Las respuestas que quedan fuera
+
+`evaluar` toma las respuestas sin leer. Dos casos quedaban fuera sin aviso: la
+que alguien abrió en Gmail antes de evaluar, y la que no calza con ningún
+alumno (escribió desde otra dirección sin responder el hilo). `buzon.py` busca
+además las leídas que responden por hilo al envío de la instancia (solo por
+In-Reply-To y References, con el buzón en solo lectura) y descarta las ya
+registradas en el log, las dudas sobre el feedback y las de alumnos que ya
+tienen su respuesta. Lo que queda, junto con las sin alumno, va a
+`tests_semanales/cache/fuera_<id>.json` y a la salida del trabajo, con nombre.
+Lo escriben `evaluar` (también al simular) y `chequeo`.
+
+Las leídas no se evalúan solas: pudo abrirlas alguien que decidió no
+evaluarlas, y evaluar manda feedback y deja nota. En Tests › Evaluar
+respuestas, «Respuestas fuera de la evaluación» (`web/public/fuera.js`) las
+muestra y deja asignar cada una a un alumno, o marcarla «No es de un alumno».
+Eso queda en `tests_semanales/data/correos_asignados.csv` (Instancia,
+MessageId, Remitente, Alumno), y lo asignado entra en la evaluación siguiente,
+leído o no. La tutoría no se toca: nada de esto marca ni desmarca correos.
 
 ## La tutoría
 
