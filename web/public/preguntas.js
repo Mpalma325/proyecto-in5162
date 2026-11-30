@@ -19,8 +19,8 @@
 //              en cualquier momento y vale para lo que se corrija desde ahí.
 // En el código, `numero` es siempre el id; el número visible es `numeroTipo`.
 
-import { api, caja, centrarSeleccion, conDetalle, confirmar, el, idDe, normalizar, pedirTrabajo, textoProgramado,
-  urlTrabajos } from "./comun.js";
+import { api, caja, centrarSeleccion, conDetalle, confirmar, el, idDe, normalizar, pedirTrabajo, textoHtml,
+  textoProgramado, urlTrabajos } from "./comun.js";
 import { escribirCsv, leerCsv } from "./csv.js";
 import {
   AUTO, AYUDA_REVISION, cargarConfiguracion, modoInstancia, REVISAR, ROTULO_REVISION,
@@ -462,9 +462,7 @@ const ESTILO_CITA = "border-left: 3px solid #ccc; margin: 10px 0; padding-left: 
  * «x<y» a la vista y un <br> en cada salto de línea.
  */
 export function enunciadoHtml(texto) {
-  return String(texto).replace(/\r\n?/g, "\n")
-    .replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])
-    .replaceAll("\n", "<br>\n");
+  return textoHtml(String(texto).replace(/\r\n?/g, "\n")).replaceAll("\n", "<br>\n");
 }
 
 /** Igual que _construir_bloque_preguntas() de modulos/tests/enviar.py: «de la semana» solo en el formato antiguo. */
@@ -486,16 +484,18 @@ export function correoDe(plantilla, semana, grupo, nombre = "Ana", escala = POR_
   const preguntas = semana.preguntas.map((p) => (p.igual ? p.control : p[grupo]).texto.trim()).filter(lleno);
   // Como preguntas.py: en el formato nuevo manda el cierre, y la columna queda de respaldo.
   const fecha = (semana.tipo && textoFecha(semana.cierre)) || semana.fecha.trim();
+  // Como enviar.py: el nombre, el tema, la fecha y el título van como texto. Con
+  // función, un «$&» escrito en el tema no se toma como patrón de reemplazo.
   return {
     asunto: asuntoDe(semana),
     html: plantilla
-      .replaceAll("{ESCALA}", rango(escala))
-      .replaceAll("{NOMBRE}", nombre)
-      .replaceAll("{TEMA}", semana.tema.trim())
-      .replaceAll("{FECHA_ENTREGA}", fecha)
-      .replaceAll("{BLOQUE_PREGUNTAS}", bloquePreguntas(preguntas, !semana.tipo))
-      .replaceAll("{SEMANA}", String(semana.tipo ? semana.numeroTipo : semana.numero))
-      .replaceAll("{TITULO}", nombreDe(semana)),
+      .replaceAll("{ESCALA}", () => rango(escala))
+      .replaceAll("{NOMBRE}", () => textoHtml(nombre))
+      .replaceAll("{TEMA}", () => textoHtml(semana.tema.trim()))
+      .replaceAll("{FECHA_ENTREGA}", () => textoHtml(fecha))
+      .replaceAll("{BLOQUE_PREGUNTAS}", () => bloquePreguntas(preguntas, !semana.tipo))
+      .replaceAll("{SEMANA}", () => String(semana.tipo ? semana.numeroTipo : semana.numero))
+      .replaceAll("{TITULO}", () => textoHtml(nombreDe(semana))),
   };
 }
 

@@ -33,7 +33,7 @@ elige igual, muestra cada correo y no envía ni registra nada.
 import sys
 
 from modulos import datos as _datos
-from modulos.mail import enviar_correo
+from modulos.mail import enviar_correo, texto_html
 from modulos.mail.vista import mostrar_correo
 from modulos.ia import versiones
 from modulos.progreso import avanzar
@@ -67,7 +67,8 @@ def _construir_cuerpo_correccion(template: str | None, evaluacion_html: str, nom
         return evaluacion
     nombre_corto = nombre.split()[0] if nombre else "estudiante"
     # La corrección entra al final: si trajera "{NOMBRE}" escrito, no se toca.
-    return template.replace("{NOMBRE}", nombre_corto).replace("{EVALUACION}", evaluacion)
+    # Es HTML del modelo; el nombre, en cambio, es texto de alumnos.csv.
+    return template.replace("{NOMBRE}", texto_html(nombre_corto)).replace("{EVALUACION}", evaluacion)
 
 
 def _construir_asunto_respuesta(info: SemanaInfo) -> str:

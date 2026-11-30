@@ -330,6 +330,15 @@ export function evaluacionDeTexto(texto, escala = POR_DEFECTO) {
 const escapar = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /**
+ * Un dato del docente o del alumno (nombre, tema, fecha, motivo) dentro de un
+ * correo HTML, igual que texto_html() de modulos/mail/envio.py: «x<y» y «a&b»
+ * se ven como se escribieron, y las comillas quedan como están.
+ */
+export function textoHtml(texto) {
+  return String(texto ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+}
+
+/**
  * El documento del iframe: la letra y los márgenes de un correo abierto en
  * Gmail. El cuerpo va tal cual se envió. La corrección viene del modelo, que
  * lee texto del alumno: nada se pide afuera (ni imágenes ni CSS remotos), para

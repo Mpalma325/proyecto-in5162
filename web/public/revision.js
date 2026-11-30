@@ -13,8 +13,8 @@
 // su gemela en modulos/tests/decisiones.py, y pruebas/web.py compara las dos.
 
 import {
-  api, caja, conDetalle, confirmar, el, fechaCorta, idDe, pedirTrabajo, programadoPara, seguirTrabajo, urlTrabajos,
-  vistaCorreo,
+  api, caja, conDetalle, confirmar, el, fechaCorta, idDe, pedirTrabajo, programadoPara, seguirTrabajo, textoHtml,
+  urlTrabajos, vistaCorreo,
 } from "./comun.js";
 import { leerCsv } from "./csv.js";
 import {
@@ -186,7 +186,7 @@ export function normalizarHtml(html) {
 export function cuerpoCorreo(plantilla, html, nombre) {
   const evaluacion = normalizarHtml(html);
   if (!plantilla) return evaluacion;
-  const corto = String(nombre || "").trim().split(/\s+/)[0] || "estudiante";
+  const corto = textoHtml(String(nombre || "").trim().split(/\s+/)[0] || "estudiante");
   // La corrección entra al final: si trajera "{NOMBRE}" escrito, no se toca.
   return plantilla.replaceAll("{NOMBRE}", () => corto).replaceAll("{EVALUACION}", () => evaluacion);
 }
@@ -199,8 +199,8 @@ export const AVISO_POR_DEFECTO = "<p>Hola {NOMBRE}:</p>"
 /** El cuerpo del aviso de ajuste de nota (ajustar.cuerpo_aviso). */
 export function cuerpoAviso(plantilla, nombre, nota, motivo = "") {
   const corto = String(nombre || "").trim().split(/\s+/)[0] || "estudiante";
-  return String(plantilla ?? AVISO_POR_DEFECTO).replaceAll("{NOMBRE}", () => corto).replaceAll("{NOTA}", () => nota)
-    .replaceAll("{MOTIVO}", () => motivo);
+  return String(plantilla ?? AVISO_POR_DEFECTO).replaceAll("{NOMBRE}", () => textoHtml(corto))
+    .replaceAll("{NOTA}", () => textoHtml(nota)).replaceAll("{MOTIVO}", () => textoHtml(motivo));
 }
 
 // ---------------------------------------------------------------- en qué está cada alumno

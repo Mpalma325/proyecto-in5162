@@ -53,9 +53,13 @@ def _plantilla_aviso() -> str:
 
 
 def cuerpo_aviso(plantilla: str, nombre: str, nota: str, motivo: str = "") -> str:
+    """El aviso en HTML. El nombre (alumnos.csv) y el motivo (lo escribe el
+    docente) van como texto: un «<» no abre una etiqueta en el correo."""
+    from modulos.mail import texto_html
+
     nombre_corto = nombre.split()[0] if nombre else "estudiante"
-    return (plantilla.replace("{NOMBRE}", nombre_corto).replace("{NOTA}", nota)
-            .replace("{MOTIVO}", motivo))
+    return (plantilla.replace("{NOMBRE}", texto_html(nombre_corto)).replace("{NOTA}", texto_html(nota))
+            .replace("{MOTIVO}", texto_html(motivo)))
 
 
 def _ultimo_feedback(correo: str, item: str, semestre_id: str | None) -> str:

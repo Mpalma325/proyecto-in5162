@@ -4,7 +4,7 @@ from modulos import datos as _datos
 from modulos.datos import esquema as _esquema
 
 from . import config
-from modulos.mail import enviar_correo, buscar_respuestas_semana, marcar_leido
+from modulos.mail import enviar_correo, buscar_respuestas_semana, marcar_leido, texto_html
 from modulos.mail.vista import mostrar_correo
 from modulos.datos import candidatos as _candidatos
 from modulos.ia import versiones
@@ -29,7 +29,7 @@ def _cargar_template_duplicado() -> str:
 
 def _construir_cuerpo_duplicado(template: str, nombre: str) -> str:
     nombre_corto = nombre.split()[0] if nombre else "estudiante"
-    return template.replace("{NOMBRE}", nombre_corto)
+    return template.replace("{NOMBRE}", texto_html(nombre_corto))
 
 
 # El armado del correo de corrección se mudó a feedback.py (fase 3): el envío

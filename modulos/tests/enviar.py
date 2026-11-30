@@ -11,7 +11,7 @@ import sys
 
 from modulos import datos
 from modulos.escala import leer as _leer_escala
-from modulos.mail import enviar_correo
+from modulos.mail import enviar_correo, texto_html
 from modulos.mail.vista import mostrar_correo
 
 from . import config
@@ -53,16 +53,18 @@ def _construir_cuerpo(template: str, alumno: dict, info: SemanaInfo, escala=None
     if "{ESCALA}" in template:
         # «4,0 a 7,0», de escala_notas.json; los correos de 2026-2 no lo usan.
         template = template.replace("{ESCALA}", (escala or _leer_escala()).rango())
+    # El nombre, el tema, la fecha y el título los escribe el docente en
+    # alumnos.csv y preguntas.csv: van como texto, igual que el enunciado.
     return (
         template
-        .replace("{NOMBRE}", nombre_corto)
-        .replace("{TEMA}", info.tema)
-        .replace("{FECHA_ENTREGA}", info.fecha_entrega)
+        .replace("{NOMBRE}", texto_html(nombre_corto))
+        .replace("{TEMA}", texto_html(info.tema))
+        .replace("{FECHA_ENTREGA}", texto_html(info.fecha_entrega))
         .replace("{BLOQUE_PREGUNTAS}", _construir_bloque_preguntas(grupo_info.preguntas, info.legado))
         # El id no se muestra: {SEMANA} es el número visible («2» en «Control 2»),
         # que en el formato antiguo es la semana misma.
         .replace("{SEMANA}", str(info.numero))
-        .replace("{TITULO}", info.nombre)
+        .replace("{TITULO}", texto_html(info.nombre))
     )
 
 
