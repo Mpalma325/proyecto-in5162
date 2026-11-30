@@ -23,9 +23,9 @@ from instalador.principal import Contexto, guardar_manual  # noqa: E402
 from modulos import manual as M  # noqa: E402
 
 RAIZ = M.RAIZ
-# Módulos que el manual ya documenta y que el sitio todavía no tiene: llegan
-# aparte. Mientras modulos.js no los conozca, sus secciones no se muestran.
-PENDIENTES = {"rubricas"}
+# Módulos que el manual documenta antes de que el sitio los tenga (llegan en
+# otra rama). Mientras modulos.js no los conozca, sus secciones no se muestran.
+PENDIENTES: set[str] = set()
 
 todas = M.secciones()
 conocidos = M.modulos_del_sitio()
@@ -88,34 +88,39 @@ check("los únicos correos del manual son de ejemplo", all(c.endswith("@ejemplo.
 # ---------------------------------------------------------------- 2
 titulo("2. Qué secciones ve cada curso")
 combinaciones = ["", "tests", "tareas", "tests,tareas", "tareas,analisis", "tests,seguimiento,criterio",
-                 "tests,experimento", "tareas,seguimiento,experimento"]
+                 "tests,experimento", "tareas,seguimiento,experimento", "tests,rubricas", "tareas,rubricas"]
+sobre_tests = de("seguimiento") | de("analisis") | de("experimento") | de("criterio") | de("rubricas")
 check("lo que es de siempre sale con cualquier combinación",
       all(siempre <= set(archivos(v)) for v in combinaciones))
 solo_tests = set(archivos("tests"))
-check("solo Tests: todo lo de Tests y nada de Tareas, seguimiento, análisis, experimento ni criterio",
-      de("tests") <= solo_tests
-      and not solo_tests & (de("tareas") | de("seguimiento") | de("analisis") | de("experimento") | de("criterio")),
+check("solo Tests: todo lo de Tests y nada de Tareas ni de los módulos que se marcan aparte",
+      de("tests") <= solo_tests and not solo_tests & (de("tareas") | sobre_tests),
       sorted(solo_tests - siempre))
 solo_tareas = set(archivos("tareas"))
 check("solo Tareas: lo de Tareas, sin nada de Tests (tampoco «Inicio con Tests»)",
       de("tareas") <= solo_tareas and not solo_tareas & de("tests") and "031_inicio_tests.md" not in solo_tareas,
       sorted(solo_tareas - siempre))
 check("lo que trabaja sobre Tests no sale sin Tests, aunque esté marcado",
-      not set(archivos("tareas,seguimiento,experimento")) & (de("seguimiento") | de("experimento")))
+      not set(archivos("tareas,seguimiento,experimento,rubricas")) & sobre_tests)
 check("cada módulo agrega sus secciones",
       de("seguimiento") <= set(archivos("tests,seguimiento,criterio")) and de("criterio") <= set(archivos("tests,criterio"))
-      and de("experimento") <= set(archivos("tests,experimento")) and de("analisis") <= set(archivos("tests,analisis")))
+      and de("experimento") <= set(archivos("tests,experimento")) and de("analisis") <= set(archivos("tests,analisis"))
+      and de("rubricas") <= set(archivos("tests,rubricas")))
 sin_pendientes = [s.archivo for s in todas if not s.modulos or set(s.modulos) & set(ids)]
 check("MODULOS vacío (como IN5162): todas, salvo las de módulos que el sitio todavía no tiene",
       archivos("") == sin_pendientes, sorted(set(sin_pendientes) ^ set(archivos(""))))
 check("un nombre que el sitio no conoce en MODULOS se ignora", archivos("tests,foros") == archivos("tests"))
-check("la sección de rúbricas sale solo si el sitio conoce el módulo",
-      ("080_rubricas.md" in archivos("")) == ("rubricas" in ids))
-con_rubricas = conocidos + ([] if "rubricas" in ids else [M.Modulo("rubricas", "Rúbricas", "tests")])
-check("con el módulo en modulos.js, rúbricas sale con Tests y no sin Tests",
-      "080_rubricas.md" in archivos("tests,rubricas", con_rubricas)
-      and "080_rubricas.md" not in archivos("tareas,rubricas", con_rubricas)
-      and "080_rubricas.md" not in archivos("tests", con_rubricas))
+check("la sección de rúbricas sale con Tests y rúbricas, y no sin una de las dos",
+      "080_rubricas.md" in archivos("tests,rubricas") and "080_rubricas.md" not in archivos("tareas,rubricas")
+      and "080_rubricas.md" not in archivos("tests"))
+# Una sección de un módulo que modulos.js aún no tiene (como fue rúbricas mientras llegaba aparte).
+futura = M.Seccion("990_foros.md", "Foros", ("foros",), "Texto.")
+check("la sección de un módulo que el sitio no conoce no sale, ni con MODULOS vacío ni nombrándolo",
+      "990_foros.md" not in [s.archivo for v in ("", "tests,foros") for s in M.elegir(v, todas + [futura], conocidos)])
+con_foros = conocidos + [M.Modulo("foros", "Foros", "tests")]
+check("cuando modulos.js lo agrega, sale como los demás",
+      "990_foros.md" in [s.archivo for s in M.elegir("tests,foros", todas + [futura], con_foros)]
+      and "990_foros.md" not in [s.archivo for s in M.elegir("tareas,foros", todas + [futura], con_foros)])
 
 # ---------------------------------------------------------------- 3
 titulo("3. Exportar")
