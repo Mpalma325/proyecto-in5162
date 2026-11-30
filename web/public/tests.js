@@ -24,6 +24,7 @@ import {
 } from "./comun.js";
 import { diaMes, leerCiclo, textoSinPaso } from "./ciclo.js";
 import { describirModo, REVISAR } from "./configuracion.js";
+import { panelFuera } from "./fuera.js";
 import { moduloDePestana, pestanaVisible, seMuestra } from "./modulos.js";
 import { interruptorDeInstancia, leerSemana, resumenSemana, semanasDe } from "./preguntas.js";
 import { pestanaRevisar } from "./revision.js";
@@ -44,6 +45,9 @@ let trabajos = [];
 let estadoCurso;
 // La pestaña abierta vuelve a mirar sus avisos cuando cambian los datos.
 let alCambiarDatos = () => {};
+// En Evaluar: vuelve a leer las respuestas fuera de la evaluación (fuera.js)
+// cuando termina un trabajo que las revisa.
+let alRevisarBuzon = () => {};
 // El modo de revisión de una instancia (ciclo.js, modoDe): `auto`, `revisar`,
 // o null mientras no se lea.
 const modoDe = (n) => (estadoCurso ? estadoCurso.modoDe(n) : null);
@@ -369,9 +373,10 @@ function descarga(t) {
 }
 
 function seguir(id, destino) {
-  return seguirTrabajo(id, destino, { extra: descarga, alTerminar: () => {
+  return seguirTrabajo(id, destino, { extra: descarga, alTerminar: (t) => {
     historial.dibujar(semestre);
     refrescarEstado();
+    if (t.flujo === "tests.evaluar" || t.flujo === "tests.chequeo") alRevisarBuzon(idDe(t.argumentos));
   } });
 }
 
@@ -397,6 +402,16 @@ function formulario(p, destino) {
   // En Evaluar, el interruptor de revisión de la instancia elegida.
   const zonaModo = p.id === "evaluar" ? el("div", { class: "zona-modo" }) : null;
   const pintarModo = () => zonaModo?.replaceChildren(...bloqueModo(Number(semana.value)));
+  // En Evaluar, lo que llegó a la instancia elegida y quedó fuera: se asigna ahí a un alumno.
+  const zonaFuera = p.id === "evaluar" ? el("div") : null;
+  const pintarFuera = () => {
+    const n = Number(semana.value);
+    zonaFuera?.replaceChildren(n >= 1 ? panelFuera({
+      semestre, instancia: n, nombre: mencion(n), argumentos: { [legado() ? "semana" : "instancia"]: n },
+      alRevisar: () => historial.dibujar(semestre),
+    }) : "");
+  };
+  alRevisarBuzon = zonaFuera ? (n) => { if (Number(n) === Number(semana.value)) pintarFuera(); } : () => {};
 
   // Solo textos y avisos: qué se manda al pedir el trabajo se decide en el clic.
   const actualizar = () => {
@@ -438,6 +453,8 @@ function formulario(p, destino) {
     pintarModo();
     actualizar();
   });
+  // Con el número de semana escrito a mano, recién al terminar de escribirlo.
+  semana.addEventListener("change", pintarFuera);
 
   boton.addEventListener("click", async () => {
     const argumentos = { prueba: prueba ? prueba.checked : true };
@@ -470,6 +487,7 @@ function formulario(p, destino) {
   });
 
   pintarModo();
+  pintarFuera();
   actualizar();
   return [
     p.texto ? el("p", {}, segunModo(p.texto)) : null,
@@ -484,6 +502,7 @@ function formulario(p, destino) {
     estadoSemana,
     alerta,
     resumen?.nodo,
+    zonaFuera,
   ];
 }
 
@@ -532,6 +551,7 @@ function bloqueModo(n) {
 /** La pestaña Revisar: las correcciones de una instancia (revision.js). */
 function vistaRevisar() {
   alCambiarDatos = () => {};
+  alRevisarBuzon = () => {};
   return pestanaRevisar({
     semestre, ciclo: estadoCurso || null, id: revisarId,
     // Cambiar el interruptor de una instancia cambia los textos de Evaluar.
@@ -551,7 +571,7 @@ function dibujar() {
   // Una dirección directa a un paso apagado (#resumen): el aviso, no el formulario.
   const vista = !seVe(pestana.id) ? [avisoApagado(moduloDePestana("tests", pestana.id))]
     : pestana.revisar ? [vistaRevisar()] : formulario(pestana, resultado).filter(Boolean);
-  if (!seVe(pestana.id)) alCambiarDatos = () => {};
+  if (!seVe(pestana.id)) { alCambiarDatos = () => {}; alRevisarBuzon = () => {}; }
   app.replaceChildren(
     el("div", { class: "cabeza-operacion" }, chipSemestre(semestre)),
     zonaEstado, zonaPestanas, ...vista,

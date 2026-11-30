@@ -472,7 +472,7 @@ const sinPrefijo = (flujo) => flujo.replace(/^[a-z]+\./, "");
 // Cómo se llama cada flujo en pantalla: el nombre de su pestaña. El id no cambia.
 const NOMBRE_FLUJO = {
   "tests.enviar": "Enviar preguntas", "tests.evaluar": "Evaluar respuestas", "tests.feedback": "Mandar feedback",
-  "tests.resumen": "Resumen semana",
+  "tests.resumen": "Resumen semana", "tests.chequeo": "Revisar el buzón",
   "tests.tutoria": "Responder dudas", "tests.experimento": "Probar criterio",
   "tests.rubrica": "Generar rúbrica", "tests.probar_rubrica": "Probar rúbrica",
   "tareas.chequeo": "Revisar entregas", "tareas.generar": "Generar preguntas", "tareas.enviar": "Enviar preguntas",
@@ -1121,7 +1121,9 @@ export function elegirCandidatos({ semestre, ruta, verbo, alProcesar, mandaFeedb
           el("span", { class: "tenue" }, [cuando(c.llegada), c.grupo, c.pregunta].filter(Boolean).join(" · ")),
           estadoCandidato(c) ? el("span", { class: "estado fallido" }, estadoCandidato(c)) : null,
           c.fuera_de_plazo ? el("span", { class: "estado fallido", title: "Respondió después del plazo del correo" },
-            "fuera de plazo") : null),
+            "fuera de plazo") : null,
+          c.a_mano ? el("span", { class: "estado", title: "Se asignó a este alumno en «Respuestas fuera de la evaluación»" },
+            c.leida ? "asignada a mano · leída en Gmail" : "asignada a mano") : null),
         el("div", { class: "contenido respuesta" }, respuestaLegible(c.respuesta)))),
       el("div", { class: "acciones" }, boton, manual), aviso);
   }).catch(() => noPude("no hubo conexión o el archivo vino dañado"));

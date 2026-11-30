@@ -140,6 +140,9 @@ const EDITABLES = [
   // página; los trabajos las leen.
   /^configuracion\.json$/,
   /^tests_semanales\/revision\/[1-9][0-9]{0,2}\.json$/,
+  // Tests: a qué alumno va una respuesta que quedó fuera de la evaluación (sin
+  // alumno, o leída en Gmail antes de evaluar). La lee la evaluación siguiente.
+  /^tests_semanales\/data\/correos_asignados\.csv$/,
   // El contexto del curso para el modelo: clases renderizadas, apuntes, código.
   CONTEXTO,
 ];

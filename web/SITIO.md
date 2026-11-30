@@ -68,6 +68,19 @@ cuántas correcciones esperan; esas no salen solas y se aprueban en Revisar,
 que tiene «Aprobar todas». Una instancia nueva parte con el modo de la última
 creada, y la primera del semestre parte revisando.
 
+## Respuestas fuera de la evaluación
+
+Debajo del formulario de Tests › Evaluar, `public/fuera.js` muestra, para la
+instancia elegida, lo que llegó y no entró en la evaluación: las respuestas sin
+alumno y las que alguien abrió en Gmail antes de evaluar (remitente, asunto,
+fecha y el texto). Lo lee de `tests_semanales/cache/fuera_<id>.json`, que dejan
+evaluar, la simulación y «Revisar el buzón» (el trabajo `tests.chequeo`, que no
+manda nada). Cada una se asigna a un alumno o se marca «No es de un alumno»;
+«Guardar lo asignado» escribe `tests_semanales/data/correos_asignados.csv` con
+su etag, releído justo antes para no pisar lo que otro asignó. Lo asignado
+entra en la evaluación siguiente. `scripts/probar-fuera.mjs` prueba el panel, y
+`pruebas/respuestas_fuera.py` el recorrido completo con un buzón falso.
+
 ## El horario de los Tests
 
 Se fija en Configuración › Semestre › Notas y correo: día y hora de
