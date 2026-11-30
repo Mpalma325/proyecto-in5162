@@ -25,6 +25,9 @@ REGION = re.compile(r"^[a-z]+-[a-z]+[0-9]+$")
 PROYECTO = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
 CUENTA_CF = re.compile(r"^[0-9a-f]{32}$")
 SUBDOMINIO = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+# Una clave pegada donde va un nombre: una sola «palabra» larga de letras,
+# números, _ y - (tokens de Cloudflare, claves sk-… de OpenAI).
+PARECE_CLAVE = re.compile(r"^[A-Za-z0-9_-]{30,}$")
 
 CF_API = "https://api.cloudflare.com/client/v4"
 OPENAI_API = "https://api.openai.com/v1"
@@ -51,6 +54,8 @@ def error_nombre(nombre: str) -> str | None:
         return "No puede quedar vacío: va en los prompts y en los correos."
     if "{" in nombre or "}" in nombre:
         return "Sin llaves { }: los correos las usan para sus campos."
+    if PARECE_CLAVE.match(nombre.strip()):
+        return "Parece una clave o un token, no un nombre: eso va más adelante, donde se pide."
     return None
 
 

@@ -1375,11 +1375,13 @@ check("hora: solo horas del día y en punto; «8» queda 08:00",
       valor == "08:00" and not cola and junto(vista).count("Escribe una hora del día") == 2
       and "Solo horas en punto" in junto(vista), vista)
 corta = C.Pregunta("firma", C.TEXTO, "Firma", "Firma", largo=10)
-preg, cola, vista = preguntas_con(["Equipo del curso X", "Eq\x01", "  Equipo X  "])
+preg, cola, vista = preguntas_con(["Equipo del curso X", "  Equipo\x01 X  "])
 valor = preg.responder(C.ficha(corta), lambda t: C.validar(corta, t))
+# En la terminal los caracteres de control se quitan al leer (limpiar_pegado);
+# validar los sigue rechazando para lo que llegue por otro lado.
 check("texto corto: con largo máximo, sin caracteres de control y sin espacios a los lados",
       valor == "Equipo X" and not cola and "Hasta 10 caracteres." in junto(vista)
-      and "Sin saltos de línea" in junto(vista), vista)
+      and "Sin saltos de línea" in str(C.validar(corta, "Eq\x01")), vista)
 valor, vista, cola = responder("revision", [""])
 check("una opción: Enter toma la de por defecto, que se muestra entre corchetes",
       valor == "revisar" and any("(1 a 3) [1]" in v for v in vista), vista)
@@ -1727,5 +1729,15 @@ check("cuestionario con el curso instalado: cambia los parámetros y la plantill
       and re.search(r"PUT .*/_template/configuracion\.json", reg)
       and "la tutoría responde cada día a las 19:00 (hora de Chile)" in texto
       and "Los semestres nuevos nacen con estas respuestas" in texto, reg[-600:] + texto[-1200:])
+
+titulo("lo pegado en un campo oculto llega limpio")
+from instalador.comun import limpiar_pegado  # noqa: E402
+check("quita las marcas del pegado entre corchetes",
+      limpiar_pegado("\x1b[200~abc_123-XYZ\x1b[201~") == "abc_123-XYZ")
+check("Ctrl+V como carácter no cuenta como valor", limpiar_pegado("\x16") == "")
+preg = Preguntador(leer=lambda _t: "", leer_secreto=lambda _t: "\x1b[200~tok-1\x1b[201~\r\n", escribir=lambda *_a: None)
+check("pedir un secreto pegado devuelve solo el secreto", preg.pedir("Token", secreto=True) == "tok-1")
+check("la firma rechaza algo que parece un token",
+      validar.error_nombre("cfut_" + "a1B2" * 10) is not None and validar.error_nombre("Equipo PRUEBA1") is None)
 
 sys.exit(resultado())

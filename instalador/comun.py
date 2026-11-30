@@ -232,6 +232,16 @@ class Entorno:
 
 # ---------------------------------------------------------------- preguntas
 
+# Al pegar, algunas terminales envuelven el texto con las marcas del «pegado
+# entre corchetes» (ESC[200~ … ESC[201~) o mandan Ctrl+V como un carácter; en
+# un campo oculto eso llega como parte de la clave. Se quita.
+_PEGADO = re.compile(r"\x1b\[20[01]~|[\x00-\x1f\x7f]")
+
+
+def limpiar_pegado(valor: str | None) -> str:
+    """Lo escrito o pegado, sin marcas de pegado ni caracteres de control."""
+    return _PEGADO.sub("", valor or "").strip()
+
 
 class Preguntador:
     """Hace las preguntas. Las pruebas le pasan una lista de respuestas."""
@@ -248,7 +258,7 @@ class Preguntador:
                 valor = (self._leer_secreto if secreto else self._leer)(f"{texto}{sufijo}: ")
             except EOFError:
                 raise Falla("Se cortó la entrada antes de terminar las preguntas.")
-            valor = (valor or "").strip() or defecto
+            valor = limpiar_pegado(valor) or defecto
             if valor:
                 return valor
             self.escribir("  Falta este dato.")
