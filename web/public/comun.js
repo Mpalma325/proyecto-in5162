@@ -63,7 +63,7 @@ export async function api(ruta, opciones = {}) {
   try {
     r = await fetch(ruta, { cache: "no-store", ...opciones });
   } catch {
-    throw new Error("No hay conexión con el sitio. Revisa tu internet y vuelve a intentarlo.");
+    throw new Error("Sin conexión con el sitio. Revisa tu internet y vuelve a intentarlo.");
   }
   if (!r.ok) {
     const cuerpo = await r.json().catch(() => ({}));
@@ -78,10 +78,10 @@ export async function api(ruta, opciones = {}) {
  */
 export function mensajeDeError(estado, delSitio) {
   if (estado === 401 || estado === 403) {
-    return "Tu sesión no tiene acceso o venció. Recarga la página para volver a entrar.";
+    return "Tu sesión venció o no tiene acceso. Recarga la página.";
   }
   if (estado >= 500) {
-    return `El sitio tuvo un problema y no pudo responder (${estado}). Espera un momento y vuelve a intentarlo.`;
+    return `El sitio no pudo responder (${estado}). Vuelve a intentarlo en un momento.`;
   }
   return delSitio || `No se pudo completar (${estado}).`;
 }
@@ -692,24 +692,23 @@ function cierreTrabajo(t, cuenta, simulacion) {
   if (t.estado === "terminado") {
     const [avisos, errores] = [cuenta["⚠"] || 0, cuenta["✗"] || 0];
     if (!avisos && !errores) {
-      return caja("exito", simulacion ? "Simulación terminada sin errores: no se mandó ni guardó nada."
+      return caja("exito", simulacion ? "Simulación sin errores: no se mandó ni guardó nada."
         : "Terminó sin errores.");
     }
     const partes = [errores && `${errores} error${errores === 1 ? "" : "es"}`,
       avisos && `${avisos} advertencia${avisos === 1 ? "" : "s"}`].filter(Boolean).join(" y ");
-    return caja("aviso", `Terminó con ${partes}: revisa en la salida las líneas marcadas con ${
+    return caja("aviso", `Terminó con ${partes}: revisa las líneas marcadas con ${
       [errores && "✗", avisos && "⚠"].filter(Boolean).join(" o ")}.`);
   }
   if (t.estado === "cancelado") {
-    return caja("info", simulacion ? "Se detuvo antes de terminar. Era una simulación: no se mandó ni guardó nada."
-      : "Se detuvo antes de terminar. Lo que alcanzó a hacer quedó guardado; si lo vuelves a ejecutar, sigue con lo que faltó.");
+    return caja("info", simulacion ? "Se detuvo. Era una simulación: no se mandó ni guardó nada."
+      : "Se detuvo. Lo hecho quedó guardado; si lo vuelves a ejecutar, sigue con lo que faltó.");
   }
   if (t.estado === "fallido") {
     let que;
     if (t.prueba && simula(t)) que = "No se mandó ni guardó nada; puedes volver a ejecutarlo.";
     else if (mandaCorreos(t)) que = "Puede que algunos correos ya hayan salido: revisa la salida antes de reintentar.";
-    else que = "No salió ningún correo, pero puede que haya guardado parte del resultado: revisa la salida antes de "
-      + "volver a ejecutarlo.";
+    else que = "No salió ningún correo, pero puede haber guardado una parte: revisa la salida antes de reintentar.";
     return caja("aviso", el("span", {}, el("strong", {}, "El trabajo falló. "), que,
       el("span", { class: "tenue" }, ` (código ${t.codigo ?? "?"})`)));
   }
@@ -908,7 +907,7 @@ function seguirConReintentos(id, destino, opciones, fallos = 0) {
       return;
     }
     destino.append(el("div", { class: "aviso" },
-      "Perdí la conexión con el sitio mientras seguía este trabajo. El trabajo sigue corriendo en la nube. ",
+      "Se perdió la conexión con el sitio; el trabajo sigue corriendo en la nube. ",
       el("button", { class: "secundario", type: "button", onclick: () => seguirConReintentos(id, destino, opciones) },
         "Volver a revisar")));
   });
@@ -1059,18 +1058,18 @@ export function elegirCandidatos({ semestre, ruta, verbo, alProcesar, mandaFeedb
   // El script deja la lista siempre, aunque esté vacía. Que falte el archivo
   // o no se pueda leer es otra cosa que "no hay nada": no se confunden.
   const otraVez = `Vuelve a simular para elegir cuáles ${verbo.toLowerCase()}.`;
-  const noPude = (motivo) => nodo.replaceChildren(caja("aviso", `No pude leer la lista de respuestas de esta simulación `
+  const noPude = (motivo) => nodo.replaceChildren(caja("aviso", `No pude leer la lista de esta simulación `
     + `(${motivo}). ${otraVez}`));
   fetch(url, { cache: "no-store" }).then(async (r) => {
     if (r.status === 404) {
-      nodo.replaceChildren(caja("aviso", `No encontré la lista de respuestas que debía dejar esta simulación. ${otraVez}`));
+      nodo.replaceChildren(caja("aviso", `No encontré la lista de esta simulación. ${otraVez}`));
       return;
     }
     if (!r.ok) { noPude(mensajeDeError(r.status)); return; }
     const lista = await r.json();
     if (!Array.isArray(lista)) { noPude("el archivo no tiene el formato esperado"); return; }
     if (!lista.length) {
-      nodo.replaceChildren(caja("info", `Ninguna respuesta nueva: la simulación no encontró nada que ${verbo.toLowerCase()}.`));
+      nodo.replaceChildren(caja("info", `Ninguna respuesta nueva que ${verbo.toLowerCase()}.`));
       return;
     }
     const casillas = lista.map((c) => el("input", { type: "checkbox", checked: !estadoCandidato(c) && !c.fuera_de_plazo,
@@ -1092,8 +1091,8 @@ export function elegirCandidatos({ semestre, ruta, verbo, alProcesar, mandaFeedb
       const nombres = lista.filter((c) => elegidos.includes(c.correo)).map((c) => c.nombre).join(", ");
       if (!await confirmar(textoConfirmar ? textoConfirmar(nombres) : mandaFeedback
         ? `Vas a ${verbo.toLowerCase()} y mandarle el feedback por correo a: ${nombres}.\n\nLas demás quedan como están. ¿Confirmas?`
-        : `Vas a ${verbo.toLowerCase()} a: ${nombres}.\n\nLas correcciones esperan tu revisión antes de mandarse, `
-          + "y ninguna nota cuenta hasta que sale su correo. Las demás quedan como están. ¿Confirmas?",
+        : `Vas a ${verbo.toLowerCase()} a: ${nombres}.\n\nLas correcciones esperan tu revisión antes de mandarse. `
+          + "Las demás quedan como están. ¿Confirmas?",
       mandaFeedback ? `${verbo} y mandar` : verbo, "real")) return;
       boton.disabled = true;
       aviso.replaceChildren();
@@ -1107,8 +1106,8 @@ export function elegirCandidatos({ semestre, ruta, verbo, alProcesar, mandaFeedb
     manual?.addEventListener("click", async () => {
       const elegidos = casillas.filter((x) => x.checked).map((x) => x.value);
       const nombres = lista.filter((c) => elegidos.includes(c.correo)).map((c) => c.nombre).join(", ");
-      if (!await confirmar(`Vas a dejar para corregir a mano a: ${nombres}.\n\nNo se llama al modelo y no sale `
-        + "feedback: cada una queda vacía en Tests › Revisar para que la corrijas ahí. ¿Confirmas?",
+      if (!await confirmar(`Vas a dejar para corregir a mano a: ${nombres}.\n\nSin IA ni feedback: quedan vacías `
+        + "en Tests › Revisar para que las corrijas ahí. ¿Confirmas?",
       "Las corrijo yo", "real")) return;
       manual.disabled = true;
       aviso.replaceChildren();
@@ -1123,7 +1122,7 @@ export function elegirCandidatos({ semestre, ruta, verbo, alProcesar, mandaFeedb
     nodo.replaceChildren(
       el("h4", {}, "Elegir qué respuestas procesar"),
       el("p", { class: "nota-pie" }, lista.some((c) => c.fuera_de_plazo)
-        ? "Las no marcadas quedan pendientes. Las que llegaron fuera de plazo vienen sin marcar."
+        ? "Las no marcadas quedan pendientes. Las fuera de plazo vienen sin marcar."
         : "Las no marcadas quedan pendientes."),
       el("div", { class: "acciones" },
         el("button", { class: "enlace", type: "button", onclick: () => todas(true) }, "Todas"),
