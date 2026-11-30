@@ -206,6 +206,50 @@ if shutil.which("node"):
     esperado = [["Nombre", "Correo"], [["Ana Pérez Muñoz", "ana.prueba@correo.test"]], ";"]
     check("un CSV de Excel subido desde la página (UTF-8 con BOM o cp1252) conserva tildes y ñ",
           leidos == [esperado, esperado], (r.stderr or r.stdout)[:300])
+    # Encabezados con espacios o con el BOM pegado: la página los lee como el
+    # Python (modulos/datos/_csv.py, lector), y guardar no los toca. Las mismas
+    # variantes que pruebas/esquema_nuevo.py, 12b.
+    from modulos.datos import _csv as _csv_datos
+    fila_ana = "Ana Pérez Muñoz;ana.prueba@correo.test\r\n"
+    variantes = {
+        "« Correo », con espacios": ("Nombre ; Correo \r\n" + fila_ana).encode("utf-8"),
+        "« Correo», en cp1252": ("Nombre; Correo\r\n" + fila_ana).encode("cp1252"),
+        "BOM y espacio antes de Nombre": (" Nombre;Correo\r\n" + fila_ana).encode("utf-8-sig"),
+        "BOM de UTF-8 en un archivo cp1252": b"\xef\xbb\xbf" + ("Nombre;Correo\r\n" + fila_ana).encode("cp1252"),
+        "dos BOM seguidos": ("﻿Nombre;Correo\r\n" + fila_ana).encode("utf-8-sig"),
+        "« Correo» entre comillas": ('"Nombre";" Correo"\r\n' + fila_ana).encode("utf-8"),
+    }
+    import tempfile as _tempfile_csv
+    with _tempfile_csv.TemporaryDirectory() as _tmp_csv:
+        en_python = {}
+        for nombre, contenido in variantes.items():
+            ruta = Path(_tmp_csv) / "alumnos.csv"
+            ruta.write_bytes(contenido)
+            en_python[nombre] = _csv_datos.lector(ruta).fieldnames
+    codigo = ("const m = await import(process.argv[1]);"
+              "const casos = JSON.parse(process.argv[2]);"
+              "const salida = {};"
+              "for (const [nombre, hex] of Object.entries(casos)) {"
+              "  const texto = m.textoDeArchivo(Buffer.from(hex, 'hex'));"
+              "  const d = m.leerCsv(texto);"
+              "  const otra = { ...d, columnas: [...d.columnas, 'Grupo'], filas: d.filas.map((f) => [...f, 'x']) };"
+              "  salida[nombre] = { columnas: d.columnas, correo: d.filas[0][d.columnas.indexOf('Correo')],"
+              "    igual: m.escribirCsv(d) === texto, agregada: m.escribirCsv(otra).split(/\\r?\\n/)[0] }; }"
+              "console.log(JSON.stringify(salida));")
+    r = subprocess.run(["node", "--input-type=module", "-e", codigo, csv_js,
+                        json.dumps({n: c.hex() for n, c in variantes.items()})],
+                       capture_output=True, text=True, encoding="utf-8")
+    en_js = json.loads(r.stdout) if r.returncode == 0 else {}
+    for nombre, contenido in variantes.items():
+        js = en_js.get(nombre, {})
+        check(f"{nombre}: la página lee los encabezados como el Python y encuentra Correo",
+              js.get("columnas") == en_python[nombre] == ["Nombre", "Correo"]
+              and js.get("correo") == "ana.prueba@correo.test", (js, en_python[nombre], r.stderr[-300:]))
+        check(f"{nombre}: guardar sin tocar nada deja el archivo igual", js.get("igual") is True, js)
+    check("al agregar una columna, las que venían quedan como estaban escritas",
+          en_js.get("« Correo », con espacios", {}).get("agregada") == "Nombre ; Correo ;Grupo"
+          and en_js.get("« Correo» entre comillas", {}).get("agregada") == '"Nombre";" Correo";Grupo',
+          {n: v.get("agregada") for n, v in en_js.items()})
 else:
     print("  (sin node en el PATH: no se prueba csv.js)")
 
