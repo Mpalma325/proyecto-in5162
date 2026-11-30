@@ -674,8 +674,11 @@ def fusion_de_dos_logs():
 
         titulo("26. simular dice que entraria sin escribir nada")
         sim = datos.log.fusionar(aparte, sid, simular=True)
-        check("cuenta los que faltan", sim["Nuevas"] == len(suyas),
-              f"{sim['Nuevas']} vs {len(suyas)}")
+        # Una fila repetida tal cual en el log real (2026-2 tiene una, del 11/09)
+        # entra una sola vez: se cuentan los eventos distintos.
+        distintas = len({datos.log._clave_evento(x) for x in suyas})
+        check("cuenta los que faltan", sim["Nuevas"] == distintas,
+              f"{sim['Nuevas']} vs {distintas}")
         check("y no toco el log", len(datos.log.leer(sid)) == len(mias),
               f"{len(datos.log.leer(sid))} vs {len(mias)}")
 

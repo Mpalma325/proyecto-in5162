@@ -18,6 +18,7 @@ simulación, y el motor subía el alumnos.csv cambiado. La sección 3 lo prueba
 con alumnos sin grupo.
 """
 
+import csv
 import hashlib
 import io
 import os
@@ -91,6 +92,20 @@ with semestre_desechable(sid="_tmp_simulaciones") as (sid, tmp), sin_red():
     sin_nota = [f["Correo"] for f in del_test if not f["Nota"].strip()][:2]
     con_nota = [f["Correo"] for f in del_test if f["Nota"].strip()][:2]
     tarea = sorted({f["Item"] for f in notas if f["Flujo"] == datos.TAREAS})[0]
+
+    # La simulación de enviar pide un test que todavía no se manda. Al final del
+    # semestre no queda ninguno en preguntas.csv: se agrega una copia del último.
+    preguntas_csv = tmp / "tests_semanales" / "data" / "preguntas.csv"
+    with preguntas_csv.open(encoding="utf-8-sig", newline="") as f:
+        _lector = csv.DictReader(f)
+        _columnas, _filas = _lector.fieldnames, list(_lector)
+    if not any(x.get("Semana", "").strip() == str(semana + 1) for x in _filas):
+        _filas += [{**x, "Semana": str(semana + 1)} for x in _filas
+                   if x.get("Semana", "").strip() == str(semana)]
+        with preguntas_csv.open("w", encoding="utf-8", newline="") as f:
+            _w = csv.DictWriter(f, fieldnames=_columnas)
+            _w.writeheader()
+            _w.writerows(_filas)
 
     # Lo que el buzón traería: respuestas nuevas, un segundo envío de quien ya
     # tiene nota, un correo ya procesado y una duda sobre un feedback. Lo que

@@ -108,6 +108,9 @@ def flujo_completo():
         # ------------------------------------------------------------------
         titulo("2. sin configuracion.json: automático, y el correo es el de siempre")
         _config(tmp, None)
+        # Sin plantilla propia: el correo es el armado de siempre (la copia del
+        # semestre real puede traer una correo_correccion.md).
+        (tmp / "tests_semanales" / "prompts" / "correo_correccion.md").unlink(missing_ok=True)
         entrada = (REF / "correccion_legado.html").read_text(encoding="utf-8")
         cuerpos = []
         enviados.clear()
@@ -121,7 +124,7 @@ def flujo_completo():
               texto.splitlines()[:1])
         nombre = next(a["Nombre"] for a in datos.alumnos.leer(sid) if a["Correo"].lower() == curso[0].lower())
         esperado = evaluar._construir_cuerpo_correccion(None, entrada, nombre)
-        check("el cuerpo enviado es el armado de siempre (2026-2 no tiene correo_correccion.md)",
+        check("el cuerpo enviado es el armado de siempre (sin correo_correccion.md)",
               cuerpos == [esperado], cuerpos[:1])
         check("y es la referencia de la fase 2 cuando el nombre es el de la referencia",
               evaluar._construir_cuerpo_correccion(None, entrada, "Ana María Pérez").encode("utf-8")
