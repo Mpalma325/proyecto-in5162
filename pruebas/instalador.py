@@ -548,7 +548,7 @@ check("cada valor del curso quedó", all(leido.get(k) == v for k, v in valores.i
 de_in5162 = {k: v for k, v in cfl.leer_vars(base).items() if k in cfl.CAMPOS_WRANGLER}
 check("ningún valor de IN5162 sobrevive", not any(f'"{v}"' in toml for v in de_in5162.values() if v), de_in5162)
 check("conserva el cron, las migraciones y Access obligatorio",
-      'crons = ["0 21 * * *", "0 22 * * *"]' in toml and 'migrations_dir = "migrations"' in toml
+      'crons = ["0 * * * *"]' in toml and 'migrations_dir = "migrations"' in toml
       and 'ACCESO = "cloudflare"' in toml)
 check("el archivo es por curso y git lo ignora",
       cfl.nombre_config("ZZ9999") == "wrangler.zz9999.toml"
@@ -740,8 +740,9 @@ with tempfile.TemporaryDirectory() as tmp:
 titulo("12. --simular no corre nada y muestra todo lo que haría")
 # Sin Account ID (sale del token), región (us-central1) ni subdominio (el del
 # curso): solo Enter en el proyecto, que se crea.
-# Cuestionario: Tests, Tareas y el experimento (1,2,5); Enter en el resto.
-RESPUESTAS = ["zz9999", "Curso de Prueba", "", "1,2,5", "", "", "", "", "curso@ejemplo.cl", "clave-correo-falsa",
+# Cuestionario: Tests, Tareas y el experimento (1,3,7); Enter en las otras ocho
+# (revisión, calificación, nota mínima y máxima, exigencia, aprobación, correo y tutoría).
+RESPUESTAS = ["zz9999", "Curso de Prueba", "", "1,3,7", *[""] * 8, "curso@ejemplo.cl", "clave-correo-falsa",
               "sk-falsa-de-prueba", "token-cf-falso", "",
               "profe@ejemplo.cl, ayudante@ejemplo.cl"]
 with tempfile.TemporaryDirectory() as tmp:
@@ -802,7 +803,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("«Lo que sigue» habla de lo que eligió: Tareas y las dos versiones de la pregunta",
           "Configuración › Tareas › Entregas" in " ".join(texto.split()) and "la de tratamiento" in " ".join(texto.split()))
     check("el sitio muestra solo lo marcado (Tests, Tareas y el experimento) y dice dónde se prende lo demás",
-          "el sitio muestra: Tests semanales, Tareas grupales, Experimento con dos grupos (lo demás se prende en "
+          "el sitio muestra: Tests por correo, Tareas grupales, Experimento con dos grupos, Afinar la pauta "
+          "(lo demás se prende en "
           "Configuración › La IA › Parámetros)" in texto
           and "Parámetros › Módulos activos" in " ".join(texto.split()), texto[-2500:])
 
@@ -1280,7 +1282,7 @@ finally:
 
 # ---------------------------------------------------------------- 17. el cuestionario
 
-titulo("17. el cuestionario: alternativas cerradas que dicen qué hace la plataforma")
+titulo("17. el cuestionario: campos y alternativas, descritos como datos")
 import sqlite3  # noqa: E402
 from fractions import Fraction  # noqa: E402
 
@@ -1322,65 +1324,264 @@ try:
 except Falla:
     check("una entrada que se corta no deja la pregunta colgada", True)
 
-check("cada pregunta tiene al menos tres alternativas y una nota",
-      all(len(p.opciones) >= 3 and p.nota for p in cuestionario.PREGUNTAS))
-check("la primera dice lo que la plataforma no hace",
-      cuestionario.PREGUNTAS[0].clave == "usos"
-      and cuestionario.PREGUNTAS[0].nota.startswith("Lo que no hace:"))
+C = cuestionario
+P = C.POR_CLAVE
+USOS = P["usos"]
+
+
+def junto(vista):
+    """Lo que se vio, en una línea: los errores largos se parten en varias."""
+    return " ".join(" ".join(map(str, vista)).split())
+
+
+def respuestas_con(**dadas):
+    """Lo que deja el cuestionario con estas respuestas y Enter en el resto."""
+    r = {}
+    for p in C.PREGUNTAS:
+        if not C.aplica(p, r):
+            continue
+        valor, error = C.validar(p, dadas.get(p.clave, ""), r)
+        if error:
+            raise AssertionError(f"{p.clave}: {error}")
+        r[p.clave] = valor
+    return r
+
+
+def perfil_con(**dadas):
+    return C.Perfil(respuestas_con(**dadas))
+
+
+def responder(clave, entradas, respuestas=None):
+    """Una pregunta en la terminal: (valor, lo que se vio, lo que sobró)."""
+    respuestas = respuestas or {}
+    p = P[clave]
+    preg, cola, vista = preguntas_con(entradas)
+    valor = preg.responder(C.ficha(p, respuestas), lambda t: C.validar(p, t, respuestas))
+    return valor, vista, cola
+
+
+# Cada tipo de pregunta en la terminal.
+valor, vista, cola = responder("nota_max", ["abc", "0,5", "7,55", ""], {"nota_min": "1.0"})
+check("número: pide de nuevo lo que no es número, lo que no supera la mínima y los decimales de más; "
+      "Enter toma el valor por defecto",
+      valor == "7.0" and not cola and "Nota máxima [7,0]: " in vista
+      and "Escribe un número" in junto(vista) and "mayor que la nota mínima (1,0)" in junto(vista)
+      and "Con un decimal como máximo." in junto(vista), vista)
+valor, vista, cola = responder("exigencia", ["100", "55 %"])
+check("porcentaje: muestra la unidad, acepta «55 %» y rechaza lo que pasa de 99",
+      valor == "55" and not cola and "Exigencia (%) [60]: " in vista and "Va de 0 a 99 %." in junto(vista), vista)
+valor, vista, cola = responder("tutoria_hora", ["25", "18:30", "medianoche", "8"])
+check("hora: solo horas del día y en punto; «8» queda 08:00",
+      valor == "08:00" and not cola and junto(vista).count("Escribe una hora del día") == 2
+      and "Solo horas en punto" in junto(vista), vista)
+corta = C.Pregunta("firma", C.TEXTO, "Firma", "Firma", largo=10)
+preg, cola, vista = preguntas_con(["Equipo del curso X", "Eq\x01", "  Equipo X  "])
+valor = preg.responder(C.ficha(corta), lambda t: C.validar(corta, t))
+check("texto corto: con largo máximo, sin caracteres de control y sin espacios a los lados",
+      valor == "Equipo X" and not cola and "Hasta 10 caracteres." in junto(vista)
+      and "Sin saltos de línea" in junto(vista), vista)
+valor, vista, cola = responder("revision", [""])
+check("una opción: Enter toma la de por defecto, que se muestra entre corchetes",
+      valor == "revisar" and any("(1 a 3) [1]" in v for v in vista), vista)
+valor, vista, cola = responder("usos", ["5", "1,2", "1,4"])
+check("varias: lo que trabaja sobre los tests pide Tests; Tests y Preguntas sin nota no van juntos; "
+      "se vuelve a pedir el número sin repetir la pregunta",
+      valor == ("tests", "rubricas") and not cola and "marca también Tests por correo" in junto(vista)
+      and "elige uno de los dos" in junto(vista)
+      and sum(str(v).startswith("¿Qué quieres hacer") for v in vista) == 1, vista)
+
+# El cuestionario como datos, para una interfaz gráfica.
+fichas = C.describir()
+check("el cuestionario se describe como datos: JSON, con tipo, límites y alternativas solo donde las hay",
+      json.loads(json.dumps(fichas, ensure_ascii=False)) == fichas
+      and [f["clave"] for f in fichas] == [p.clave for p in C.PREGUNTAS]
+      and all(f["tipo"] in C.TIPOS for f in fichas)
+      and all(bool(f["opciones"]) == (f["tipo"] in (C.UNA, C.VARIAS)) for f in fichas), fichas)
+check("los datos dicen cuándo se pregunta: la nota mínima, con nota o con Tareas",
+      C.ficha(P["nota_min"])["cuando"] == [[{"clave": "calificacion", "en": ["nota"], "mayor_que": None}],
+                                           [{"clave": "usos", "en": ["tareas"], "mayor_que": None}]]
+      and not C.ficha(P["nota_min"])["aplica"]
+      and C.ficha(P["nota_min"], {"usos": ("tareas",)})["aplica"])
+check("campos donde hay un número o una hora, alternativas donde hay pocas, ningún texto libre",
+      {p.tipo for p in C.PREGUNTAS} == {C.UNA, C.VARIAS, C.NUMERO, C.PORCENTAJE, C.HORA}
+      and all(len(p.opciones) <= 7 for p in C.PREGUNTAS))
+try:
+    for combinacion in ({"usos": "tests"}, {"usos": "tests", "calificacion": "puntaje", "tutoria": "diaria"},
+                        {"usos": "tests", "calificacion": "porcentaje"}, {"usos": "estudio"},
+                        {"usos": "tareas"}, {"usos": "tests,tareas,experimento"}):
+        respuestas_con(**combinacion)
+    check("con Enter en todo, cada valor por defecto pasa su propia validación", True)
+except AssertionError as e:
+    check("con Enter en todo, cada valor por defecto pasa su propia validación", False, str(e))
+check("la nota de aprobación parte en la del medio, y la ficha la trae como se guarda y como se escribe",
+      C.ficha(P["aprobacion"], {"nota_min": "1.0", "nota_max": "7.0"})["defecto_texto"] == "4,0"
+      and C.ficha(P["aprobacion"], {"nota_min": "2.0", "nota_max": "7.0"})["defecto"] == "4.5"
+      and C.ficha(P["aprobacion"], {"nota_min": "1.0", "nota_max": "6.0"})["defecto"] == "3.5")
+
+textos_usos = " ".join(o.titulo + " " + o.detalle for o in USOS.opciones)
+check("los usos se describen corto y en general: sin formatos de archivo, plataformas ni el curso de origen",
+      all(len(o.detalle) <= 140 for o in USOS.opciones)
+      and not any(s in textos_usos for s in ("Rmd", "U-Cursos", "IN5162")),
+      [(o.clave, len(o.detalle)) for o in USOS.opciones])
+check("el uso se llama «Tests por correo» y la primera pregunta dice lo que la plataforma no hace",
+      USOS.opcion("tests").titulo == "Tests por correo" and USOS.nota.startswith("No lee archivos adjuntos"))
+check("usos: hay que marcar algo, y lo que trabaja sobre los tests pide Tests o Preguntas sin nota",
+      C.validar(USOS, "")[1] == "Marca al menos una."
+      and "trabajan sobre las respuestas de los tests" in (C.validar(USOS, "analisis,experimento")[1] or "")
+      and "Corrección con rúbrica trabaja sobre" in (C.validar(USOS, "rubricas")[1] or "")
+      and C.validar(USOS, "estudio,rubricas,experimento") == (("estudio", "rubricas", "experimento"), None)
+      and C.validar(USOS, "tareas, tests") == (("tests", "tareas"), None))
+check("usos: Tests y Preguntas sin nota usan el mismo envío; afinar la pauta ya no se marca",
+      "elige uno de los dos" in (C.validar(USOS, "tests,estudio")[1] or "")
+      and (C.validar(USOS, "tests,criterio")[1] or "").startswith("No conozco"))
+
 # Lo que el cuestionario nombra del sitio tiene que existir con ese nombre.
 js = "\n".join(f.read_text(encoding="utf-8") for f in (RAIZ / "web" / "public").glob("*.js"))
 nombres = ["Revisar", "Responder dudas", "Notas y correo", "Probar criterio", "Entregas", "Alumnos",
            "Preguntas", "Prompts", "Parámetros", "Pendientes", "Originalidad", "Correlaciones",
            "Grupos", "Descargar datos", "Nuevo semestre", "el feedback sale solo", "Módulos activos", "Rúbricas",
-           "Con la rúbrica"]
+           "Con la pauta"]
+perfiles_guia = [perfil_con(usos="tests,tareas,rubricas,seguimiento,analisis,experimento", tutoria="diaria"),
+                 perfil_con(usos="estudio,rubricas"), perfil_con(usos="tareas")]
 textos = " ".join(" ".join([p.texto, p.nota, *(o.titulo + " " + o.detalle for o in p.opciones)])
-                  for p in cuestionario.PREGUNTAS)
-textos += " " + " ".join(cuestionario.Perfil({
-    "usos": tuple(o.clave for o in cuestionario.PREGUNTAS[0].opciones), "revision": ("revisar",),
-    "correo": ("nota",), "escala": ("60",), "tutoria": ("diaria",)}).guia())
-textos += " " + " ".join(cuestionario.Perfil({"usos": ("tareas",), "escala": ("60",)}).guia())
+                  for p in C.PREGUNTAS)
+textos += " " + " ".join(paso for pf in perfiles_guia for paso in pf.guia())
 usados = [n for n in nombres if n in textos]
 faltan = [n for n in usados if n not in js]
 check("las pestañas y botones que nombra el cuestionario existen en el sitio",
-      len(usados) >= 15 and "Módulos activos" in usados and "Rúbricas" in usados and not faltan, (usados, faltan))
+      len(usados) >= 15 and {"Módulos activos", "Rúbricas", "Con la pauta"} <= set(usados) and not faltan,
+      (usados, faltan))
 
-# MODULOS: una parte del sitio por uso, con los nombres de la página.
+# MODULOS: lo que se ve del sitio, con los nombres de la página.
 worker_ts = (RAIZ / "web" / "src" / "index.ts").read_text(encoding="utf-8")
 modulos_worker = re.findall(r'"([a-z]+)"', re.search(r"const MODULOS = \[(.*?)\];", worker_ts, re.S).group(1))
-check("cada uso del cuestionario es un módulo del sitio, en el mismo orden que el Worker",
-      list(cuestionario.MODULOS) == [o.clave for o in cuestionario.PREGUNTAS[0].opciones] == modulos_worker,
-      (list(cuestionario.MODULOS), modulos_worker))
-todos_los_usos = cuestionario.Perfil({"usos": tuple(cuestionario.MODULOS), "revision": ("revisar",),
-                                      "correo": ("nota",), "escala": ("60",), "tutoria": ("manual",)})
-valor_todos = todos_los_usos.parametros()["MODULOS"]
+check("MODULOS son los del Worker, en su orden, y cada uno lo prende algún uso",
+      list(C.MODULOS) == modulos_worker
+      and {m for ms in C.MODULOS_DE_USO.values() for m in ms} == set(modulos_worker)
+      and set(C.MODULOS_DE_USO) == {o.clave for o in USOS.opciones}, (list(C.MODULOS), modulos_worker))
+check("Tests trae siempre «Afinar la pauta», sin preguntarlo",
+      perfil_con(usos="tests").parametros()["MODULOS"] == "tests,criterio")
+check("Preguntas sin nota prende Tests, el seguimiento y el análisis",
+      perfil_con(usos="estudio").parametros()["MODULOS"] == "tests,seguimiento,analisis,criterio")
+todo = perfil_con(usos="tests,tareas,rubricas,seguimiento,analisis,experimento")
 check("con todo marcado, MODULOS trae los siete en orden y la guía no habla de Módulos activos",
-      valor_todos == ",".join(modulos_worker)
-      and not any("Módulos activos" in paso for paso in todos_los_usos.guia()), valor_todos)
-desordenado = cuestionario.Perfil({"usos": ("criterio", "tests", "analisis"), "revision": ("revisar",),
-                                   "correo": ("nota",), "escala": ("60",), "tutoria": ("manual",)})
-check("MODULOS sale en el orden del sitio aunque las respuestas vengan en otro, sin repetir (la regla del Worker)",
-      desordenado.parametros()["MODULOS"] == "tests,analisis,criterio")
-con_rubricas = cuestionario.Perfil({"usos": ("rubricas", "tests"), "revision": ("revisar",),
-                                    "correo": ("nota",), "escala": ("60",), "tutoria": ("manual",)})
+      todo.parametros()["MODULOS"] == ",".join(modulos_worker)
+      and not any("Módulos activos" in paso for paso in todo.guia()), todo.parametros())
+check("MODULOS sale en el orden del sitio aunque las respuestas vengan en otro (la regla del Worker)",
+      C.Perfil({"usos": ("experimento", "tests")}).modulos() == ["tests", "experimento", "criterio"])
+con_rubricas = perfil_con(usos="tests,rubricas")
 guia_rubricas = " ".join(con_rubricas.guia())
-check("con rúbricas, MODULOS las lleva y «Lo que sigue» dice dónde se generan y cómo corregir con ellas",
-      con_rubricas.parametros()["MODULOS"] == "tests,rubricas"
-      and "Configuración › Tests › Rúbricas" in guia_rubricas and "«Con la rúbrica»" in guia_rubricas
-      and "Rúbricas" not in " ".join(desordenado.guia()), guia_rubricas)
-check("la plantilla no cambia con rúbricas: los Tests parten corrigiendo con la pauta",
-      "correccion" not in json.loads(con_rubricas.archivos()["configuracion.json"]))
+check("con rúbricas, MODULOS las lleva y «Lo que sigue» dice dónde se generan y cómo volver a la pauta",
+      con_rubricas.parametros()["MODULOS"] == "tests,criterio,rubricas"
+      and "Configuración › Tests › Rúbricas" in guia_rubricas and "«Con la pauta»" in guia_rubricas
+      and "Rúbricas" not in " ".join(perfil_con(usos="tests").guia()), guia_rubricas)
+check("con rúbricas, los semestres nuevos corrigen con la rúbrica; sin ellas, con la pauta",
+      json.loads(con_rubricas.archivos()["configuracion.json"]).get("correccion") == "rubrica"
+      and "correccion" not in json.loads(perfil_con(usos="tests").archivos()["configuracion.json"]))
 
+
+# La escala de Tests.
+def escala_de(**dadas):
+    pf = perfil_con(**dadas)
+    datos = json.loads(pf.archivos()["escala_notas.json"])
+    return pf, datos, modulo_escala.desde_dict(datos)
+
+
+pf, datos, e = escala_de(usos="tests")
+check("con nota y Enter en todo: de 1,0 a 7,0, exigencia 60 % y 4,0 al 60 %",
+      pf.respuestas["calificacion"] == "nota" and datos["tipo"] == modulo_escala.DOS_TRAMOS
+      and datos["exigencia"] == 0.6 and e.nota(Fraction(3, 5)) == 4 and e.nota(1) == 7 and e.nota(0) == 1, datos)
+pf, datos, e = escala_de(usos="tests", nota_min="10", nota_max="70", exigencia="50")
+check("con nota: la mínima, la máxima y la exigencia son campos, y la aprobación parte en la del medio",
+      pf.respuestas["aprobacion"] == "40.0" and e.nota(Fraction(1, 2)) == 40 and e.nota(1) == 70,
+      (pf.respuestas, datos))
+pf, datos, e = escala_de(usos="tests", exigencia="0")
+check("con exigencia 0 no pregunta la aprobación y la escala es lineal",
+      "aprobacion" not in pf.respuestas and datos["tipo"] == modulo_escala.LINEAL
+      and e.nota(Fraction(1, 2)) == 4, datos)
+pf, datos, e = escala_de(usos="tests", calificacion="porcentaje")
+check("con porcentaje: de 0 a 100 sin decimales, sin preguntar notas",
+      not {"nota_min", "nota_max", "exigencia"} & set(pf.respuestas) and datos["decimales"] == 0
+      and e.nota(Fraction(1, 2)) == 50 and e.nota(1) == 100, datos)
+pf, datos, e = escala_de(usos="tests", calificacion="puntaje", puntaje_max="20")
+check("con puntaje: de 0 al puntaje máximo elegido",
+      pf.respuestas["puntaje_max"] == "20" and e.nota(1) == 20 and e.nota(Fraction(1, 4)) == 5, datos)
+pf, datos, e = escala_de(usos="estudio")
+check("sin nota: no pregunta cómo se califica ni qué números dice el correo; el logro queda en porcentaje",
+      not {"calificacion", "correo", "nota_min"} & set(pf.respuestas) and datos["maxima"] == 100
+      and json.loads(pf.archivos()["configuracion.json"])["correo_muestra"] == "nada", pf.respuestas)
+check("la máxima tiene que superar a la mínima y la aprobación quedar entre las dos",
+      C.validar(P["nota_max"], "1,0", {"nota_min": "1.0"})[1] is not None
+      and C.validar(P["aprobacion"], "7", {"nota_min": "1.0", "nota_max": "7.0"})[1] is not None
+      and C.validar(P["aprobacion"], "1", {"nota_min": "1.0", "nota_max": "7.0"})[1] is not None
+      and C.validar(P["aprobacion"], "3,5", {"nota_min": "1.0", "nota_max": "7.0"}) == ("3.5", None))
+con_tareas = {"usos": ("tests", "tareas")}
+check("con Tareas, la mínima y la máxima son también las de Tareas, con los límites del Worker",
+      C.validar(P["nota_min"], "0,5", con_tareas)[1] == "En Tareas la nota mínima va de 1,0 a 6,9."
+      and C.validar(P["nota_max"], "12", {**con_tareas, "nota_min": "1.0"})[1]
+      == "En Tareas la nota máxima llega hasta 10,0."
+      and C.validar(P["nota_min"], "0,5", {"usos": ("tests",), "calificacion": "nota"}) == ("0.5", None)
+      and "NOTA_MIN: (v) => /^\\d+(\\.\\d+)?$/.test(v) && Number(v) >= 1 && Number(v) <= 6.9" in worker_ts)
+check("solo Tareas: pregunta la nota mínima y la máxima, nada de Tests",
+      respuestas_con(usos="tareas") == {"usos": ("tareas",), "nota_min": "1.0", "nota_max": "7.0"},
+      respuestas_con(usos="tareas"))
+
+# Los parámetros del sitio.
+diaria = perfil_con(usos="tests,experimento", tutoria="diaria", tutoria_hora="20")
+check("tutoría diaria: queda encendida, con la hora en punto como la valida el Worker",
+      diaria.parametros() == {"MODULOS": "tests,experimento,criterio", "TUTORIA_AUTOMATICA": "true",
+                              "TUTORIA_HORA": "20:00", "GRUPO_CONTROL_TRATAMIENTO": "true"}
+      and "TUTORIA_HORA: (v) => horaEnPunto(v)" in worker_ts
+      and "cada día a las 20:00" in " ".join(diaria.guia()), diaria.parametros())
+check("tutoría manual o nunca: apagada y sin hora",
+      all(perfil_con(usos="tests", tutoria=t).parametros() == {
+          "MODULOS": "tests,criterio", "TUTORIA_AUTOMATICA": "false", "GRUPO_CONTROL_TRATAMIENTO": "false"}
+          for t in ("manual", "nunca")))
+
+# Los archivos de la plantilla.
+pregunta = "tests_semanales/prompts/correo_pregunta.md"
+correccion = "tests_semanales/prompts/correo_correccion.md"
+
+
+def de_la_plantilla(ruta):
+    return (plantilla.PLANTILLA / ruta).read_text(encoding="utf-8").replace("\r\n", "\n").encode("utf-8")
+
+
+check("cada frase que cambia el cuestionario está tal cual en la plantilla",
+      all(viejo.encode("utf-8") in de_la_plantilla(ruta)
+          for cambios in (C.SIN_NOTA, C.SIN_NUMEROS) for ruta, pares in cambios.items() for viejo, _ in pares))
+sin_nota = perfil_con(usos="estudio").archivos()
+con_nota = perfil_con(usos="tests").archivos()
+sin_numeros = perfil_con(usos="tests", correo="nada").archivos()
+check("sin nota, el correo de la pregunta no promete una y la encuesta no pide un número",
+      b"nota preliminar" not in sin_nota[pregunta] and "comentarios sobre ellas".encode() in sin_nota[pregunta]
+      and b"del 1 al 7" not in sin_nota[correccion])
+check("con nota los correos quedan como en la plantilla; con «ningún número» solo cambia la encuesta",
+      con_nota[pregunta] == de_la_plantilla(pregunta) and con_nota[correccion] == de_la_plantilla(correccion)
+      and sin_numeros[pregunta] == de_la_plantilla(pregunta) and b"del 1 al 7" not in sin_numeros[correccion])
+config_plantilla = json.loads(de_la_plantilla("configuracion.json"))
+check("«las primeras semanas» parte en revisión, «salen solas» es auto, y lo demás de la plantilla se conserva",
+      json.loads(perfil_con(usos="tests", revision="primero").archivos()["configuracion.json"])["revision"]
+      == "revisar"
+      and json.loads(perfil_con(usos="tests", revision="auto", correo="puntajes").archivos()["configuracion.json"])
+      == {**config_plantilla, "revision": "auto", "correo_muestra": "puntajes"})
+VALORES_PLANTILLA = {"CURSO": "ZZ9999", "NOMBRE_CURSO": "Curso de Prueba", "FIRMA": "Equipo ZZ9999"}
+llenos = dict(plantilla.archivos(VALORES_PLANTILLA, reemplazos=sin_nota))
+check("los correos que cambia el cuestionario también se llenan con los datos del curso",
+      not any(f"«{m}»" in llenos[r].decode("utf-8") for r in (pregunta, correccion) for m in plantilla.MARCAS)
+      and "Equipo ZZ9999" in llenos[pregunta].decode("utf-8")
+      and "comentarios sobre ellas" in llenos[pregunta].decode("utf-8"))
+
+# En la terminal, de punta a punta.
 env = Entorno(Path(tempfile.mkdtemp()) / ".env")
-preg, cola, vista = preguntas_con(["3,4", "2", ""])
+preg, cola, vista = preguntas_con(["4", "3", "", ""])
 salida = []
-perfil = cuestionario.preguntar(preg, env, salida.append)
-check("sin Tests ni Tareas no se puede: lo dice y vuelve a pedir el número sin repetir la pregunta",
-      not cola and sum(v.startswith("¿Qué quieres hacer") for v in vista) == 1
-      and any("marca también la 1 o la 2" in v for v in vista), vista)
-check("solo Tareas: no pregunta lo que es de Tests (revisión, correo, tutoría)",
-      perfil.respuestas == {"usos": ("tareas",), "escala": ("60",)}, perfil.respuestas)
+perfil = C.preguntar(preg, env, salida.append)
+check("solo Tareas: tras un error vuelve a pedir el número, y pregunta solo la nota mínima y la máxima",
+      not cola and perfil.respuestas == {"usos": ("tareas",), "nota_min": "1.0", "nota_max": "7.0"}
+      and "marca también" in junto(vista) and "Nota mínima [1,0]: " in vista, (perfil.respuestas, vista))
 check("las respuestas quedan en el .env",
-      env.get("CUESTIONARIO_USOS") == "tareas" and env.get("CUESTIONARIO_ESCALA") == "60")
+      env.get("CUESTIONARIO_USOS") == "tareas" and env.get("CUESTIONARIO_NOTA_MIN") == "1.0")
 check("solo Tareas: el sitio muestra Tareas, tutoría apagada, un grupo y notas de Tareas de 1,0 a 7,0; "
       "la plantilla no cambia",
       perfil.parametros() == {"MODULOS": "tareas", "TUTORIA_AUTOMATICA": "false", "GRUPO_CONTROL_TRATAMIENTO": "false",
@@ -1392,41 +1593,26 @@ check("solo Tareas: la lista de alumnos está en Configuración › Semestre ›
       "Configuración › Semestre › Alumnos" in guia_tareas and "Parámetros › Módulos activos" in guia_tareas, guia_tareas)
 preg, cola, vista = preguntas_con([])
 salida = []
-otra = cuestionario.preguntar(preg, Entorno(env.ruta), salida.append)
+otra = C.preguntar(preg, Entorno(env.ruta), salida.append)
 check("al correr de nuevo no vuelve a preguntar: muestra lo respondido",
       otra.respuestas == perfil.respuestas and not vista
       and any("Ya respondido" in s for s in salida) and any("Tareas grupales" in s for s in salida), salida)
-preg, cola, vista = preguntas_con(["1", "3", "3", "4", "1"])
-otra = cuestionario.preguntar(preg, Entorno(env.ruta), [].append, de_nuevo=True)
+preg, cola, vista = preguntas_con(["1", "3", "2", "3", "1", "20"])
+otra = C.preguntar(preg, Entorno(env.ruta), [].append, de_nuevo=True)
 check("con de_nuevo pregunta todo otra vez",
-      not cola and otra.respuestas == {"usos": ("tests",), "revision": ("auto",), "correo": ("nada",),
-                                       "escala": ("4a7",), "tutoria": ("diaria",)}, otra.respuestas)
+      not cola and otra.respuestas == {"usos": ("tests",), "revision": "auto", "calificacion": "porcentaje",
+                                       "correo": "nada", "tutoria": "diaria", "tutoria_hora": "20:00"},
+      otra.respuestas)
 env2 = Entorno(env.ruta)
-env2.set("CUESTIONARIO_ESCALA", "99")
-check("una respuesta del .env que no se entiende obliga a responder de nuevo",
-      cuestionario.Perfil.desde_env(env2) is None)
+check("lo que ya no se pregunta se borra del .env, y lo guardado se lee igual",
+      not env2.get("CUESTIONARIO_NOTA_MIN") and env2.get("CUESTIONARIO_TUTORIA_HORA") == "20:00"
+      and C.Perfil.desde_env(env2).respuestas == otra.respuestas)
+env2.set("CUESTIONARIO_TUTORIA_HORA", "18:30")
+check("una respuesta del .env que no sirve obliga a responder de nuevo", C.Perfil.desde_env(env2) is None)
 
 
 def perfil_tests(**cambios):
-    r = {"usos": ("tests",), "revision": ("revisar",), "correo": ("nota",), "escala": ("60",),
-         "tutoria": ("manual",)}
-    return cuestionario.Perfil({**r, **{k: (v,) for k, v in cambios.items()}})
-
-
-notas_ok = []
-for clave, logro in (("60", Fraction(3, 5)), ("50", Fraction(1, 2)), ("70", Fraction(7, 10)), ("4a7", 0)):
-    datos = json.loads(perfil_tests(escala=clave).archivos()["escala_notas.json"])
-    e = modulo_escala.desde_dict(datos)
-    notas_ok.append(e.nota(logro) == 4 and e.nota(1) == 7)
-check("cada escala del cuestionario es válida y da 4,0 donde dice y 7,0 con todo", all(notas_ok), notas_ok)
-check("«las primeras semanas» parte en revisión; «salen solas» es auto",
-      json.loads(perfil_tests(revision="primero").archivos()["configuracion.json"])["revision"] == "revisar"
-      and json.loads(perfil_tests(revision="auto").archivos()["configuracion.json"]) ==
-      {"revision": "auto", "correo_muestra": "nota"})
-check("tutoría diaria y experimento quedan encendidos, y el sitio muestra Tests y el experimento",
-      cuestionario.Perfil({**perfil_tests(tutoria="diaria").respuestas,
-                           "usos": ("tests", "experimento")}).parametros()
-      == {"MODULOS": "tests,experimento", "TUTORIA_AUTOMATICA": "true", "GRUPO_CONTROL_TRATAMIENTO": "true"})
+    return perfil_con(usos="tests", **cambios)
 
 
 class D1Falsa:
@@ -1446,7 +1632,11 @@ aplicar_parametros(ctx, d1, perfil_tests(tutoria="diaria"), reemplazar=True)
 check("al instalar: INSERT OR IGNORE con una fila por parámetro; el comando cuestionario reemplaza",
       sql_instalar.startswith("INSERT OR IGNORE") and "ON CONFLICT" not in sql_instalar
       and p_instalar[0::3] == ["MODULOS", "TUTORIA_AUTOMATICA", "GRUPO_CONTROL_TRATAMIENTO", "NOTA_MIN", "NOTA_MAX"]
-      and "ON CONFLICT(clave) DO UPDATE" in sql_cambiar, d1.consultas)
+      and "ON CONFLICT(clave) DO UPDATE" in sql_cambiar
+      and p_cambiar[0::3] == ["MODULOS", "TUTORIA_AUTOMATICA", "TUTORIA_HORA", "GRUPO_CONTROL_TRATAMIENTO"],
+      d1.consultas)
+check("y la hora de la tutoría la dice en palabras",
+      any("la tutoría responde cada día a las 18:00 (hora de Chile)" in s for s in salida), salida)
 base = sqlite3.connect(":memory:")
 base.execute("CREATE TABLE parametros (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
              "actualizado TEXT NOT NULL, por TEXT)")
@@ -1458,8 +1648,8 @@ base.execute(sql_cambiar, p_cambiar)
 despues = dict(base.execute("SELECT clave, valor FROM parametros"))
 check("en SQLite: instalar no pisa la tutoría ni los módulos que el profesor prendió; el cuestionario sí los cambia",
       antes["TUTORIA_AUTOMATICA"] == "true" and antes["NOTA_MIN"] == "1.0" and antes["MODULOS"] == "tareas,tests"
-      and despues["TUTORIA_AUTOMATICA"] == "true" and despues["GRUPO_CONTROL_TRATAMIENTO"] == "false"
-      and despues["MODULOS"] == "tests",
+      and despues["TUTORIA_AUTOMATICA"] == "true" and despues["TUTORIA_HORA"] == "18:00"
+      and despues["GRUPO_CONTROL_TRATAMIENTO"] == "false" and despues["MODULOS"] == "tests,criterio",
       (antes, despues))
 base = sqlite3.connect(":memory:")
 base.execute("CREATE TABLE parametros (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
@@ -1492,7 +1682,6 @@ check("sin código del curso no se inventa un nombre",
       remitente_por_defecto("") == "" and remitente_por_defecto(None) == ""
       and remitente_por_defecto(" in3401 ") == "Coordinación IN3401")
 
-VALORES_PLANTILLA = {"CURSO": "ZZ9999", "NOMBRE_CURSO": "Curso de Prueba", "FIRMA": "Equipo ZZ9999"}
 archivos_cuestionario = perfil_tests(correo="nada").archivos()
 
 
@@ -1515,23 +1704,28 @@ check("al instalar: la escala nueva sube; configuracion.json que ya estaba no se
 r, puts = subir_con(pisar=True)
 check("el comando cuestionario reemplaza configuracion.json (sin If-None-Match) y nada más de lo que estaba",
       r["reemplazados"] == ["configuracion.json"] and "if-none-match" not in puts["configuracion.json"][1]
-      and json.loads(puts["configuracion.json"][0]) == {"revision": "revisar", "correo_muestra": "nada"}
+      and json.loads(puts["configuracion.json"][0]) == {**config_plantilla, "revision": "revisar",
+                                                         "correo_muestra": "nada"}
       and "tests_semanales/prompts/tutoria.md" not in puts, r)
 rutas = [ruta for ruta, _ in plantilla.archivos(VALORES_PLANTILLA, reemplazos=archivos_cuestionario)]
 check("la plantilla con reemplazos: configuracion.json una vez y escala_notas.json agregado, en orden",
       rutas.count("configuracion.json") == 1 and "escala_notas.json" in rutas and rutas == sorted(rutas))
 
-ctx, salida = contexto_simulado({"CURSO": "ZZ9999"}, ["1", "3", "3", "4", "3"])
+# Tests, que se corrija sola, con puntaje (Enter: 10), correo sin números y sin tutoría.
+ctx, salida = contexto_simulado({"CURSO": "ZZ9999"}, ["1", "3", "3", "", "3", "3"])
 codigo = main(["cuestionario", "--simular"], ctx)
 check("cuestionario sin instalar: guarda las respuestas y no pide nada a la nube",
-      codigo == 0 and ctx.env.get("CUESTIONARIO_USOS") == "tests" and not ctx.ej.registro
-      and any("Se aplican al instalar" in str(s) for s in salida), salida)
-ctx, salida = contexto_simulado(COMPLETO, ["1,5", "2", "1", "1", "2"])
+      codigo == 0 and ctx.env.get("CUESTIONARIO_USOS") == "tests" and ctx.env.get("CUESTIONARIO_PUNTAJE_MAX") == "10"
+      and not ctx.ej.registro and any("Se aplican al instalar" in str(s) for s in salida), salida)
+# Tests y seguimiento, primeras semanas en revisión, nota con Enter, solo puntajes, tutoría a las 19:00.
+ctx, salida = contexto_simulado(COMPLETO, ["1,5", "2", "1", "", "", "", "", "2", "1", "19"])
 codigo = main(["cuestionario", "--simular"], ctx)
 reg = "\n".join(ctx.ej.registro)
+texto = "\n".join(map(str, salida))
 check("cuestionario con el curso instalado: cambia los parámetros y la plantilla de los semestres nuevos",
       codigo == 0 and re.search(r"POST .*/query", reg)
       and re.search(r"PUT .*/_template/configuracion\.json", reg)
-      and any("Los semestres nuevos nacen con estas respuestas" in str(s) for s in salida), reg[-600:])
+      and "la tutoría responde cada día a las 19:00 (hora de Chile)" in texto
+      and "Los semestres nuevos nacen con estas respuestas" in texto, reg[-600:] + texto[-1200:])
 
 sys.exit(resultado())

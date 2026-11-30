@@ -19,7 +19,7 @@ export function seccionVisible(activos, modulos) {
 export const seccionesVisibles = (activos, secciones = SECCIONES) =>
   secciones.filter((s) => seccionVisible(activos, s.modulos));
 
-/** «Tests semanales, Seguir el avance»: los módulos a la vista, con su nombre. */
+/** «Tests por correo, Seguir el avance»: los módulos a la vista, con su nombre. */
 export const nombresActivos = (activos) => MODULOS.filter((m) => seMuestra(activos, m.id)).map((m) => m.nombre);
 
 /** Bajo el título de una sección que no le toca al curso, de qué es. */

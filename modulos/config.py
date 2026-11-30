@@ -77,9 +77,12 @@ WEB_URL = _env.get("WEB_URL", "http://127.0.0.1:8787").rstrip("/")
 # --- tests semanales ---
 GRUPO_CONTROL_TRATAMIENTO = _flag("GRUPO_CONTROL_TRATAMIENTO", "true")
 GRUPO_SEED = int(_env.get("GRUPO_SEED", "19"))
-# Si la tutoría responde sola todos los días a las 18:00 (el cron del sitio).
-# Sin valor, sí. Los cursos que instala instalar.py parten con "false".
+# Si la tutoría responde sola una vez al día (el cron del sitio), y a qué hora de
+# Santiago (en punto). Sin valor, sí y a las 18:00. Los cursos que instala
+# instalar.py parten con "false". Los lee solo el sitio: están para que la lista
+# de parámetros del sitio y la de aquí coincidan.
 TUTORIA_AUTOMATICA = _flag("TUTORIA_AUTOMATICA", "true")
+TUTORIA_HORA = _env.get("TUTORIA_HORA", "18:00")
 # Qué partes del sitio se muestran (web/public/modulos.js), separadas por coma.
 # Vacío, todas. Ningún script lo usa: está para que la lista de parámetros del
 # sitio y la de aquí coincidan.

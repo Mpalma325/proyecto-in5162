@@ -10,7 +10,7 @@
 // (web/scripts/probar-modulos.mjs).
 
 export const MODULOS = [
-  { id: "tests", nombre: "Tests semanales",
+  { id: "tests", nombre: "Tests por correo",
     muestra: "El menú Tests, Preguntas y Notas y correo en Configuración, y la instancia en curso en Inicio." },
   { id: "tareas", nombre: "Tareas grupales",
     muestra: "El menú Tareas, el grupo Tareas de Configuración y la escala de Tareas en Parámetros." },

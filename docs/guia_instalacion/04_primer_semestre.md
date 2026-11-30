@@ -8,7 +8,7 @@ Los parámetros valen para todos los semestres. Conviene fijarlos antes del prim
 
 1. Abre «Configuración» y la pestaña «Parámetros» (grupo «La IA»).
 2. **Grupos Control y Tratamiento.** El interruptor «Usar dos grupos (Control y Tratamiento)» viene prendido. Con él, cada alumno queda en uno de dos grupos al azar y recibe la versión de la pregunta de su grupo. Si el curso va a mandar la misma pregunta a todos, apágalo y haz clic en «Guardar» de esa sección. Decídelo ahora: el primer envío real asigna los grupos, y el grupo de un alumno no cambia después. La simulación solo dice a cuántos alumnos les asignaría grupo.
-3. **Tutoría automática.** El interruptor «Responder dudas todos los días a las 18:00» viene apagado. Prendido, cada día a las 18:00 (hora de Santiago) el sistema responde por correo las dudas de los alumnos sobre su corrección. Déjalo apagado hasta terminar la sección 4.8.
+3. **Tutoría automática.** El interruptor «Responder dudas todos los días» viene apagado, salvo que en el cuestionario hayas elegido que la tutoría responda sola. Prendido, cada día a la hora del campo «Hora» (hora de Santiago; 18:00 si no la cambiaste) el sistema responde por correo las dudas de los alumnos sobre su corrección. Déjalo apagado hasta terminar la sección 4.8.
 4. **Modelo.** Por defecto, `gpt-5.4-mini`. El campo sugiere una lista de modelos conocidos. Si el instalador avisó que la cuenta no tiene ese modelo, elige o escribe otro que tu cuenta de OpenAI tenga disponible y haz clic en «Guardar».
 5. **Precios de la API.** Sin precios, la página Inicio muestra el consumo en tokens. Para verlo en dólares, escribe los precios del modelo en US$ por millón de tokens, como los publica OpenAI, y haz clic en «Guardar».
 
@@ -90,7 +90,7 @@ Con alumnos y preguntas cargados, el aviso de arriba cambia a «✓ Alumnos y pr
 Los prompts son las instrucciones que recibe el modelo. Ahí está la política de corrección del curso: la escala, los criterios y el tono de los comentarios.
 
 1. En «Configuración», abre la pestaña «Prompts». Arriba hay una lista «Prompt» con el nombre de cada uno y su archivo entre paréntesis.
-2. Revisa al menos los de Tests Semanales: «Cómo corrige la IA cada respuesta» (`evaluar_respuesta.md`; hoy da de 0 a 3 puntos por pregunta y la nota va de 4,0 a 7,0), «Correo con la pregunta de la semana» (`correo_pregunta.md`), «Correo con la corrección» (`correo_correccion.md`) y «Cómo responde la IA las dudas de los alumnos» (`tutoria.md`).
+2. Revisa al menos los de Tests Semanales: «Cómo corrige la IA cada respuesta» (`evaluar_respuesta.md`; hoy da de 0 a 3 puntos por pregunta, y la nota la calcula el sistema con la escala que elegiste en el cuestionario), «Correo con la pregunta de la semana» (`correo_pregunta.md`), «Correo con la corrección» (`correo_correccion.md`) y «Cómo responde la IA las dudas de los alumnos» (`tutoria.md`).
 3. El nombre del curso y la firma de los correos ya están escritos donde corresponde. Si cambias algo, haz clic en «Guardar cambios»; vale desde el próximo envío o corrección.
 
 Si editas `evaluar_respuesta.md`, deja las etiquetas `NOTA FINAL:` y `ORIGINALIDAD:` tal como están. El sistema lee la nota y la originalidad de la respuesta del modelo buscando esas etiquetas; sin ellas, la nota no se registra.

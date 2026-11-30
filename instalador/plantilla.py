@@ -28,7 +28,8 @@ def archivos(valores: dict[str, str], carpeta: Path = PLANTILLA,
     """[(ruta relativa, contenido)] de la plantilla, ya con los datos del curso.
 
     `reemplazos` cambia o agrega archivos: los que salen del cuestionario
-    (instalador/cuestionario.py), como configuracion.json.
+    (instalador/cuestionario.py), como configuracion.json o el correo de la
+    pregunta sin nota. También se les llenan las marcas.
     """
     reemplazos = dict(reemplazos or {})
     salida = []
@@ -36,13 +37,13 @@ def archivos(valores: dict[str, str], carpeta: Path = PLANTILLA,
         if not p.is_file() or "__pycache__" in p.parts or p.name.endswith((".pyc", ".tmp")):
             continue
         ruta = p.relative_to(carpeta).as_posix()
-        if ruta in reemplazos:
-            salida.append((ruta, reemplazos.pop(ruta)))
-            continue
-        datos = p.read_bytes()
-        if p.suffix.lower() in TEXTO:
-            # Mismo contenido desde Windows (CRLF al clonar) que desde Cloud Shell.
-            texto = datos.decode("utf-8").replace("\r\n", "\n")
-            datos = renderizar(texto, valores).encode("utf-8")
-        salida.append((ruta, datos))
-    return sorted(salida + list(reemplazos.items()))
+        salida.append((ruta, _llenar(ruta, reemplazos.pop(ruta) if ruta in reemplazos else p.read_bytes(), valores)))
+    return sorted(salida + [(ruta, _llenar(ruta, datos, valores)) for ruta, datos in reemplazos.items()])
+
+
+def _llenar(ruta: str, datos: bytes, valores: dict[str, str]) -> bytes:
+    if not ruta.lower().endswith(TEXTO):
+        return datos
+    # Mismo contenido desde Windows (CRLF al clonar) que desde Cloud Shell.
+    texto = datos.decode("utf-8").replace("\r\n", "\n")
+    return renderizar(texto, valores).encode("utf-8")

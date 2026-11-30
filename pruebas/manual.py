@@ -141,7 +141,7 @@ check("HTML: una página suelta, con título, índice y una sección por cada vi
       and pagina.count('<section id="s-') == len(visibles)
       and all(f'<a href="#{M.ancla(s)}">' in pagina for s in visibles))
 check("HTML: dice qué está encendido y no trae lo apagado",
-      "Tests semanales, Seguir el avance" in pagina and "Cómo funciona una tarea" not in pagina
+      "Tests por correo, Seguir el avance" in pagina and "Cómo funciona una tarea" not in pagina
       and "Grupos control y tratamiento" not in pagina)
 check("HTML: sin comentarios de mantención", "<!--" not in pagina)
 

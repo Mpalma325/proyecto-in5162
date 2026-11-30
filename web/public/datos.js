@@ -50,8 +50,10 @@ const DEFECTO = {
   MODELO: "gpt-5.4-mini", TEMPERATURA: "0.2", MAX_TOKENS: "3000",
   NOTA_MIN: "4.0", NOTA_MAX: "7.0", TAREA_DEFAULT: "T1",
   GRUPO_CONTROL_TRATAMIENTO: "true", GRUPO_SEED: "19", PRECIOS_API: "{}",
-  TUTORIA_AUTOMATICA: "true", MODULOS: "", NOMBRE_REMITENTE: "",
+  TUTORIA_AUTOMATICA: "true", TUTORIA_HORA: "18:00", MODULOS: "", NOMBRE_REMITENTE: "",
 };
+// Las horas que se pueden elegir para la tutoría automática: en punto, de 00:00 a 23:00.
+const HORAS_TUTORIA = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
 const MODELOS_CONOCIDOS = ["gpt-5.4-mini", "gpt-5.5", "gpt-5.4", "gpt-5.4-nano", "gpt-5-mini",
   "gpt-4o-mini", "gpt-4o"];
 
@@ -1122,6 +1124,11 @@ function vistaParametros() {
   const semilla = numero({ min: "0", max: "99999", step: "1", value: valor("GRUPO_SEED") });
   // Sin valor guardado está prendida (DEFECTO): solo "false" la apaga, igual que en el Worker.
   const tutoria = el("input", { type: "checkbox", checked: valor("TUTORIA_AUTOMATICA") !== "false" });
+  // Horas en punto, como las valida el Worker (el cron corre cada hora). Lo que no
+  // se entienda se muestra como las 18:00, que es lo que hace el Worker con ello.
+  const horaGuardada = HORAS_TUTORIA.includes(valor("TUTORIA_HORA")) ? valor("TUTORIA_HORA") : DEFECTO.TUTORIA_HORA;
+  const horaTutoria = el("select", { "aria-label": "Hora de la tutoría" },
+    HORAS_TUTORIA.map((h) => el("option", { value: h, selected: h === horaGuardada }, h)));
   // Lo mismo que acepta el Worker: va en el encabezado From. Los bordes se recortan al guardar.
   const remitente = el("input", { type: "text", value: valor("NOMBRE_REMITENTE"), size: 32, maxlength: "80",
     pattern: '[^<>"]*', placeholder: "Coordinación del curso", title: "Hasta 80 caracteres, sin < > ni comillas" });
@@ -1150,10 +1157,11 @@ function vistaParametros() {
       GRUPO_CONTROL_TRATAMIENTO: grupos.checked ? "true" : "false",
       GRUPO_SEED: String(Math.round(entre(semilla, 0, 99999))),
     }), "Guardado.", () => avisarGrupos()),
-    tutoria: formulario("Tutoría automática", "Cada día a las 18:00 (hora de Santiago) responde por correo las dudas "
-      + "que los alumnos mandaron sobre su corrección, en el semestre activo. Manda correos reales.", [
-      el("label", { class: "campo interruptor" }, tutoria, "Responder dudas todos los días a las 18:00"),
-    ], () => ({ TUTORIA_AUTOMATICA: tutoria.checked ? "true" : "false" }), "Guardado."),
+    tutoria: formulario("Tutoría automática", "Cada día, a la hora elegida (hora de Santiago), responde por correo las "
+      + "dudas que los alumnos mandaron sobre su corrección, en el semestre activo. Manda correos reales.", [
+      el("label", { class: "campo interruptor" }, tutoria, "Responder dudas todos los días"),
+      el("label", { class: "campo" }, "Hora", horaTutoria),
+    ], () => ({ TUTORIA_AUTOMATICA: tutoria.checked ? "true" : "false", TUTORIA_HORA: horaTutoria.value }), "Guardado."),
   };
   // Un interruptor encendido se ve aunque su módulo esté apagado, para poder
   // apagarlo. Al apagarlo la sección sigue a la vista hasta volver a la pestaña.

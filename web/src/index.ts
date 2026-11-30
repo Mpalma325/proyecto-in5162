@@ -105,6 +105,9 @@ const PARAMETROS: Record<string, (v: string) => boolean> = {
   // Si el cron responde las dudas todos los días (programado()). Sin valor, sí:
   // así siguió IN5162. instalar.py lo deja en "false" en los cursos nuevos.
   TUTORIA_AUTOMATICA: (v) => v === "true" || v === "false",
+  // A qué hora de Santiago corre esa tutoría: "18:00", en punto (el cron corre
+  // cada hora). Sin valor, a las 18:00. instalar.py la pone si se elige.
+  TUTORIA_HORA: (v) => horaEnPunto(v),
   // Qué se ve en el sitio. instalar.py lo llena con los usos del cuestionario.
   MODULOS: (v) => modulosValidos(v),
   // El nombre con que se ven los correos automáticos («Coordinación IN5162»).
@@ -460,7 +463,7 @@ async function pedirTrabajo(req: Request, env: Env, quien: string): Promise<Resp
 // Cloud Tasks acepta hasta 30 días. Un test se confirma al empezar el semestre
 // con su envío y su cierre a meses, así que uno más lejano que VENTANA_COLA_DIAS
 // queda "pendiente" en D1 sin avisarle al motor, marcado con EN_ESPERA en sus
-// argumentos, y el cron de cada día lo encola cuando su hora entra en la ventana
+// argumentos, y el cron (cada hora) lo encola cuando su hora entra en la ventana
 // (encolarLosQueEsperan). Cancelarlo es lo mismo antes o después de encolarlo:
 // el motor solo corre trabajos que siguen "pendiente".
 const PROGRAMAR_HASTA_DIAS = 200;
@@ -538,7 +541,7 @@ async function avisarOFallar(env: Env, id: string, avisar = avisarAlMotor): Prom
 }
 
 /**
- * Lo corre el cron, todos los días: le avisa al motor de los trabajos que
+ * Lo corre el cron, cada hora: le avisa al motor de los trabajos que
  * esperaban en D1 y cuya hora ya entró en la ventana de la cola. Cada uno se
  * toma con un UPDATE condicionado a que siga "pendiente" y con los mismos
  * argumentos: si el cron corre dos veces, o alguien lo canceló, no se avisa
@@ -594,15 +597,22 @@ async function avisarAlMotor(env: Env, id: string,
 }
 
 // Lo que corre solo, todos los días: responder las dudas sobre las correcciones,
-// de verdad (manda correos), en el semestre activo. El cron de wrangler.toml va
-// en UTC y Chile cambia de horario, así que se agenda a las dos horas posibles y
-// acá se deja pasar solo la que en Santiago son las 18. Se apaga con el
-// parámetro TUTORIA_AUTOMATICA = "false"; sin el parámetro, corre.
-const HORA_RESPONDER_DUDAS = 18;
+// de verdad (manda correos), en el semestre activo. El cron de wrangler.toml
+// corre cada hora (en UTC) y acá se deja pasar solo la hora de Santiago que dice
+// el parámetro TUTORIA_HORA; sin él, las 18:00. Así la hora se cambia desde la
+// página y el cambio de horario de Chile no la mueve (el día del cambio, una hora
+// de la noche pasa dos veces o ninguna). Se apaga con TUTORIA_AUTOMATICA =
+// "false"; sin el parámetro, corre.
+const HORA_RESPONDER_DUDAS = "18:00";
+
+/** "18:00": una hora en punto, como la guarda la página. */
+function horaEnPunto(v: string): boolean {
+  return /^([01]\d|2[0-3]):00$/.test(v);
+}
 
 async function programado(env: Env, cuando: number): Promise<void> {
-  // A las dos horas del cron: encolar es idempotente, y así una caída de una no lo atrasa un día.
-  // Si encolar falla (D1 o el motor caídos), la tutoría de las 18:00 igual corre.
+  // Cada hora: encolar es idempotente, y así una caída no atrasa un trabajo un día.
+  // Si encolar falla (D1 o el motor caídos), la tutoría igual corre.
   try {
     await encolarLosQueEsperan(env, cuando);
   } catch (e) {
@@ -611,13 +621,17 @@ async function programado(env: Env, cuando: number): Promise<void> {
   const hora = Number(new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Santiago", hour: "numeric", hourCycle: "h23",
   }).format(new Date(cuando)));
-  if (hora !== HORA_RESPONDER_DUDAS) return;
+  const elegida = await env.DB.prepare("SELECT valor FROM parametros WHERE clave = 'TUTORIA_HORA'")
+    .first<{ valor: string }>();
+  // Un valor que no se entiende (nadie lo guarda: lo valida PARAMETROS) cuenta como las 18:00.
+  const aLas = elegida && horaEnPunto(elegida.valor) ? elegida.valor : HORA_RESPONDER_DUDAS;
+  if (hora !== Number(aLas.slice(0, 2))) return;
   const tutoria = await env.DB.prepare("SELECT valor FROM parametros WHERE clave = 'TUTORIA_AUTOMATICA'")
     .first<{ valor: string }>();
   if (tutoria?.valor === "false") return;
   const activo = await env.DB.prepare("SELECT id FROM semestres WHERE activo = 1 LIMIT 1").first<{ id: string }>();
   if (!activo) return;
-  await crearTrabajo(env, activo.id, "tests.tutoria", { prueba: false }, `programado (${HORA_RESPONDER_DUDAS}:00)`);
+  await crearTrabajo(env, activo.id, "tests.tutoria", { prueba: false }, `programado (${aLas})`);
 }
 
 // Detener un trabajo. Si no empezó, queda "cancelado" y el motor ya no lo toma

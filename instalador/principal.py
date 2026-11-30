@@ -576,8 +576,10 @@ def _parametro_en_palabras(clave: str, valor: str) -> str:
     if clave == "NOMBRE_REMITENTE":
         return f"los correos automáticos llegan a nombre de «{valor}»"
     if clave == "TUTORIA_AUTOMATICA":
-        return ("tutoría automática encendida: responde a las 18:00" if si else
+        return ("tutoría automática encendida" if si else
                 f"tutoría automática apagada (se prende en {validar.PARAMETROS})")
+    if clave == "TUTORIA_HORA":
+        return f"la tutoría responde cada día a las {valor} (hora de Chile)"
     if clave == "GRUPO_CONTROL_TRATAMIENTO":
         return "dos grupos, control y tratamiento" if si else "un solo grupo: todos reciben la misma pregunta"
     if clave == "NOTA_MIN":
