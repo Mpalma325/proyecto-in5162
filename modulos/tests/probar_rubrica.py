@@ -18,7 +18,8 @@ La nota: cada nivel vale un puntaje (por defecto 0, 1, 2, 3 y 3: el nivel 4,
 correcta y completa, ya tiene el máximo; criterios.json puede cambiarlos en
 "puntajes"). Por pregunta se promedia en los criterios que van a la nota y que
 aplican a esa pregunta; el logro es el promedio de las preguntas, llevado a nota
-con la escala del semestre.
+con la escala del semestre. Es la misma cuenta de la corrección real con
+rúbrica (corregir_rubrica.py y correccion.py).
 """
 
 import argparse
@@ -26,172 +27,24 @@ import csv
 import json
 import sys
 from datetime import datetime
-from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from modulos import escala as _escala  # noqa: E402
-from modulos import ia  # noqa: E402
 from modulos.datos import reportes as _reportes  # noqa: E402
 
 from . import config  # noqa: E402
 from . import rubrica as R  # noqa: E402
+# Corregir con la rúbrica vive en corregir_rubrica.py, que usa también evaluar.
+from .corregir_rubrica import (PARCIAL, PUNTAJES, calificar, compacto, logro, mensaje,  # noqa: E402,F401
+                               originalidad, puntajes, rubricas_para, ruta_prompt, validar)
 
 N_DEFAULT = 10
-# Nivel -> puntaje. criterios.json puede traer los suyos en "puntajes".
-PUNTAJES = {"1": 0, "2": 1, "3": 2, "4": 3, "5": 3}
 SEMILLA_DEFAULT = 19
 COLUMNAS = ["Correo", "Nombre", "Grupo", "Test", "NotaAntes", "NotaRubrica", "Delta",
             "OriginalidadAntes", "OriginalidadRubrica", "Niveles", "Modelo",
             "TokensEntrada", "TokensSalida", "Respuesta", "Racionales"]
-
-# El alumno contesta todas las preguntas en un correo y cada llamada ve una.
-# Sin esto el modelo castiga el «contenido irrelevante», que es la otra respuesta.
-PARCIAL = (
-    "\n\nEVALUACIÓN PARCIAL: el test tenía {total} preguntas y el estudiante las "
-    "contestó en un mismo correo, casi siempre numeradas. Estas eran:\n{lista}\n"
-    "Evalúa solo su respuesta a la pregunta {numero}, la de <pregunta>, aunque no "
-    "repita el nombre del concepto. Ignora el resto, sin descontar por ello."
-)
-
-
-def ruta_prompt() -> Path:
-    propio = config.PROMPTS / "evaluar_rubrica.md"
-    return propio if propio.exists() else R.BASE / "evaluar_rubrica.md"
-
-
-def rubricas_para(instancia: int, grupo: str) -> list[tuple[str, dict]]:
-    """Las rúbricas guardadas de las preguntas que recibió ese grupo, en orden P1, P2, P3.
-    Levanta RubricaError si falta alguna."""
-    grupo = "Tratamiento" if grupo.strip().lower() == "tratamiento" else "Control"
-    items = R.preguntas_de(instancia)
-    guardadas = R.leer_rubricas(instancia)["rubricas"]
-    salida = []
-    for clave, item in sorted(items.items(), key=lambda kv: kv[0][-1]):
-        if grupo not in item["grupos"]:
-            continue
-        if clave not in guardadas:
-            raise R.RubricaError(f"{clave} de la instancia {instancia} no tiene rúbrica: "
-                                 f"genérala con python -m modulos.tests.rubrica {instancia}")
-        salida.append((clave, guardadas[clave]))
-    return salida
-
-
-def mensaje(criterios: dict, guardada: dict, respuesta: str, otras: list[str] | None = None,
-            numero: int = 1) -> str:
-    """El mensaje para corregir una pregunta. `otras`: todas las preguntas del
-    test en orden, cuando son varias; el alumno las contesta en un mismo correo."""
-    definicion = {c["id"]: c for c in criterios["criterios"]}
-    bloques = []
-    for c in R.aplicables(guardada):
-        d = definicion.get(c["id"], {})
-        niveles = "\n".join(f"Nivel {n}: {c['niveles'][n]}" for n in R.NIVELES)
-        bloques.append(f'<criterio id="{c["id"]}" nombre="{d.get("nombre", c["id"])}">\n'
-                       + (f"Definición: {d['descripcion']}\n" if d.get("descripcion") else "")
-                       + f"{niveles}\n</criterio>")
-    ref = guardada["referentes"]
-    referentes = (f"Núcleo: {ref['nucleo']}\n"
-                  "Elementos requeridos:\n" + "\n".join(f"- {e}" for e in ref["elementos_requeridos"])
-                  + f"\nRespuesta esperada: {ref['respuesta_canonica']}\n"
-                  f"Respuesta típica de un asistente de IA: {ref['respuesta_modal_ia']}")
-    return (
-        "Evalúa la respuesta del estudiante con la rúbrica.\n\n"
-        f"<pauta>\n{guardada.get('pauta') or '(sin pauta)'}\n</pauta>\n\n"
-        "<rubrica>\n" + "\n".join(bloques) + "\n</rubrica>\n\n"
-        f"<referentes>\n{referentes}\n</referentes>\n\n"
-        f"<pregunta>\n{guardada['pregunta']}\n</pregunta>\n\n"
-        f"<respuesta_del_estudiante>\n{respuesta.strip()}\n</respuesta_del_estudiante>\n\n"
-        "Evalúa cada criterio por separado. En cada racional: evidencia con cita, "
-        "«Corresponde al nivel N porque…» y qué faltaría para el nivel siguiente; "
-        "el N del racional es el nivel que asignas. Responde solo con el objeto JSON."
-        + (PARCIAL.format(numero=numero, total=len(otras),
-                          lista="\n".join(f"{i}. {q}" for i, q in enumerate(otras, 1)))
-           if otras and len(otras) > 1 else "")
-    )
-
-
-def validar(datos, ids: list[str]) -> tuple[dict | None, list[str]]:
-    """({id: {"nivel": int, "racional": str}}, problemas)."""
-    if not isinstance(datos, dict) or not isinstance(datos.get("criterios", datos.get("evaluaciones")), list):
-        return None, ["falta la lista de criterios"]
-    por_id = {}
-    for x in datos.get("criterios", datos.get("evaluaciones")):
-        if not isinstance(x, dict):
-            continue
-        cid = str(x.get("id") or x.get("dimension_id") or "").strip()
-        nivel = x.get("nivel", x.get("nivel_asignado"))
-        try:
-            nivel = int(nivel)
-        except (TypeError, ValueError):
-            nivel = None
-        por_id[cid] = {"nivel": nivel, "racional": str(x.get("racional", "")).strip()}
-    problemas = [f"falta el criterio {i}" for i in ids if i not in por_id]
-    problemas += [f"{i}: el nivel debe ser un entero de 1 a 5" for i in ids
-                  if i in por_id and por_id[i]["nivel"] not in (1, 2, 3, 4, 5)]
-    problemas += [f"{i}: falta el racional" for i in ids if i in por_id and len(por_id[i]["racional"]) < 20]
-    if problemas:
-        return None, problemas
-    return {i: por_id[i] for i in ids}, []
-
-
-def calificar(criterios: dict, guardada: dict, respuesta: str, otras: list[str] | None,
-              numero: int, plantilla: str) -> tuple[dict, dict]:
-    """Los niveles de una respuesta en una pregunta, y el consumo. Dos intentos.
-    Los criterios que no aplican a la pregunta no se piden ni vuelven."""
-    ids = [c["id"] for c in R.aplicables(guardada)]
-    user = mensaje(criterios, guardada, respuesta, otras, numero)
-    problemas: list[str] = []
-    gasto = {"modelo": "", "entrada": 0, "salida": 0}
-    for intento in (1, 2):
-        texto = user if intento == 1 else user + R.REVISION.format(motivo="; ".join(problemas))
-        r = ia.completar(plantilla, texto, json_mode=True, max_tokens=R.MAX_TOKENS)
-        gasto["modelo"] = r.meta.get("modelo") or gasto["modelo"]
-        gasto["entrada"] += r.meta.get("prompt_tokens") or 0
-        gasto["salida"] += r.meta.get("completion_tokens") or 0
-        try:
-            niveles, problemas = validar(json.loads(r.texto), ids)
-        except json.JSONDecodeError:
-            niveles, problemas = None, ["la respuesta no es JSON válido"]
-        if niveles is not None:
-            return niveles, gasto
-    raise R.RubricaError("El modelo no devolvió una evaluación válida: " + "; ".join(problemas))
-
-
-def puntajes(criterios: dict) -> dict[int, Fraction]:
-    """Lo que vale cada nivel, de 0 a 1. Por defecto el nivel 4 (correcta y
-    completa) ya vale el máximo, como la respuesta completa en la pauta."""
-    crudo = criterios.get("puntajes") or PUNTAJES
-    tope = max(crudo.values())
-    return {int(n): Fraction(v) / tope for n, v in crudo.items()}
-
-
-def logro(por_pregunta: list[dict], criterios: dict) -> Fraction | None:
-    """Promedio, entre preguntas, del promedio de lo que vale cada nivel en los criterios que van a la nota."""
-    en_nota = {c["id"] for c in criterios["criterios"] if c.get("en_nota", True)}
-    vale = puntajes(criterios)
-    valores = []
-    for niveles in por_pregunta:
-        usados = [vale[v["nivel"]] for cid, v in niveles.items() if cid in en_nota]
-        if not usados:
-            return None
-        valores.append(sum(usados) / len(usados))
-    return sum(valores) / len(valores) if valores else None
-
-
-def originalidad(por_pregunta: list[dict]) -> int | None:
-    """El nivel medio de originalidad, si la rúbrica tiene ese criterio."""
-    niveles = [n["originalidad"]["nivel"] for n in por_pregunta if "originalidad" in n]
-    return round(sum(niveles) / len(niveles)) if niveles else None
-
-
-def compacto(claves: list[str], por_pregunta: list[dict], ids: list[str] | None = None) -> str:
-    """«P1 3/4/2/2 · P2 4/–/3/2»: los niveles en el orden de los criterios; «–» si
-    el criterio no aplica a esa pregunta."""
-    def fila(n: dict) -> str:
-        orden = ids or list(n)
-        return "/".join(str(n[i]["nivel"]) if i in n else "–" for i in orden)
-    return " · ".join(f"{c.split()[-1]} {fila(n)}" for c, n in zip(claves, por_pregunta))
 
 
 def main(argv: list[str] | None = None) -> int:

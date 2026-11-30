@@ -14,6 +14,7 @@ from .respuestas import criterio as _criterio_respuestas
 from modulos.progreso import avanzar
 from modulos.semestre import configuracion as _configuracion
 from . import decisiones as _decisiones
+from . import corregir_rubrica as _corregir_rubrica
 
 
 # La lectura de la corrección vive en correccion.py (JSON nuevo o HTML viejo);
@@ -153,6 +154,25 @@ def _modo_de_la_corrida(info: SemanaInfo, sin_modelo: bool) -> str:
     return _configuracion.REVISAR if sin_modelo else modo
 
 
+def _corregir(plan, grupo: str, grupo_info, respuesta: str) -> tuple[str, list[str], str]:
+    """La corrección del modelo: con la rúbrica si el plan la usa, si no con la pauta.
+
+    Devuelve (texto, el método para el Detalle, aviso). Si la rúbrica no da una
+    evaluación válida en sus dos intentos, esa respuesta se corrige con la
+    pauta y el aviso lo dice: nadie queda sin corregir, y la corrección espera
+    la revisión para que el docente vea el cambio de método.
+    """
+    if plan is not None and plan.con_rubrica:
+        try:
+            return plan.corregir(grupo, respuesta), plan.detalle, ""
+        except _corregir_rubrica.RubricaError as e:
+            texto = evaluar_respuesta(grupo_info.preguntas, grupo_info.pautas, respuesta)
+            return (texto, [f"metodo={_configuracion.PAUTA}"],
+                    f"La rúbrica no dio una evaluación válida ({e}): se corrigió con la pauta.")
+    texto = evaluar_respuesta(grupo_info.preguntas, grupo_info.pautas, respuesta)
+    return texto, plan.detalle if plan is not None else [], ""
+
+
 def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
          sin_modelo: bool = False, por: str = "") -> None:
     """Corrige las respuestas de una instancia.
@@ -174,6 +194,10 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
           + (" Corrección a mano: no se llama al modelo." if sin_modelo else ""))
     _anunciar_semestre()
     for aviso in avisos_preguntas:
+        print(aviso)
+    # Con la pauta o, si configuracion.json lo pide y están aprobadas, con las rúbricas.
+    plan = None if sin_modelo else _corregir_rubrica.preparar(semana, prueba=dry_run)
+    for aviso in plan.avisos if plan else []:
         print(aviso)
     if info.borrador and not dry_run:
         print(f"✗ {info.nombre} está en borrador: no se envió, no hay nada que evaluar.")
@@ -321,12 +345,13 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
             continue
 
         leida = None
+        metodo, aviso_metodo = [], ""
         if sin_modelo:
             html_eval, nota, originalidad, meta = "", "", "", {}
             modelo = f"{_decisiones.DOCENTE}{por or 'desconocido'}"
         else:
             try:
-                html_eval = evaluar_respuesta(grupo_info.preguntas, grupo_info.pautas, respuesta_alumno)
+                html_eval, metodo, aviso_metodo = _corregir(plan, grupo, grupo_info, respuesta_alumno)
             except Exception as e:
                 fallidos += 1
                 print(f"✗ {nombre}: error GPT: {e}")
@@ -343,8 +368,8 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
         # Un puntaje fuera de la rúbrica deja la corrección sin nota: no sale
         # sola aunque la instancia esté en automático, espera la revisión.
         problemas = (leida or {}).get("problemas") or []
-        avisos = problemas + ((leida or {}).get("avisos") or [])
-        modo_alumno = _configuracion.REVISAR if problemas else modo
+        avisos = problemas + ((leida or {}).get("avisos") or []) + ([aviso_metodo] if aviso_metodo else [])
+        modo_alumno = _configuracion.REVISAR if problemas or aviso_metodo else modo
 
         # La corrección queda registrada antes de mandar nada: la API ya se
         # gastó, y si el envío falla la corrida siguiente la manda sin volver
@@ -356,7 +381,7 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
             "Nota": nota, "Originalidad": originalidad,
             "Puntajes": (leida or {}).get("puntajes", ""),
             "EvaluacionIA": html_eval,
-            "Detalle": "; ".join([f"modo={modo_alumno}", *avisos]),
+            "Detalle": "; ".join([f"modo={modo_alumno}", *metodo, *avisos]),
         }
         logro = (leida or {}).get("logro", "")
         try:
@@ -384,8 +409,8 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
 
         for aviso in avisos:
             print(f"  ⚠ {nombre}: {aviso}")
-        if automatico and problemas:
-            print(f"⋯ {nombre}: corregido sin nota; queda por revisar en Tests › Revisar")
+        if automatico and modo_alumno != _configuracion.AUTO:
+            print(f"⋯ {nombre}: corregido{' sin nota' if problemas else ''}; queda por revisar en Tests › Revisar")
         elif automatico:
             id_feedback = _feedback.enviar_una(info, _c, nombre, correccion, None, plantilla,
                                                in_reply_to=corr.get("in_reply_to") or None,

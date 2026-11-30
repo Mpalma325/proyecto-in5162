@@ -12,6 +12,11 @@ La configuración de un semestre: `configuracion.json`, en su raíz.
   (el puntaje de cada pregunta, el total y la NOTA FINAL), `puntajes` (sin el
   total ni la nota) o `nada` (solo los comentarios). La nota se calcula y se
   registra igual; esto decide solo el correo (modulos/tests/correccion.py).
+- `correccion` (opcional): con qué se corrige Tests, `pauta` (lo de siempre)
+  o `rubrica` (las rúbricas aprobadas de cada pregunta,
+  modulos/tests/corregir_rubrica.py). Ausente, `pauta`. Con `rubrica`, una
+  instancia cuyas rúbricas no están todas aprobadas y al día se corrige con
+  la pauta y el trabajo dice qué falta.
 - `horario` (opcional): con qué Envío y Cierre parte una instancia nueva de
   Tests, por ejemplo `{"envio": {"dia": "viernes", "hora": "12:00"},
   "cierre": {"dia": "lunes", "hora": "10:15"}}`. Lo usa solo la página
@@ -32,6 +37,9 @@ AUTO = "auto"
 REVISAR = "revisar"
 MODOS = (AUTO, REVISAR)
 MUESTRAS = ("nota", "puntajes", "nada")
+PAUTA = "pauta"
+RUBRICA = "rubrica"
+CORRECCIONES = (PAUTA, RUBRICA)
 
 
 def leer(semestre_id: str | None = None) -> dict | None:
@@ -106,6 +114,20 @@ def correo_muestra(semestre_id: str | None = None) -> str:
     datos = leer(semestre_id) or {}
     valor = str(datos.get("correo_muestra") or "nota").strip().lower()
     return valor if valor in MUESTRAS else "nota"
+
+
+def correccion(semestre_id: str | None = None) -> str:
+    """Con qué se corrige Tests: `pauta` o `rubrica`.
+
+    Sin archivo o sin la clave, `pauta`. Un valor que no se entiende también:
+    con la pauta nadie queda sin corregir.
+    """
+    datos = leer(semestre_id) or {}
+    valor = str(datos.get("correccion") or PAUTA).strip().lower()
+    if valor not in CORRECCIONES:
+        print(f"⚠ {ARCHIVO}: correccion «{valor}» no se entiende (pauta o rubrica): se corrige con la pauta.")
+        return PAUTA
+    return valor
 
 
 def describir(modo: str) -> str:

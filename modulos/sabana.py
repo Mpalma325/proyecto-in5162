@@ -35,7 +35,7 @@ COLUMNAS = [
     "AjusteManual", "MotivoAjuste",
     # La revisión docente (fase 3): qué propuso quién corrigió, qué salió y quién lo revisó.
     "Logro", "NotaEnviada", "Editada", "RevisadoPor", "CorregidoPor", "ModoRevision",
-    "FechaFeedback", "Descartada",
+    "MetodoCorreccion", "NivelesRubrica", "FechaFeedback", "Descartada",
     # La escala de notas (fase 4): con qué escala se calculó la Nota vigente y si
     # la dejó así un cambio de escala (evento recalculo).
     "EscalaNota", "Recalculada",
@@ -164,6 +164,7 @@ def _revision(flujo: str, correccion: dict, evaluacion: dict, descarte: dict) ->
         salida["CorregidoPor"] = modelo.partition(":")[2] if modelo.startswith("docente:") else "modelo"
         modo = re.search(r"modo=(\w+)", correccion.get("Detalle") or "")
         salida["ModoRevision"] = modo.group(1) if modo else ""
+        salida.update(_metodo(correccion))
     if flujo == datos.TESTS and evaluacion:
         # En Tests, `evaluacion` es el feedback que salió: su nota y su fecha.
         salida["NotaEnviada"] = evaluacion.get("Nota", "")
@@ -172,6 +173,18 @@ def _revision(flujo: str, correccion: dict, evaluacion: dict, descarte: dict) ->
         # ajuste posterior no cuenta aquí: va en AjusteManual.
         salida["Editada"] = "sí" if revisado and ";" in detalle else "no"
     return salida
+
+
+def _metodo(correccion: dict) -> dict:
+    """Con qué se corrigió (pauta o rubrica) y, con rúbrica, los niveles que
+    propuso el modelo por pregunta («P1 4/–/3/2 · P2 …»; – si no aplica). Si
+    el docente cambió niveles, el antes y el después van en el Detalle del
+    feedback."""
+    from modulos.tests import correccion as _correccion
+    texto = correccion.get("EvaluacionIA") or ""
+    if (_correccion.datos_json(texto) or {}).get("metodo") != _correccion.RUBRICA:
+        return {"MetodoCorreccion": "pauta"}
+    return {"MetodoCorreccion": "rubrica", "NivelesRubrica": _correccion.niveles_compactos(_correccion.leer(texto))}
 
 
 def _escala_nota(nota_por: dict) -> dict:

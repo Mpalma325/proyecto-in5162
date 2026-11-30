@@ -1,10 +1,11 @@
 // La corrección de un test en la página: la gemela de modulos/tests/correccion.py.
 //
-// Lee la corrección del modelo (JSON nuevo o HTML viejo), valida los puntajes
-// contra la rúbrica, calcula logro y nota con la escala del semestre y arma el
-// bloque del correo según correo_muestra (nota, puntajes o nada). La pestaña
-// Revisar la usa para la vista previa y para recalcular la nota cuando el
-// docente cambia un puntaje. pruebas/correccion.py compara las dos.
+// Lee la corrección del modelo (JSON nuevo, HTML viejo o JSON con rúbrica),
+// valida los puntajes (o los niveles) y calcula logro y nota con la escala del
+// semestre y arma el bloque del correo según correo_muestra (nota, puntajes o
+// nada). La pestaña Revisar la usa para la vista previa y para recalcular la
+// nota cuando el docente cambia un puntaje o un nivel. pruebas/correccion.py
+// compara las dos.
 //
 // Sin dependencias de la página (solo escala.js), para probarla en Node.
 
@@ -53,7 +54,8 @@ export function notaDeHtml(html) {
  */
 export function originalidadDeHtml(html) {
   const texto = normalizarHtml(html).replace(/<[^>]*>/g, "\n");
-  const m = texto.match(/^\s*ORIGINALIDAD\s*:\s*([^\n]+)/im);
+  // Primero la etiqueta en mayúsculas: no la tapa un criterio llamado «Originalidad: …».
+  const m = texto.match(/^\s*ORIGINALIDAD\s*:\s*([^\n]+)/m) || texto.match(/^\s*ORIGINALIDAD\s*:\s*([^\n]+)/im);
   if (!m) return "";
   let valor = m[1].trim();
   for (const sep of [".", "\n", "|", "<"]) if (valor.includes(sep)) valor = valor.split(sep)[0].trim();
@@ -156,6 +158,7 @@ export function leer(texto, escala = E.POR_DEFECTO, nPreguntas = null) {
       html: crudo, puntajes: "", logro: l ? E.textoLogro(l) : "", nota, problemas: [], avisos: [],
     };
   }
+  if (datos.metodo === RUBRICA) return leerRubrica(datos, escala, nPreguntas);
   const preguntas = (datos.preguntas || []).map((p, i) => {
     const q = p && typeof p === "object" && !Array.isArray(p) ? p : {};
     return {
@@ -173,6 +176,7 @@ export function leer(texto, escala = E.POR_DEFECTO, nPreguntas = null) {
 
 /** Valida los puntajes de una corrección nueva y calcula logro y nota (correccion.calcular). */
 export function calcular(c0, escala = E.POR_DEFECTO, nPreguntas = null) {
+  if (c0.metodo === RUBRICA) return calcularRubrica(c0, escala, nPreguntas);
   const c = { ...c0, preguntas: c0.preguntas.map((p) => ({ ...p })), problemas: [], avisos: [] };
   if (c.formato !== JSON_) return c;
   const puntajes = [];
@@ -185,6 +189,14 @@ export function calcular(c0, escala = E.POR_DEFECTO, nPreguntas = null) {
     }
     puntajes.push(f);
   }
+  avisarBloques(c, nPreguntas);
+  if (c.problemas.length) return Object.assign(c, { puntajes: "", logro: "", nota: "" });
+  const l = E.logroDe(escala, puntajes);
+  return Object.assign(c, { puntajes: puntajes.map(punto).join(";"), logro: E.textoLogro(l), nota: E.nota(escala, l) });
+}
+
+/** Sin preguntas es un problema; menos o más bloques que preguntas, un aviso (correccion._avisar_bloques). */
+function avisarBloques(c, nPreguntas) {
   if (!c.preguntas.length) c.problemas.push("La corrección no trae preguntas.");
   const n = c.preguntas.length;
   if (nPreguntas && n && n !== nPreguntas) {
@@ -195,15 +207,136 @@ export function calcular(c0, escala = E.POR_DEFECTO, nPreguntas = null) {
       c.avisos.push(`La IA devolvió ${n} bloques para ${plural(nPreguntas, "pregunta", "preguntas")}.`);
     }
   }
-  if (c.problemas.length) return Object.assign(c, { puntajes: "", logro: "", nota: "" });
-  const l = E.logroDe(escala, puntajes);
-  return Object.assign(c, { puntajes: puntajes.map(punto).join(";"), logro: E.textoLogro(l), nota: E.nota(escala, l) });
 }
+
+// ---------------------------------------------------------------- con rúbrica
+
+export const RUBRICA = "rubrica";
+/** Lo que vale cada nivel antes de llevarlo de 0 a 1 (correccion.VALORES_NIVEL). */
+export const VALORES_NIVEL = Object.freeze({ 1: 0, 2: 1, 3: 2, 4: 3, 5: 3 });
+export const NIVELES = [1, 2, 3, 4, 5];
+const CRITERIO_ORIGINALIDAD = "originalidad";
+
+/** El nivel como entero de 1 a 5, o null si no lo es (correccion.leer_nivel). */
+export function leerNivel(valor) {
+  if (typeof valor === "number") return Number.isInteger(valor) && valor >= 1 && valor <= 5 ? valor : null;
+  if (typeof valor === "string" && /^\s*[1-5]\s*$/.test(valor)) return Number(valor.trim());
+  return null;
+}
+
+function valoresLeidos(crudo) {
+  if (!crudo || typeof crudo !== "object" || Array.isArray(crudo)) return null;
+  const salida = {};
+  for (const n of NIVELES) {
+    const v = crudo[String(n)];
+    if (typeof v === "number" ? !Number.isFinite(v) : typeof v !== "string") return null;
+    const texto = typeof v === "string" ? v.trim() : String(v);
+    if (!NUMERO.test(texto)) return null;
+    salida[n] = E.fraccion(texto);
+  }
+  return NIVELES.some((n) => E.comparar(salida[n], E.fr(0n)) > 0) ? salida : null;
+}
+
+/** Lo que vale cada nivel, de 0 a 1: su número sobre el mayor (correccion.valores_nivel). */
+export function valoresNivel(crudo) {
+  const valores = valoresLeidos(crudo) || valoresLeidos(VALORES_NIVEL);
+  const tope = NIVELES.map((n) => valores[n]).reduce((a, b) => (E.comparar(a, b) >= 0 ? a : b));
+  return Object.fromEntries(NIVELES.map((n) => [n, E.entre(valores[n], tope)]));
+}
+
+/** El nivel medio de originalidad (suma / cuantos) como Baja, Media o Alta (correccion.originalidad_de_nivel). */
+export function originalidadDeNivel(suma, cuantos) {
+  if (2 * suma < 5 * cuantos) return "Baja";
+  if (2 * suma < 7 * cuantos) return "Media";
+  return "Alta";
+}
+
+function originalidadRubrica(preguntas) {
+  const niveles = preguntas.flatMap((p) => p.criterios
+    .filter((x) => x.id === CRITERIO_ORIGINALIDAD && x.aplica).map((x) => leerNivel(x.nivel)))
+    .filter((n) => n !== null);
+  return niveles.length ? originalidadDeNivel(niveles.reduce((a, b) => a + b, 0), niveles.length) : "";
+}
+
+/** Un puntaje sin redondear: 2 → "2"; 5/2 → "2.5"; 7/3 → "7/3" (correccion._exacto). */
+function exacto(f) {
+  let resto = f.d;
+  for (const primo of [2n, 5n]) while (resto % primo === 0n) resto /= primo;
+  if (resto !== 1n) return `${f.n}/${f.d}`;
+  if (f.d === 1n) return String(f.n);
+  let cifras = 0;
+  while ((10n ** BigInt(cifras)) % f.d !== 0n) cifras++;
+  const texto = String(f.n * (10n ** BigInt(cifras) / f.d)).padStart(cifras + 1, "0");
+  return `${texto.slice(0, -cifras)}.${texto.slice(-cifras)}`.replace(/0+$/, "").replace(/\.$/, "");
+}
+
+const copiarRubrica = (c) => ({ ...c, preguntas: c.preguntas.map((p) => ({ ...p, criterios: p.criterios.map((x) => ({ ...x })) })) });
+const esObjeto = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
+
+function leerRubrica(datos, escala, nPreguntas) {
+  const preguntas = (datos.preguntas || []).map((p0, i) => {
+    const p = esObjeto(p0) ? p0 : {};
+    const criterios = (Array.isArray(p.criterios) ? p.criterios : []).map((x0) => {
+      const x = esObjeto(x0) ? x0 : {};
+      const id = textoDe(x.id);
+      const aplica = x.aplica !== false;
+      return {
+        id, nombre: textoDe(x.nombre) || id, en_nota: x.en_nota !== false, aplica,
+        nivel: aplica ? escalar(x.nivel) : "",
+        racional: aplica ? textoDe(x.racional) : "", motivo: aplica ? "" : textoDe(x.motivo),
+      };
+    });
+    return { rotulo: textoDe(p.rotulo) || `P${i + 1}`, respuesta: "", puntaje: "", justificacion: "", criterios };
+  });
+  return calcular({
+    formato: JSON_, metodo: RUBRICA, preguntas, valores: esObjeto(datos.valores) ? datos.valores : { ...VALORES_NIVEL },
+    originalidad: originalidadRubrica(preguntas) || textoDe(datos.originalidad),
+    justificacion_originalidad: textoDe(datos.justificacion_originalidad),
+    retroalimentacion: textoDe(datos.retroalimentacion),
+    html: "", puntajes: "", logro: "", nota: "", problemas: [], avisos: [],
+  }, escala, nPreguntas);
+}
+
+function calcularRubrica(c0, escala, nPreguntas) {
+  const c = { ...copiarRubrica(c0), problemas: [], avisos: [] };
+  const vale = valoresNivel(c.valores);
+  const maximo = E.fraccion(escala.puntaje_maximo_pregunta);
+  const logros = [];
+  for (const p of c.preguntas) {
+    const usados = [];
+    let malos = false;
+    for (const x of p.criterios) {
+      if (!x.aplica) continue;
+      const n = leerNivel(x.nivel);
+      if (n === null) {
+        malos = true;
+        c.problemas.push(`${p.rotulo}: el nivel «${textoValor(x.nivel)}» de ${x.nombre} no es un entero de 1 a 5.`);
+        continue;
+      }
+      x.nivel = n;
+      if (x.en_nota) usados.push(vale[n]);
+    }
+    if (!usados.length && !malos) c.problemas.push(`${p.rotulo}: ningún criterio que aplica va a la nota.`);
+    const l = usados.length && !malos ? E.entre(usados.reduce(E.suma, E.fr(0n)), E.fr(BigInt(usados.length))) : null;
+    p.puntaje = l ? exacto(E.por(l, maximo)) : "";
+    logros.push(l);
+  }
+  avisarBloques(c, nPreguntas);
+  if (c.problemas.length) return Object.assign(c, { puntajes: "", logro: "", nota: "" });
+  const l = E.entre(logros.reduce(E.suma, E.fr(0n)), E.fr(BigInt(logros.length)));
+  return Object.assign(c, { puntajes: c.preguntas.map((p) => p.puntaje).join(";"), logro: E.textoLogro(l),
+    nota: E.nota(escala, l) });
+}
+
+/** «P1 4/–/3/2 · P2 3/3/3/2»: el nivel de cada criterio; «–» si no aplica (correccion.niveles_compactos). */
+export const nivelesCompactos = (c) => c.preguntas
+  .map((p) => `${p.rotulo} ${p.criterios.map((x) => (x.aplica ? textoValor(x.nivel) : "–")).join("/")}`).join(" · ");
 
 // ---------------------------------------------------------------- decisiones del docente
 
 /** La corrección nueva con lo que el docente cambió en Revisar, y la lista de cambios (correccion.aplicar). */
 export function aplicar(c, decision, escala = E.POR_DEFECTO) {
+  if (c.metodo === RUBRICA) return aplicarRubrica(c, decision, escala);
   const d = decision || {};
   let nueva = { ...c, preguntas: c.preguntas.map((p) => ({ ...p })) };
   const cambios = [];
@@ -229,6 +362,43 @@ export function aplicar(c, decision, escala = E.POR_DEFECTO) {
   nueva = calcular(nueva, escala);
   const despues = nueva.preguntas.map((p) => textoValor(p.puntaje)).join(";");
   if (despues !== antes) cambios.unshift(`puntajes ${antes} → ${despues}`);
+  return { correccion: nueva, cambios };
+}
+
+/** [criterio, valor] de lo que la decisión trae para los criterios que aplican (correccion._por_criterio). */
+function porCriterio(lista, preguntas) {
+  if (!Array.isArray(lista)) return [];
+  return preguntas.slice(0, lista.length).flatMap((p, i) => (esObjeto(lista[i])
+    ? p.criterios.filter((x) => x.aplica && Object.hasOwn(lista[i], x.id)).map((x) => [x, lista[i][x.id]])
+    : []));
+}
+
+/** Con rúbrica, la decisión trae `niveles` y `racionales`: por pregunta, {id del criterio: valor}. */
+function aplicarRubrica(c, decision, escala) {
+  const d = decision || {};
+  let nueva = copiarRubrica(c);
+  const cambios = [];
+  const antes = nivelesCompactos(c);
+  for (const [x, v] of porCriterio(d.niveles, nueva.preguntas)) if (v !== null && v !== undefined && v !== "") x.nivel = v;
+  let tocados = false;
+  for (const [x, v] of porCriterio(d.racionales, nueva.preguntas)) {
+    if (typeof v !== "string") continue;
+    tocados = tocados || v.trim() !== x.racional;
+    x.racional = v.trim();
+  }
+  if (tocados) cambios.push("racionales");
+  // La originalidad la elige el docente o sale de los niveles (que pudo cambiar).
+  if (typeof d.originalidad === "string" && d.originalidad.trim()) nueva.originalidad = d.originalidad.trim();
+  else nueva.originalidad = originalidadRubrica(nueva.preguntas) || c.originalidad;
+  if (nueva.originalidad !== c.originalidad) cambios.push(`originalidad ${c.originalidad || "—"} → ${nueva.originalidad}`);
+  const r = d.retroalimentacion;
+  if (typeof r === "string" && r.trim() && r.trim() !== (c.retroalimentacion || "")) {
+    cambios.push("retroalimentación");
+    nueva.retroalimentacion = r.trim();
+  }
+  nueva = calcular(nueva, escala);
+  const despues = nivelesCompactos(nueva);
+  if (despues !== antes) cambios.unshift(`niveles ${antes} → ${despues}`);
   return { correccion: nueva, cambios };
 }
 
@@ -267,6 +437,7 @@ function total(c, escala) {
 /** El bloque que va en {EVALUACION} del correo (correccion.armar_html). */
 export function armarHtml(c, muestra = NOTA, escala = E.POR_DEFECTO) {
   if (c.formato !== JSON_) return muestra === NOTA ? c.html : quitarNumeros(c.html, muestra);
+  if (c.metodo === RUBRICA) return armarRubrica(c, muestra);
   const varias = c.preguntas.length > 1;
   const partes = ["<p><strong>EVALUACIÓN SEGÚN PAUTA</strong></p>"];
   for (const p of c.preguntas) {
@@ -282,17 +453,68 @@ export function armarHtml(c, muestra = NOTA, escala = E.POR_DEFECTO) {
     lineas.push(`<b>NOTA FINAL:</b> ${c.nota}`);
     partes.push(`<p>${lineas.join("<br>\n")}</p>`);
   }
+  return [...partes, ...cierreHtml(c)].join("\n");
+}
+
+/** Originalidad, su justificación y la retroalimentación, al final del bloque. */
+function cierreHtml(c) {
+  const partes = [];
   if (c.originalidad) partes.push(`<p><b>ORIGINALIDAD:</b> ${esc(c.originalidad)}</p>`);
   if (c.justificacion_originalidad) {
     partes.push(`<p><b>JUSTIFICACIÓN ORIGINALIDAD:</b> ${conSaltos(c.justificacion_originalidad)}</p>`);
   }
   if (c.retroalimentacion) partes.push(`<p><b>RETROALIMENTACIÓN:</b><br>\n${conSaltos(c.retroalimentacion)}</p>`);
-  return partes.join("\n");
+  return partes;
 }
 
-/** La corrección para el equipo docente, siempre con puntajes y NOTA FINAL (correccion.texto_docente). */
+/** Por pregunta, cada criterio que aplica: nombre, nivel (salvo con `nada`) y racional (correccion._armar_rubrica). */
+function armarRubrica(c, muestra) {
+  const varias = c.preguntas.length > 1;
+  const partes = ["<p><strong>EVALUACIÓN SEGÚN RÚBRICA</strong></p>"];
+  for (const p of c.preguntas) {
+    if (varias) partes.push(`<p><u>${esc(rotulo(p))}</u></p>`);
+    for (const x of p.criterios) {
+      if (!x.aplica) continue;
+      const lineas = [`<b>${esc(x.nombre)}</b>${muestra !== NADA ? ` · nivel ${esc(textoValor(x.nivel))} de 5` : ""}`];
+      if (x.racional) lineas.push(conSaltos(x.racional));
+      partes.push(`<p>${lineas.join("<br>\n")}</p>`);
+    }
+  }
+  partes.push("<hr>");
+  if (muestra === NOTA && c.nota) partes.push(`<p><b>NOTA FINAL:</b> ${c.nota}</p>`);
+  return [...partes, ...cierreHtml(c)].join("\n");
+}
+
+function textoDocenteRubrica(c) {
+  const lineas = ["EVALUACIÓN SEGÚN RÚBRICA"];
+  for (const p of c.preguntas) {
+    lineas.push("", rotulo(p));
+    for (const x of p.criterios) {
+      if (!x.aplica) {
+        lineas.push(`${x.nombre} — no aplica${x.motivo ? `: ${x.motivo}` : ""}`);
+        continue;
+      }
+      lineas.push(`${x.nombre} — nivel ${textoValor(x.nivel)} de 5`);
+      if (x.racional) lineas.push(x.racional);
+    }
+  }
+  lineas.push("");
+  return lineas;
+}
+
+function cierreDocente(c) {
+  const lineas = [`NOTA FINAL: ${c.nota || "sin nota"}`];
+  if (c.originalidad) lineas.push(`ORIGINALIDAD: ${c.originalidad}`);
+  if (c.justificacion_originalidad) lineas.push(`JUSTIFICACIÓN ORIGINALIDAD: ${c.justificacion_originalidad}`);
+  if (c.retroalimentacion) lineas.push(`RETROALIMENTACIÓN: ${c.retroalimentacion}`);
+  for (const a of [...c.problemas, ...c.avisos]) lineas.push(`AVISO: ${a}`);
+  return lineas;
+}
+
+/** La corrección para el equipo docente, siempre con puntajes (o niveles) y NOTA FINAL (correccion.texto_docente). */
 export function textoDocente(c, escala = E.POR_DEFECTO) {
   if (c.formato !== JSON_) return normalizarHtml(c.html);
+  if (c.metodo === RUBRICA) return [...textoDocenteRubrica(c), ...cierreDocente(c)].join("\n");
   const lineas = ["EVALUACIÓN SEGÚN PAUTA"];
   for (const p of c.preguntas) {
     lineas.push("", rotulo(p));
@@ -302,12 +524,7 @@ export function textoDocente(c, escala = E.POR_DEFECTO) {
   }
   lineas.push("");
   if (c.nota && c.preguntas.length > 1) lineas.push(`PUNTAJE TOTAL: ${total(c, escala)}`);
-  lineas.push(`NOTA FINAL: ${c.nota || "sin nota"}`);
-  if (c.originalidad) lineas.push(`ORIGINALIDAD: ${c.originalidad}`);
-  if (c.justificacion_originalidad) lineas.push(`JUSTIFICACIÓN ORIGINALIDAD: ${c.justificacion_originalidad}`);
-  if (c.retroalimentacion) lineas.push(`RETROALIMENTACIÓN: ${c.retroalimentacion}`);
-  for (const a of [...c.problemas, ...c.avisos]) lineas.push(`AVISO: ${a}`);
-  return lineas.join("\n");
+  return [...lineas, ...cierreDocente(c)].join("\n");
 }
 
 /** Si el prompt de corrección pide la salida en JSON con «"puntaje"» (correccion.pide_json). */
