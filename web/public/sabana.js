@@ -49,7 +49,7 @@ export const DESCRIPCION = {
   FechaEvaluacion: "Cuándo se corrigió",
   Nota: "Nota vigente, con los ajustes a mano",
   NotaTexto: "La nota tal como quedó escrita",
-  NotaDelModelo: "Nota que propuso quien corrigió (la IA, o el docente si corrigió a mano), antes de la revisión y de los ajustes",
+  NotaDelModelo: "Nota propuesta al corregir (IA, o docente a mano), antes de revisión y ajustes",
   Originalidad: "Originalidad que asignó la IA",
   Modelo: "Modelo de IA que corrigió",
   Versiones: "Versiones del prompt, la pauta y la plantilla con que se corrigió",
@@ -66,13 +66,13 @@ export const DESCRIPCION = {
   CorregidoPor: "Quién corrigió: modelo, o el correo del docente si la corrigió a mano",
   ModoRevision: "Con qué modo se corrigió: auto (sale sola) o revisar (espera al docente)",
   MetodoCorreccion: "Con qué corrigió el modelo: pauta o rubrica",
-  NivelesRubrica: "Con rúbrica, el nivel de 1 a 5 que puso el modelo a cada criterio, por pregunta: P1 4/–/3/2 "
-    + "(– si el criterio no aplica). Los cambios del docente van en el detalle del feedback",
+  NivelesRubrica: "Con rúbrica, nivel de 1 a 5 del modelo por criterio y pregunta: P1 4/–/3/2 (– no aplica). "
+    + "Lo que cambió el docente está en el detalle del feedback",
   FechaFeedback: "Cuándo salió el correo con la corrección; desde ahí cuenta la nota",
   Descartada: "Si el docente decidió no mandar feedback (sí/no); la casilla queda cerrada sin nota",
-  EscalaNota: "Con qué escala se calculó la nota vigente (tests), como 4-7/1 (4,0 a 7,0, un decimal) o "
-    + "1-7/1 4 al 60 %; vacía si la nota se puso a mano o es de antes de la escala",
-  Recalculada: "Si la nota vigente la dejó un cambio de escala (sí/no); por eso puede no ser la que recibió el alumno",
+  EscalaNota: "Escala de la nota vigente (tests), como 4-7/1 (4,0 a 7,0, un decimal) o 1-7/1 4 al 60 %; "
+    + "vacía si la nota es a mano o anterior a la escala",
+  Recalculada: "Si la nota vigente viene de un cambio de escala (sí/no); puede no ser la que recibió el alumno",
   Repreguntas: "Cuántas dudas mandó sobre la corrección",
   Tutorias: "Cuántas respuestas a dudas recibió",
 };
@@ -144,7 +144,7 @@ export function seccionSabana(semestre) {
     rearmar.hidden = true;
     const habia = Boolean(vista);
     const mensaje = caja("info", !habia ? "Armando la sábana…"
-      : "Actualizando con los últimos cambios. La versión de abajo se puede descargar mientras tanto.");
+      : "Actualizando. Mientras tanto puedes descargar la versión de abajo.");
     aviso.replaceChildren(mensaje);
     if (vista) vista.marcarActualizando(true);
     try {
@@ -212,7 +212,7 @@ export function seccionSabana(semestre) {
   return el("section", { class: "sabana" },
     el("h3", {}, "Sábana completa"),
     el("p", { class: "nota-pie" }, "Una fila por alumno y semana o tarea: pregunta, pauta, respuesta, evaluación, "
-      + "ajustes y tutorías. Tiene sus propios filtros."),
+      + "ajustes y tutorías."),
     aviso, cuerpo, el("div", { class: "acciones" }, rearmar));
 }
 

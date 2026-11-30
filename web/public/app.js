@@ -222,8 +222,8 @@ function correoEvaluacion(c) {
       .replaceAll("{EVALUACION}", () => evaluacion)
       : html ? evaluacion : evaluacionDeTexto(evaluacion, estado.escala),
   }, {
-    aviso: plantilla ? "Rearmado con la plantilla actual del correo: el saludo o el pie pueden diferir de lo enviado."
-      : html ? null : "Guardado como texto (recuperado del buzón): el formato se rearmó para leerlo.",
+    aviso: plantilla ? "Rearmado con la plantilla actual: el saludo o el pie pueden diferir de lo enviado."
+      : html ? null : "Recuperado del buzón como texto: el formato es aproximado.",
   });
 }
 
@@ -740,7 +740,7 @@ function seccionOriginalidad() {
       tarjeta(`Nivel medio de originalidad por ${unidad(1)}`, gLinea),
       tarjeta(`Composición por ${unidad(1)}`, gComposicion)),
     tarjeta("Nota media según la originalidad que se le vio", gVsNota, {
-      pie: "Cuántas evaluaciones hay detrás de cada barra: en la tabla de abajo.",
+      pie: "Evaluaciones por barra: en la tabla de abajo.",
     }),
     el("hr"),
     el("div", { class: "grilla2" },
@@ -1205,8 +1205,8 @@ function formularioAjuste(c) {
     }
     const conAviso = avisar.checked;
     if (!await confirmar(`Cambiar la nota de ${c.Nombre}, ${mencionItem(c.Item)}: ${c.NotaTexto || "sin nota"} → ${n}.\n\n`
-      + (conAviso ? "Se le manda un correo con la nota nueva, en el hilo de su feedback. Es un correo real. ¿Confirmas?"
-        : "No se le envía ningún correo. ¿Confirmas?"),
+      + (conAviso ? "Le llega un correo real con la nota nueva. ¿Confirmas?"
+        : "No se le envía correo. ¿Confirmas?"),
     conAviso ? "Cambiar y avisar" : "Cambiar la nota", conAviso ? "real" : "")) return;
     boton.disabled = true;
     try {
@@ -1230,8 +1230,7 @@ function formularioAjuste(c) {
   });
   return el("details", { class: "ajuste" }, el("summary", {}, "Ajustar nota a mano"),
     el("div", { class: "contenido" },
-      el("p", { class: "nota-pie" }, "Queda registrado, con el motivo si lo escribes. Sin la casilla no se le "
-        + "envía correo. Con ella, la vista previa muestra el aviso tal como le llega."),
+      el("p", { class: "nota-pie" }, "Queda registrado con el motivo. Sin la casilla, el alumno no recibe correo."),
       el("div", { class: "fila-campos" }, el("label", { class: "campo" }, "Nota nueva", nota),
         el("label", { class: "campo" }, "Motivo (opcional)", motivo), boton),
       el("label", { class: "interruptor" }, avisar, "Avisarle al alumno por correo"),
@@ -1261,7 +1260,7 @@ function seccionPendientes() {
     porRevisar.length ? [
       el("hr"),
       el("h4", {}, `Corregidas, esperando revisión — ${porRevisar.length}`),
-      el("p", { class: "nota-pie" }, "Todavía no son nota: el alumno no ha recibido el feedback. Se revisan en ",
+      el("p", { class: "nota-pie" }, "No son nota hasta que sale el feedback. Se revisan en ",
         el("a", { href: "/tests#revisar" }, "Tests › Revisar"), "."),
       porRevisar.map(tarjetaCasilla),
     ] : null,
