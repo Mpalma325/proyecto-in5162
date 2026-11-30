@@ -17,8 +17,8 @@ const GRUPOS = [
     "Respuesta", "LargoRespuesta"]],
   ["Evaluación", ["FechaEvaluacion", "Nota", "NotaTexto", "NotaDelModelo", "Originalidad", "Modelo", "Versiones",
     "TokensEntrada", "TokensSalida", "EvaluacionTexto", "EvaluacionHTML", "AjusteManual", "MotivoAjuste"]],
-  ["Revisión", ["Logro", "NotaEnviada", "Editada", "RevisadoPor", "CorregidoPor", "ModoRevision", "FechaFeedback",
-    "Descartada", "EscalaNota", "Recalculada"]],
+  ["Revisión", ["Logro", "NotaEnviada", "Editada", "RevisadoPor", "CorregidoPor", "ModoRevision", "MetodoCorreccion",
+    "NivelesRubrica", "FechaFeedback", "Descartada", "EscalaNota", "Recalculada"]],
   ["Tutoría", ["Repreguntas", "Tutorias"]],
 ];
 // Qué trae cada columna, al pasar el mouse por su nombre (sale de modulos/sabana.py).
@@ -65,6 +65,9 @@ export const DESCRIPCION = {
   RevisadoPor: "Quién aprobó o descartó la corrección en la revisión; vacío si salió automática",
   CorregidoPor: "Quién corrigió: modelo, o el correo del docente si la corrigió a mano",
   ModoRevision: "Con qué modo se corrigió: auto (sale sola) o revisar (espera al docente)",
+  MetodoCorreccion: "Con qué corrigió el modelo: pauta o rubrica",
+  NivelesRubrica: "Con rúbrica, el nivel de 1 a 5 que puso el modelo a cada criterio, por pregunta: P1 4/–/3/2 "
+    + "(– si el criterio no aplica). Los cambios del docente van en el detalle del feedback",
   FechaFeedback: "Cuándo salió el correo con la corrección; desde ahí cuenta la nota",
   Descartada: "Si el docente decidió no mandar feedback (sí/no); la casilla queda cerrada sin nota",
   EscalaNota: "Con qué escala se calculó la nota vigente (tests), como 4-7/1 (4,0 a 7,0, un decimal) o "

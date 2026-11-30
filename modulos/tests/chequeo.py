@@ -15,6 +15,7 @@ import sys
 from modulos import datos
 
 from . import config
+from . import corregir_rubrica as _corregir_rubrica
 from modulos.mail import buscar_respuestas_semana
 from .evaluar import _mapa_correos
 from modulos.semestre import configuracion as _configuracion
@@ -68,6 +69,12 @@ def main(semana: int) -> int:
     # El modo de esta instancia (columna Revision; vacía, configuracion.json).
     automatico = _configuracion.modo_de(info.revision) == _configuracion.AUTO
     print(f"  al corregir        {'el feedback sale solo' if automatico else 'esperan revisión en Tests › Revisar'}")
+    # Con qué se corrige (configuracion.json `correccion`); con rúbrica, solo si están todas aprobadas.
+    plan = _corregir_rubrica.preparar(semana, prueba=True)
+    print(f"  se corrige con     {'la rúbrica' if plan.con_rubrica else 'la pauta'}")
+    if plan.pedido == _configuracion.RUBRICA and not plan.con_rubrica:
+        for aviso in plan.avisos:
+            print(f"  {aviso}")
 
     # 3. el curso
     con_correo = [a for a in datos.alumnos.leer() if a.get("Correo", "").strip()]

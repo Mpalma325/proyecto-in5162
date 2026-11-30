@@ -70,7 +70,8 @@ COLUMNAS_LOG = [
     "Respuesta",      # lo que escribió el alumno ('respuesta' y 'repregunta')
     "EvaluacionIA",   # lo que devolvió el modelo ('evaluacion' y 'tutoria')
     "Detalle",        # en 'error': el mensaje
-    "Puntajes",       # puntaje de cada pregunta, separados por ";" (p. ej. "3;2;0.5")
+    "Puntajes",       # puntaje de cada pregunta, separados por ";" (p. ej. "3;2;0.5");
+                      # con rúbrica, sin redondear ("3;2.5;7/3")
     "Logro",          # de 0 a 1: puntaje obtenido / puntaje máximo
 ]
 

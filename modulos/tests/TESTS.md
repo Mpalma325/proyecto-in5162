@@ -28,7 +28,8 @@ tres: es un flujo, y orquestar es justamente su trabajo.
 Auxiliares: `preguntas.py` (lee `preguntas.csv`), `storage.py` (el formato
 viejo, en retirada), `ia_prompts.py` (los prompts de este flujo),
 `correccion.py` (lee la corrección y calcula la nota, ver abajo),
-`decisiones.py` (lo que decidió el docente en la revisión),
+`corregir_rubrica.py` (corrige con las rúbricas aprobadas; lo usan `evaluar` y
+`probar_rubrica`), `decisiones.py` (lo que decidió el docente en la revisión),
 `config.py` (proxy al config del subproyecto, donde está el `.env`).
 
 ## La corrección y la nota
@@ -56,6 +57,36 @@ calculó (`escala=` en Versiones).
 
 `web/public/correccion.js` es la gemela para la página y
 `pruebas/correccion.py` compara las dos sobre los mismos casos.
+
+## Corregir con rúbrica
+
+Con `"correccion": "rubrica"` en `configuracion.json` (sin la clave, `pauta`),
+`evaluar` corrige con las rúbricas que generó `rubrica.py` y aprobó el
+docente. Lo resuelve `corregir_rubrica.preparar` al empezar la corrida, por
+instancia: la rúbrica se usa solo si todas las preguntas que recibió cada grupo
+tienen la suya aprobada (o editada) y al día con la pregunta, la pauta y
+`criterios.json`. Si falta una, la instancia entera se corrige con la pauta y la
+salida dice qué falta. `chequeo` dice con qué se va a corregir.
+
+El modelo pone un nivel de 1 a 5 y un racional por criterio que aplica, en una
+llamada por pregunta. La nota la calcula el código: cada nivel vale 0, 1, 2, 3
+o 3 sobre 3 (o los `puntajes` de `criterios.json`, si los trae), el logro de
+una pregunta es el promedio en sus criterios que van a la nota y el de la
+corrección, el promedio de las preguntas. Un criterio que no aplica a esa
+pregunta no se evalúa ni cuenta. La originalidad sale del criterio
+`originalidad`: con nivel medio bajo 2,5 es Baja, de 2,5 a menos de 3,5 Media,
+y de 3,5 en adelante Alta. El detalle está en `correccion.py`.
+
+Si el modelo no da una evaluación válida en sus dos intentos, esa respuesta se
+corrige con la pauta y queda por revisar, aunque la instancia sea automática.
+
+El resultado sigue el mismo camino que una corrección con la pauta: evento
+`correccion` (con `metodo=` en el Detalle y los niveles en EvaluacionIA),
+Tests › Revisar (el docente cambia niveles y racionales, y la nota se
+recalcula), feedback, `notas.csv`, sábana (`MetodoCorreccion`,
+`NivelesRubrica`) y tutoría. En el correo sale cada criterio que aplica con su
+nombre, el nivel si `correo_muestra` muestra números, y el racional; con `nota`,
+además la `NOTA FINAL`.
 
 ## Revisar antes de enviar
 

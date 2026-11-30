@@ -15,6 +15,8 @@ dicen `enviar` y registra las `descartada`.
         "puntajes": ["3", "2"],                   # formato nuevo: el de cada pregunta
         "justificaciones": ["…", "…"],            # ídem, si el docente las cambió
         "originalidad": "Alta",                   # ídem
+        "niveles": [{"precision_conceptual": 4}], # con rúbrica: por pregunta, el nivel de cada criterio
+        "racionales": [{"precision_conceptual": "…"}],  # ídem, si el docente los cambió
         "retroalimentacion": "…",                 # la del correo; en un descarte, el motivo
         "por": "profe@x.cl", "cuando": "…"
       }
@@ -22,7 +24,9 @@ dicen `enviar` y registra las `descartada`.
 
 `nota_legado` y `html_legado` son para las correcciones del formato viejo
 (HTML con NOTA FINAL). En el nuevo (JSON con puntajes) el docente cambia
-puntajes y textos, y la nota la calcula la escala al enviar.
+puntajes y textos, y la nota la calcula la escala al enviar. En una
+corrección con rúbrica cambia niveles y racionales; la nota también la
+calcula la escala al enviar (correccion.py).
 
 «Por revisar» es no tener entrada. «Enviada» y «descarte registrado» no se
 escriben aquí: se deducen de notas.csv y del log.

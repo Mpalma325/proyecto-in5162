@@ -18,8 +18,8 @@ import {
 } from "./comun.js";
 import { leerCsv } from "./csv.js";
 import {
-  aplicar, armarHtml, desdeDecision, pareceJson, leer as leerCorreccion, NOTA, ORIGINALIDADES, pideJson, quitarNumeros,
-  valoresRubrica,
+  aplicar, armarHtml, desdeDecision, pareceJson, leer as leerCorreccion, NIVELES, NOTA, ORIGINALIDADES, pideJson,
+  quitarNumeros, RUBRICA, valoresRubrica,
 } from "./correccion.js";
 import { leerConfiguracion } from "./configuracion.js";
 import * as E from "./escala.js";
@@ -344,6 +344,41 @@ export function decisionNueva(estado, caso, editado = {}, ahora = new Date(), es
   return d;
 }
 
+/** Si la corrección del modelo es con rúbrica (niveles por criterio en vez de puntajes). */
+export const esRubrica = (caso) => !caso.manual && leerCorreccion(caso.correccion?.EvaluacionIA).metodo === RUBRICA;
+
+/**
+ * La decisión que se guarda al aprobar una corrección con rúbrica: los niveles
+ * y racionales solo si el docente los cambió (por pregunta, {id del criterio:
+ * valor}), la originalidad si la eligió (vacía, sale de los niveles) y la
+ * retroalimentación si la cambió. `editado` es lo que hay en el editor.
+ */
+export function decisionRubrica(estado, caso, editado = {}, ahora = new Date(), escala = POR_DEFECTO) {
+  const d = { estado, base: baseDe(caso.correccion) };
+  const modelo = leerCorreccion(caso.correccion?.EvaluacionIA, escala);
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // Por pregunta, {id: valor} de los criterios que aplican.
+  const porPregunta = (valor) => modelo.preguntas.map((p, i) => Object.fromEntries(p.criterios.filter((x) => x.aplica)
+    .map((x) => [x.id, valor(x, i)])));
+  if (Array.isArray(editado.niveles)) {
+    const niveles = porPregunta((x, i) => {
+      const v = editado.niveles[i]?.[x.id];
+      return vacio(v) ? x.nivel : Number(v);
+    });
+    if (!igual(niveles, porPregunta((x) => x.nivel))) d.niveles = niveles;
+  }
+  if (Array.isArray(editado.racionales)) {
+    const racionales = porPregunta((x, i) => String(editado.racionales[i]?.[x.id] ?? x.racional).trim());
+    if (!igual(racionales, porPregunta((x) => x.racional))) d.racionales = racionales;
+  }
+  const originalidad = String(editado.originalidad ?? "").trim();
+  if (originalidad) d.originalidad = originalidad;
+  const retro = String(editado.retroalimentacion ?? "").trim();
+  if (retro && retro !== modelo.retroalimentacion) d.retroalimentacion = retro;
+  d.cuando = ahora.toISOString();
+  return d;
+}
+
 /** Una nota escrita a mano para esta escala: "" si está bien, o qué tiene (de min(1, mínima) a la máxima). */
 export const problemaNota = (texto, escala = POR_DEFECTO) => E.problemaNota(escala, texto);
 
@@ -633,6 +668,65 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
     };
   }
 
+  /**
+   * El editor de una corrección con rúbrica: el nivel y el racional de cada
+   * criterio que aplica, la originalidad y la retroalimentación. La nota no se
+   * escribe: la calcula la escala del semestre con los niveles.
+   */
+  function editorRubrica(caso, previo) {
+    const escala = datos.escala;
+    const modelo = leerCorreccion(caso.correccion.EvaluacionIA, escala);
+    const inicial = aplicar(modelo, previo, escala).correccion;
+    const filas = inicial.preguntas.map((p) => ({
+      p,
+      criterios: p.criterios.filter((x) => x.aplica).map((x) => {
+        // Un nivel que no se entiende queda en «—» hasta que el docente elija uno.
+        const nivel = el("select", { "aria-label": `Nivel de ${x.nombre} en ${p.rotulo}` },
+          NIVELES.includes(x.nivel) ? null : el("option", { value: "" }, "—"),
+          NIVELES.map((v) => el("option", { value: String(v), selected: x.nivel === v }, String(v))));
+        const racional = el("textarea", { rows: "3", "aria-label": `Racional de ${x.nombre} en ${p.rotulo}` });
+        racional.value = x.racional;
+        return { x, nivel, racional };
+      }),
+      fuera: p.criterios.filter((x) => !x.aplica),
+    }));
+    const elegida = previo.originalidad || "";
+    const originalidad = el("select", { "aria-label": "Originalidad" },
+      el("option", { value: "" }, `Según los niveles${modelo.originalidad ? ` (${modelo.originalidad})` : ""}`),
+      [...new Set([...ORIGINALIDADES, ...(elegida ? [elegida] : [])])].map((o) =>
+        el("option", { value: o, selected: o === elegida }, o)));
+    const retro = el("textarea", { rows: "4", "aria-label": "Retroalimentación" });
+    retro.value = inicial.retroalimentacion;
+    const leido = () => ({
+      niveles: filas.map((f) => Object.fromEntries(f.criterios.map((c) => [c.x.id, c.nivel.value]))),
+      racionales: filas.map((f) => Object.fromEntries(f.criterios.map((c) => [c.x.id, c.racional.value]))),
+      originalidad: originalidad.value, retroalimentacion: retro.value,
+    });
+    const editor = el("div", { class: "editor-correccion editor-puntajes", hidden: true },
+      filas.map((f) => el("fieldset", { class: "pregunta-revision" },
+        el("legend", {}, f.p.rotulo),
+        f.criterios.map((c) => [el("label", {}, `${c.x.nombre} (nivel de 1 a 5)`, c.nivel),
+          el("label", {}, "Racional", c.racional)]),
+        f.fuera.map((x) => el("p", { class: "nota-pie" }, `${x.nombre}: no aplica en esta pregunta.`)))),
+      el("label", {}, "Originalidad", originalidad),
+      el("label", {}, "Retroalimentación", retro),
+      el("p", { class: "nota-pie" }, "Corregida con rúbrica: la nota se recalcula con la escala del semestre al "
+        + "cambiar un nivel."));
+    const decision = (estado) => decisionRubrica(estado, caso, leido(), new Date(), escala);
+    return {
+      editor, base: juntar(caso.correccion, previo, opciones()),
+      campos: [...filas.flatMap((f) => f.criterios.flatMap((c) => [c.nivel, c.racional])), originalidad, retro],
+      borrador: () => decision(previo.estado || APROBADA),
+      notaModelo: modelo.nota,
+      avisos: [...modelo.problemas, ...modelo.avisos],
+      aprobada: (estado) => {
+        const d = decision(estado);
+        const j = juntar(caso.correccion, d, opciones());
+        return j.problemas.length ? { falta: j.problemas.join(" ") } : d;
+      },
+    };
+  }
+
   const opciones = () => ({ escala: datos.escala, muestra: datos.muestra });
 
   function tarjeta(n, caso, asunto) {
@@ -643,8 +737,9 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
     const previo = caso.decision && caso.decision.estado !== DESCARTADA ? caso.decision : {};
     const nuevo = caso.manual ? datos.formatoNuevo || Array.isArray(previo.puntajes)
       : esFormatoNuevo(caso.correccion, previo);
-    const ed = nuevo ? editorNuevo(caso, previo, editable, nPreguntasDe(caso.correo, n))
-      : editorLegado(caso, previo, editable);
+    const ed = esRubrica(caso) ? editorRubrica(caso, previo)
+      : nuevo ? editorNuevo(caso, previo, editable, nPreguntasDe(caso.correo, n))
+        : editorLegado(caso, previo, editable);
     const { editor } = ed;
     const zonaCorreo = el("div", { class: "correo-propuesto" });
     const problema = el("p", { class: "aviso-correo", hidden: true });
@@ -763,8 +858,8 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
       }));
     }
     if (["aprobada", "pedida", "descarte"].includes(caso.estado)) {
-      const conCambios = caso.decision && ["html_legado", "nota_legado", "puntajes", "justificaciones", "originalidad"]
-        .some((k) => caso.decision[k] !== undefined);
+      const conCambios = caso.decision && ["html_legado", "nota_legado", "puntajes", "justificaciones", "originalidad",
+        "niveles", "racionales"].some((k) => caso.decision[k] !== undefined);
       botones.push(accion(conCambios && !caso.manual ? "Volver a lo de la IA" : "Volver a revisar", "secundario", async () => {
         await guardar(n, ponerDecision(caso.correo, null, visto), `Volvió a revisar la corrección de ${caso.correo} (${nombre(n)})`);
         dibujar();

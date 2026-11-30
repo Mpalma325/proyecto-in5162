@@ -15,13 +15,40 @@ Hay dos formatos y se distinguen por el contenido:
   Si el modelo devolvió menos bloques que preguntas, lo dice en `avisos`.
 - Viejo (2026-2 y anteriores): el HTML con `NOTA FINAL`, leído con el
   extractor de siempre. El logro es la inversa de la nota en la escala.
+- Con rúbrica (configuracion.json `"correccion": "rubrica"`, ver
+  corregir_rubrica.py). El modelo pone un nivel de 1 a 5 por criterio y
+  pregunta, y el código guarda la corrección completa:
+
+      {"metodo": "rubrica", "valores": {"1": 0, "2": 1, "3": 2, "4": 3, "5": 3},
+       "preguntas": [{"rotulo": "P1", "rubrica": "P1", "criterios": [
+           {"id": "precision_conceptual", "nombre": "Precisión conceptual", "en_nota": true,
+            "nivel": 4, "racional": "…"},
+           {"id": "aplicacion_ejemplos", "nombre": "…", "en_nota": true, "aplica": false, "motivo": "…"}]}],
+       "originalidad": "Alta", "retroalimentacion": ""}
+
+  Cada nivel vale su número en `valores` sobre el mayor (por defecto 0, 1,
+  2, 3 y 3: el nivel 4, correcta y completa, ya tiene el máximo). El logro de
+  una pregunta es el promedio en los criterios que aplican y van a la nota;
+  el de la corrección, el promedio de las preguntas; la nota sale con la
+  escala. Un criterio con `"aplica": false` no se evalúa ni cuenta.
+  `puntajes` es lo de cada pregunta llevado a la escala de la pauta (logro ×
+  `puntaje_maximo_pregunta`), sin redondear: "3;2.5;7/3".
+
+  La originalidad sale del criterio `originalidad`: el nivel medio entre las
+  preguntas, menos de 2,5 es Baja, de 2,5 a menos de 3,5 es Media y 3,5 o
+  más es Alta. Los niveles 1 y 2 reproducen un referente (la respuesta del
+  curso o la de un asistente de IA), el 3 agrega elaboración propia sobre lo
+  canónico y el 4 y el 5 traen contribuciones propias sustantivas. Sin ese
+  criterio, la originalidad queda vacía.
 
 `armar_html` arma el bloque que va en {EVALUACION} según `correo_muestra`
 (configuracion.json): `nota` (puntaje por pregunta y NOTA FINAL), `puntajes`
 (solo el puntaje por pregunta) o `nada` (solo comentarios y originalidad).
 Con `nota` el bloque conserva las etiquetas de siempre, así que reconstruir y
 la página siguen leyendo la nota del correo enviado. El HTML viejo sale tal
-cual con `nota`; con lo demás se le quitan las líneas con números.
+cual con `nota`; con lo demás se le quitan las líneas con números. Con
+rúbrica, cada criterio que aplica sale con su nombre, su nivel (salvo con
+`nada`) y el racional como comentario; con `nota`, además la NOTA FINAL.
 
 `texto_docente` es la corrección para el equipo docente: siempre con
 puntajes y NOTA FINAL. Lo usan el resumen y Probar criterio.
@@ -73,7 +100,10 @@ def extraer_nota_y_originalidad(html: str) -> tuple[str, str]:
     originalidad = ""
     # El ":" es obligatorio y debe ir al inicio de línea: si no, cualquier mención
     # de "originalidad" en el texto de retroalimentación se captura por error.
-    m = re.search(r'^\s*ORIGINALIDAD\s*:\s*([^\n]+)', texto, re.IGNORECASE | re.MULTILINE)
+    # Primero la etiqueta en mayúsculas, como la escriben el prompt y el correo
+    # armado: así no la tapa un criterio de rúbrica llamado «Originalidad: …».
+    m = (re.search(r'^\s*ORIGINALIDAD\s*:\s*([^\n]+)', texto, re.MULTILINE)
+         or re.search(r'^\s*ORIGINALIDAD\s*:\s*([^\n]+)', texto, re.IGNORECASE | re.MULTILINE))
     if m:
         valor = m.group(1).strip()
         for sep in ('.', '\n', '|', '<'):
@@ -241,6 +271,8 @@ def leer(texto, escala: _escala.Escala | None = None, n_preguntas: int | None = 
             "puntajes": "", "logro": _escala.texto_logro(logro) if logro is not None else "",
             "nota": nota, "problemas": [], "avisos": [],
         }
+    if datos.get("metodo") == RUBRICA:
+        return _leer_rubrica(datos, escala, n_preguntas)
 
     preguntas = []
     for i, p in enumerate(datos.get("preguntas") or [], 1):
@@ -265,6 +297,8 @@ def leer(texto, escala: _escala.Escala | None = None, n_preguntas: int | None = 
 def calcular(c: dict, escala: _escala.Escala | None = None, n_preguntas: int | None = None) -> dict:
     """Valida los puntajes de una corrección nueva y calcula logro y nota. Devuelve otra."""
     escala = escala or _escala.POR_DEFECTO
+    if c.get("metodo") == RUBRICA:
+        return _calcular_rubrica(c, escala, n_preguntas)
     c = {**c, "preguntas": [dict(p) for p in c["preguntas"]], "problemas": [], "avisos": []}
     if c["formato"] != JSON:
         return c
@@ -277,6 +311,18 @@ def calcular(c: dict, escala: _escala.Escala | None = None, n_preguntas: int | N
         else:
             p["puntaje"] = _punto(f)
         puntajes.append(f)
+    _avisar_bloques(c, n_preguntas)
+    if c["problemas"]:
+        c.update(puntajes="", logro="", nota="")
+        return c
+    logro = escala.logro_de(puntajes)
+    c.update(puntajes=";".join(_punto(f) for f in puntajes), logro=_escala.texto_logro(logro),
+             nota=escala.texto(escala.nota(logro)))
+    return c
+
+
+def _avisar_bloques(c: dict, n_preguntas: int | None) -> None:
+    """Sin preguntas es un problema; menos o más bloques que preguntas, un aviso."""
     if not c["preguntas"]:
         c["problemas"].append("La corrección no trae preguntas.")
     if n_preguntas and len(c["preguntas"]) and len(c["preguntas"]) != n_preguntas:
@@ -286,13 +332,172 @@ def calcular(c: dict, escala: _escala.Escala | None = None, n_preguntas: int | N
                                f"puede haber juntado preguntas. La nota se calculó sobre {_plural(n, 'bloque', 'bloques')}.")
         else:
             c["avisos"].append(f"La IA devolvió {n} bloques para {_plural(n_preguntas, 'pregunta', 'preguntas')}.")
+
+
+# --------------------------------------------------------------- con rúbrica
+
+RUBRICA = "rubrica"
+# Lo que vale cada nivel, antes de llevarlo de 0 a 1. criterios.json puede traer
+# otros en "puntajes"; la corrección guarda en "valores" los que usó.
+VALORES_NIVEL = {"1": 0, "2": 1, "3": 2, "4": 3, "5": 3}
+NIVELES = (1, 2, 3, 4, 5)
+# El id del criterio del que sale la originalidad.
+CRITERIO_ORIGINALIDAD = "originalidad"
+
+
+def leer_nivel(valor) -> int | None:
+    """El nivel como entero de 1 a 5, o None si no lo es. Acepta 4, 4.0 y "4"."""
+    if isinstance(valor, bool):
+        return None
+    if isinstance(valor, int):
+        n = valor
+    elif isinstance(valor, float):
+        if not valor.is_integer():
+            return None
+        n = int(valor)
+    elif isinstance(valor, str) and re.fullmatch(r"\s*[1-5]\s*", valor):
+        n = int(valor.strip())
+    else:
+        return None
+    return n if n in NIVELES else None
+
+
+def _valores_leidos(crudo) -> dict[int, Fraction] | None:
+    if not isinstance(crudo, dict):
+        return None
+    salida = {}
+    for n in NIVELES:
+        v = crudo.get(str(n))
+        if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+            return None
+        if isinstance(v, float) and not math.isfinite(v):
+            return None
+        texto = v.strip() if isinstance(v, str) else repr(v)
+        if not _NUMERO.fullmatch(texto):
+            return None
+        salida[n] = Fraction(texto.replace(",", "."))
+    return salida if max(salida.values()) > 0 else None
+
+
+def valores_nivel(crudo=None) -> dict[int, Fraction]:
+    """Lo que vale cada nivel, de 0 a 1: su número sobre el mayor. Si `crudo`
+    no trae los cinco niveles con números no negativos, VALORES_NIVEL."""
+    valores = _valores_leidos(crudo) or _valores_leidos(VALORES_NIVEL)
+    tope = max(valores.values())
+    return {n: v / tope for n, v in valores.items()}
+
+
+def originalidad_de_nivel(suma: int, cuantos: int) -> str:
+    """El nivel medio de originalidad (suma / cuantos) como Baja, Media o Alta.
+
+    Menos de 2,5 es Baja; de 2,5 a menos de 3,5, Media; 3,5 o más, Alta.
+    """
+    if 2 * suma < 5 * cuantos:
+        return "Baja"
+    if 2 * suma < 7 * cuantos:
+        return "Media"
+    return "Alta"
+
+
+def _originalidad_rubrica(preguntas: list[dict]) -> str:
+    niveles = [leer_nivel(x["nivel"]) for p in preguntas for x in p["criterios"]
+               if x["id"] == CRITERIO_ORIGINALIDAD and x["aplica"]]
+    niveles = [n for n in niveles if n is not None]
+    return originalidad_de_nivel(sum(niveles), len(niveles)) if niveles else ""
+
+
+def _exacto(f: Fraction) -> str:
+    """Un puntaje sin redondear: 2 → "2"; 5/2 → "2.5"; 7/3 → "7/3"."""
+    resto = f.denominator
+    for primo in (2, 5):
+        while resto % primo == 0:
+            resto //= primo
+    if resto != 1:
+        return f"{f.numerator}/{f.denominator}"
+    if f.denominator == 1:
+        return str(f.numerator)
+    cifras = 0
+    while 10 ** cifras % f.denominator:
+        cifras += 1
+    texto = str(f.numerator * (10 ** cifras // f.denominator)).rjust(cifras + 1, "0")
+    return (texto[:-cifras] + "." + texto[-cifras:]).rstrip("0").rstrip(".")
+
+
+def _copiar_rubrica(c: dict) -> dict:
+    return {**c, "preguntas": [{**p, "criterios": [dict(x) for x in p["criterios"]]} for p in c["preguntas"]]}
+
+
+def _leer_rubrica(datos: dict, escala: _escala.Escala, n_preguntas: int | None) -> dict:
+    preguntas = []
+    for i, p in enumerate(datos.get("preguntas") or [], 1):
+        p = p if isinstance(p, dict) else {}
+        criterios = []
+        for x in p.get("criterios") if isinstance(p.get("criterios"), list) else []:
+            x = x if isinstance(x, dict) else {}
+            cid = _texto(x.get("id"))
+            aplica = x.get("aplica") is not False
+            nivel = x.get("nivel")
+            criterios.append({
+                "id": cid, "nombre": _texto(x.get("nombre")) or cid,
+                "en_nota": x.get("en_nota") is not False, "aplica": aplica,
+                "nivel": nivel if aplica and isinstance(nivel, (int, float, str)) and not isinstance(nivel, bool) else "",
+                "racional": _texto(x.get("racional")) if aplica else "",
+                "motivo": "" if aplica else _texto(x.get("motivo")),
+            })
+        preguntas.append({"rotulo": _texto(p.get("rotulo")) or f"P{i}", "respuesta": "", "puntaje": "",
+                          "justificacion": "", "criterios": criterios})
+    valores = datos.get("valores")
+    c = {
+        "formato": JSON, "metodo": RUBRICA, "preguntas": preguntas,
+        "valores": valores if isinstance(valores, dict) else dict(VALORES_NIVEL),
+        "originalidad": _originalidad_rubrica(preguntas) or _texto(datos.get("originalidad")),
+        "justificacion_originalidad": _texto(datos.get("justificacion_originalidad")),
+        "retroalimentacion": _texto(datos.get("retroalimentacion")),
+        "html": "", "puntajes": "", "logro": "", "nota": "", "problemas": [], "avisos": [],
+    }
+    return calcular(c, escala, n_preguntas)
+
+
+def _calcular_rubrica(c: dict, escala: _escala.Escala, n_preguntas: int | None) -> dict:
+    """Valida los niveles y calcula puntajes, logro y nota. Devuelve otra."""
+    c = {**_copiar_rubrica(c), "problemas": [], "avisos": []}
+    vale = valores_nivel(c.get("valores"))
+    maximo = _escala._fraccion(escala.puntaje_maximo_pregunta)
+    logros = []
+    for p in c["preguntas"]:
+        usados, malos = [], False
+        for x in p["criterios"]:
+            if not x["aplica"]:
+                continue
+            n = leer_nivel(x["nivel"])
+            if n is None:
+                malos = True
+                c["problemas"].append(f"{p['rotulo']}: el nivel «{_texto_valor(x['nivel'])}» de {x['nombre']} "
+                                      "no es un entero de 1 a 5.")
+                continue
+            x["nivel"] = n
+            if x["en_nota"]:
+                usados.append(vale[n])
+        if not usados and not malos:
+            c["problemas"].append(f"{p['rotulo']}: ningún criterio que aplica va a la nota.")
+        logro = sum(usados, Fraction(0)) / len(usados) if usados and not malos else None
+        p["puntaje"] = _exacto(logro * maximo) if logro is not None else ""
+        logros.append(logro)
+    _avisar_bloques(c, n_preguntas)
     if c["problemas"]:
         c.update(puntajes="", logro="", nota="")
         return c
-    logro = escala.logro_de(puntajes)
-    c.update(puntajes=";".join(_punto(f) for f in puntajes), logro=_escala.texto_logro(logro),
+    logro = sum(logros, Fraction(0)) / len(logros)
+    c.update(puntajes=";".join(p["puntaje"] for p in c["preguntas"]), logro=_escala.texto_logro(logro),
              nota=escala.texto(escala.nota(logro)))
     return c
+
+
+def niveles_compactos(c: dict) -> str:
+    """«P1 4/–/3/2 · P2 3/3/3/2»: el nivel de cada criterio; «–» si no aplica."""
+    return " · ".join(f"{p['rotulo']} " + "/".join(_texto_valor(x["nivel"]) if x["aplica"] else "–"
+                                                  for x in p["criterios"])
+                      for p in c["preguntas"])
 
 
 def logro_exacto(puntajes: str, escala: _escala.Escala | None = None) -> Fraction | None:
@@ -313,8 +518,12 @@ def aplicar(c: dict, decision: dict | None, escala: _escala.Escala | None = None
     """La corrección nueva con lo que el docente cambió en Revisar, y la lista de cambios.
 
     La decisión trae solo lo que cambió: `puntajes` y `justificaciones` (listas
-    por pregunta), `originalidad`, `retroalimentacion`.
+    por pregunta), `originalidad`, `retroalimentacion`. Con rúbrica, en vez
+    de puntajes y justificaciones, `niveles` y `racionales`: una lista por
+    pregunta de {id del criterio: valor}.
     """
+    if c.get("metodo") == RUBRICA:
+        return _aplicar_rubrica(c, decision, escala)
     d = decision or {}
     nueva = {**c, "preguntas": [dict(p) for p in c["preguntas"]]}
     cambios = []
@@ -344,6 +553,51 @@ def aplicar(c: dict, decision: dict | None, escala: _escala.Escala | None = None
     despues = ";".join(_texto_valor(p["puntaje"]) for p in nueva["preguntas"])
     if despues != antes:
         cambios.insert(0, f"puntajes {antes} → {despues}")
+    return nueva, cambios
+
+
+def _por_criterio(lista, preguntas: list[dict]):
+    """(criterio, valor) de lo que la decisión trae para los criterios que aplican."""
+    if not isinstance(lista, list):
+        return
+    for p, cambio in zip(preguntas, lista):
+        if isinstance(cambio, dict):
+            for x in p["criterios"]:
+                if x["aplica"] and x["id"] in cambio:
+                    yield x, cambio[x["id"]]
+
+
+def _aplicar_rubrica(c: dict, decision: dict | None, escala: _escala.Escala | None) -> tuple[dict, list[str]]:
+    d = decision or {}
+    nueva = _copiar_rubrica(c)
+    cambios = []
+    antes = niveles_compactos(c)
+    for x, valor in _por_criterio(d.get("niveles"), nueva["preguntas"]):
+        if valor is not None and valor != "":
+            x["nivel"] = valor
+    tocados = False
+    for x, valor in _por_criterio(d.get("racionales"), nueva["preguntas"]):
+        if isinstance(valor, str):
+            tocados = tocados or valor.strip() != x["racional"]
+            x["racional"] = valor.strip()
+    if tocados:
+        cambios.append("racionales")
+    # La originalidad la elige el docente o sale de los niveles (que pudo cambiar).
+    valor = d.get("originalidad")
+    if isinstance(valor, str) and valor.strip():
+        nueva["originalidad"] = valor.strip()
+    else:
+        nueva["originalidad"] = _originalidad_rubrica(nueva["preguntas"]) or c["originalidad"]
+    if nueva["originalidad"] != c["originalidad"]:
+        cambios.append(f"originalidad {c['originalidad'] or '—'} → {nueva['originalidad']}")
+    valor = d.get("retroalimentacion")
+    if isinstance(valor, str) and valor.strip() and valor.strip() != c.get("retroalimentacion", ""):
+        cambios.append("retroalimentación")
+        nueva["retroalimentacion"] = valor.strip()
+    nueva = calcular(nueva, escala)
+    despues = niveles_compactos(nueva)
+    if despues != antes:
+        cambios.insert(0, f"niveles {antes} → {despues}")
     return nueva, cambios
 
 
@@ -402,6 +656,8 @@ def armar_html(c: dict, muestra: str = NOTA, escala: _escala.Escala | None = Non
     """El bloque que va en {EVALUACION} del correo, con los números que el semestre muestra."""
     if c["formato"] != JSON:
         return c["html"] if muestra == NOTA else quitar_numeros(c["html"], muestra)
+    if c.get("metodo") == RUBRICA:
+        return _armar_rubrica(c, muestra)
     escala = escala or _escala.POR_DEFECTO
     varias = len(c["preguntas"]) > 1
     partes = ["<p><strong>EVALUACIÓN SEGÚN PAUTA</strong></p>"]
@@ -420,22 +676,67 @@ def armar_html(c: dict, muestra: str = NOTA, escala: _escala.Escala | None = Non
         lineas = [f"<b>PUNTAJE TOTAL:</b> {_total(c, escala)}"] if varias else []
         lineas.append(f"<b>NOTA FINAL:</b> {c['nota']}")
         partes.append("<p>" + "<br>\n".join(lineas) + "</p>")
+    return "\n".join(partes + _cierre_html(c))
+
+
+def _cierre_html(c: dict) -> list[str]:
+    """Originalidad, su justificación y la retroalimentación, al final del bloque."""
+    partes = []
     if c["originalidad"]:
         partes.append(f"<p><b>ORIGINALIDAD:</b> {_esc(c['originalidad'])}</p>")
     if c["justificacion_originalidad"]:
         partes.append(f"<p><b>JUSTIFICACIÓN ORIGINALIDAD:</b> {_con_saltos(c['justificacion_originalidad'])}</p>")
     if c["retroalimentacion"]:
         partes.append(f"<p><b>RETROALIMENTACIÓN:</b><br>\n{_con_saltos(c['retroalimentacion'])}</p>")
-    return "\n".join(partes)
+    return partes
+
+
+def _armar_rubrica(c: dict, muestra: str) -> str:
+    """Por pregunta, cada criterio que aplica: nombre, nivel (salvo con `nada`) y racional."""
+    varias = len(c["preguntas"]) > 1
+    partes = ["<p><strong>EVALUACIÓN SEGÚN RÚBRICA</strong></p>"]
+    for p in c["preguntas"]:
+        if varias:
+            partes.append(f"<p><u>{_esc(_rotulo(p))}</u></p>")
+        for x in p["criterios"]:
+            if not x["aplica"]:
+                continue
+            lineas = [f"<b>{_esc(x['nombre'])}</b>"
+                      + (f" · nivel {_esc(_texto_valor(x['nivel']))} de 5" if muestra != NADA else "")]
+            if x["racional"]:
+                lineas.append(_con_saltos(x["racional"]))
+            partes.append("<p>" + "<br>\n".join(lineas) + "</p>")
+    partes.append("<hr>")
+    if muestra == NOTA and c["nota"]:
+        partes.append(f"<p><b>NOTA FINAL:</b> {c['nota']}</p>")
+    return "\n".join(partes + _cierre_html(c))
+
+
+def _texto_docente_rubrica(c: dict) -> list[str]:
+    lineas = ["EVALUACIÓN SEGÚN RÚBRICA"]
+    for p in c["preguntas"]:
+        lineas.append("")
+        lineas.append(_rotulo(p))
+        for x in p["criterios"]:
+            if not x["aplica"]:
+                lineas.append(f"{x['nombre']} — no aplica" + (f": {x['motivo']}" if x["motivo"] else ""))
+                continue
+            lineas.append(f"{x['nombre']} — nivel {_texto_valor(x['nivel'])} de 5")
+            if x["racional"]:
+                lineas.append(x["racional"])
+    lineas.append("")
+    return lineas
 
 
 def texto_docente(c: dict, escala: _escala.Escala | None = None) -> str:
-    """La corrección para el equipo docente: puntajes, NOTA FINAL y originalidad, siempre.
+    """La corrección para el equipo docente: puntajes (o niveles), NOTA FINAL y originalidad, siempre.
 
     En el formato viejo es el HTML tal como lo dejó el modelo (sin ```html).
     """
     if c["formato"] != JSON:
         return _normalizar_html_gpt(c["html"])
+    if c.get("metodo") == RUBRICA:
+        return "\n".join(_texto_docente_rubrica(c) + _cierre_docente(c))
     escala = escala or _escala.POR_DEFECTO
     lineas = ["EVALUACIÓN SEGÚN PAUTA"]
     for p in c["preguntas"]:
@@ -449,7 +750,11 @@ def texto_docente(c: dict, escala: _escala.Escala | None = None) -> str:
     lineas.append("")
     if c["nota"] and len(c["preguntas"]) > 1:
         lineas.append(f"PUNTAJE TOTAL: {_total(c, escala)}")
-    lineas.append(f"NOTA FINAL: {c['nota'] or 'sin nota'}")
+    return "\n".join(lineas + _cierre_docente(c))
+
+
+def _cierre_docente(c: dict) -> list[str]:
+    lineas = [f"NOTA FINAL: {c['nota'] or 'sin nota'}"]
     if c["originalidad"]:
         lineas.append(f"ORIGINALIDAD: {c['originalidad']}")
     if c["justificacion_originalidad"]:
@@ -458,7 +763,7 @@ def texto_docente(c: dict, escala: _escala.Escala | None = None) -> str:
         lineas.append(f"RETROALIMENTACIÓN: {c['retroalimentacion']}")
     for aviso in c["problemas"] + c["avisos"]:
         lineas.append(f"AVISO: {aviso}")
-    return "\n".join(lineas)
+    return lineas
 
 
 # --------------------------------------------------------------- el prompt
