@@ -1,6 +1,6 @@
 # 4. Primer semestre
 
-Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3, sección 3.8). La página «Configuración» tiene arriba el semestre activo y, debajo, pestañas agrupadas: «Tests» (Alumnos, Preguntas), «Tareas» (Entregas, Feedback, Contexto), «La IA» (Prompts, Probar criterio, Parámetros), «Semestre» (Notas y correo) y «Registro» (Historial). El instalador y esta guía nombran cada pestaña con esa ruta, por ejemplo Configuración › La IA › Parámetros. Las pestañas de lo que no marcaste en el cuestionario no aparecen: sin Tareas no está el grupo «Tareas», y sin Tests el grupo de Alumnos se llama «Semestre» y no están Preguntas ni Notas y correo.
+Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3, sección 3.8). La página «Configuración» tiene arriba el semestre activo y, debajo, pestañas agrupadas: «Tests» (Alumnos, Preguntas y, si marcaste las rúbricas, Rúbricas), «Tareas» (Entregas, Feedback, Contexto), «La IA» (Prompts, Probar criterio, Parámetros), «Semestre» (Notas y correo) y «Registro» (Historial). El instalador y esta guía nombran cada pestaña con esa ruta, por ejemplo Configuración › La IA › Parámetros. Las pestañas de lo que no marcaste en el cuestionario no aparecen: sin Tareas no está el grupo «Tareas», y sin Tests el grupo de Alumnos se llama «Semestre» y no están Preguntas ni Notas y correo.
 
 ## 4.1 Revisar los parámetros
 
@@ -94,6 +94,8 @@ Los prompts son las instrucciones que recibe el modelo. Ahí está la política 
 3. El nombre del curso y la firma de los correos ya están escritos donde corresponde. Si cambias algo, haz clic en «Guardar cambios»; vale desde el próximo envío o corrección.
 
 Si editas `evaluar_respuesta.md`, deja las etiquetas `NOTA FINAL:` y `ORIGINALIDAD:` tal como están. El sistema lee la nota y la originalidad de la respuesta del modelo buscando esas etiquetas; sin ellas, la nota no se registra.
+
+Si marcaste las rúbricas por criterio, la IA puede corregir cada pregunta con una rúbrica de cinco niveles por criterio que el equipo revisa y aprueba. En Configuración › Tests › Rúbricas, elige la instancia y haz clic en «Generar las que faltan»; revisa cada una con «Ver y editar» y apruébala. «Probar la rúbrica» la aplica a respuestas ya corregidas y compara las notas, sin mandar correos. Para que se usen, elige «Con la rúbrica» en Configuración › Semestre › Notas y correo: cada instancia se corrige con la rúbrica cuando todas las suyas están aprobadas, y con la pauta mientras tanto.
 
 ## 4.6 Simular el primer envío
 
