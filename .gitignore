@@ -52,6 +52,9 @@ respaldos/
 subir/
 anexo/
 
+# El manual de cada curso que deja instalar.py al lado del .env (modulos/manual.py).
+/manual_*.html
+
 # Artefactos generados a partir del README (se regeneran con pandoc)
 README_IN5162.pdf
 README_IN5162.docx
