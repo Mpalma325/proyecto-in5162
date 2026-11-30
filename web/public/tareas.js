@@ -53,14 +53,12 @@ const PESTANAS = [
     botonReal: (envia) => (envia ? `Corregir ${tarea} y mandar feedback` : `Corregir ${tarea} y dejarlas para revisar`),
     // La nota cuenta cuando sale el correo con el feedback, no al corregir.
     alerta: (envia) => (envia
-      ? "Se llama al modelo (gasta API) y cada alumno recibe su feedback por correo. Su nota queda registrada "
-        + "cuando sale ese correo."
-      : "Se llama al modelo (gasta API). No sale ningún correo y ninguna nota cuenta todavía: las correcciones "
-        + "quedan abajo para leerlas, editarlas y mandarlas, y cada nota cuenta cuando sale su correo."),
+      ? "Corrige con IA (gasta API) y manda el feedback a cada alumno. La nota cuenta desde ese correo."
+      : "Corrige con IA (gasta API). No sale ningún correo: las correcciones quedan abajo para revisarlas y "
+        + "mandarlas. Cada nota cuenta desde su correo."),
     confirmar: (a) => (a.no_enviar
-      ? `Vas a corregir ${tarea} con GPT (gasta tokens). Las correcciones quedan para revisarlas antes de mandarlas; `
-        + "ninguna nota cuenta hasta que sale su correo."
-      : `Vas a corregir ${tarea} con GPT y mandarle el feedback por correo a cada alumno. Son correos reales.`),
+      ? `Vas a corregir ${tarea} con IA (gasta API). Las correcciones quedan para revisarlas antes de mandarlas.`
+      : `Vas a corregir ${tarea} con IA y mandar el feedback a cada alumno. Son correos reales.`),
     despues: (d) => vistaRevision(d),
   },
   {
@@ -206,7 +204,7 @@ function ahoraTocaTarea(d) {
   if (d.porMandar > 0) {
     return { id: "corregir", texto: `Revisar y mandar ${d.porMandar === 1 ? "la corrección pendiente"
       : `las ${d.porMandar} correcciones pendientes`} de ${tarea}`,
-      motivo: "El feedback no ha salido, así que esas notas todavía no cuentan." };
+      motivo: "Sin feedback enviado, esas notas no cuentan." };
   }
   if (d.respondieron < d.enviados) {
     const faltan = d.enviados - d.respondieron;
@@ -256,7 +254,7 @@ function pestanasDeTarea(d) {
 function lineaEstadoTarea(d) {
   if (d === undefined) return el("p", { class: "estado-curso" }, `${tarea}: leyendo en qué va…`);
   if (d === false) {
-    return el("p", { class: "estado-curso" }, `${tarea}: no pude leer en qué va (notas.csv). Las pestañas funcionan igual.`);
+    return el("p", { class: "estado-curso" }, `${tarea}: no pude leer notas.csv. Las pestañas funcionan igual.`);
   }
   const m = String(d.primerEnvio).match(/^\d{4}-(\d{2})-(\d{2})/);
   // Respondio se llena al recolectar: lo que no se ha recolectado no se sabe.
@@ -273,7 +271,7 @@ function lineaEstadoTarea(d) {
     toca
       ? ["Toca ", el("a", { href: `#${toca.id}`, onclick: (e) => { e.preventDefault(); irA(toca.id); } }, accion), ".",
         toca.motivo ? ` ${toca.motivo}` : ""]
-      : "Cerrada: todos los que recibieron la pregunta respondieron y quedaron corregidos.");
+      : "Cerrada: todas las respuestas están corregidas.");
 }
 
 function pintarCabecera() {
@@ -287,13 +285,13 @@ function pintarCabecera() {
 function faltaPasoAnterior(d) {
   if (!d) return null;
   if (pestana.id === "enviar" && !d.generadas) {
-    return caja("aviso", `Todavía no hay preguntas generadas de ${tarea}: genéralas en el paso 1 antes de enviarlas.`);
+    return caja("aviso", `${tarea} no tiene preguntas generadas: genéralas en el paso 1.`);
   }
   if ((pestana.id === "recolectar" || pestana.id === "corregir") && !d.enviados) {
-    return caja("aviso", `${tarea} todavía no se envía: no hay respuestas que ${pestana.id === "corregir" ? "corregir" : "recolectar"}.`);
+    return caja("aviso", `${tarea} todavía no se envía.`);
   }
   if (pestana.id === "segunda" && !d.enviados) {
-    return caja("aviso", `${tarea} todavía no se envía: la segunda oportunidad es para quienes no respondieron la primera.`);
+    return caja("aviso", `${tarea} todavía no se envía.`);
   }
   return null;
 }
@@ -442,7 +440,7 @@ function grupoChequeo(g, selects, correosSel, roster) {
     return el("details", {},
       el("summary", {}, `⊘ ${g.archivo} — igual a ${g.identico_a}`),
       el("div", { class: "contenido" }, caja("info",
-        `Tiene el mismo contenido que ${g.identico_a}: las preguntas se generan una sola vez, con ese archivo.`)));
+        `Igual a ${g.identico_a}: las preguntas se generan una vez, con ese archivo.`)));
   }
   let icono, resumen;
   if (g.bloqueo.length) [icono, resumen] = ["❌", "se va a saltar"];
@@ -461,8 +459,8 @@ function grupoChequeo(g, selects, correosSel, roster) {
   } else {
     contenido.push(el("p", { class: "nota-pie" }, `Integrantes según: ${g.origen_integrantes}`));
     if (g.sin_roles) {
-      contenido.push(caja("aviso", "El grupo no declaró quién hizo qué: la pregunta de cada integrante se "
-        + "asignó al azar. Se puede cambiar aquí."));
+      contenido.push(caja("aviso", "El grupo no declaró quién hizo qué: las preguntas se asignaron al azar. "
+        + "Puedes cambiarlas aquí."));
     }
     contenido.push(el("div", { class: "integrantes" }, g.integrantes.map((i) => {
       const asignada = g.asignacion[i.nombre];
@@ -576,14 +574,14 @@ function dibujarChequeo(informe, destino, cuando, roster = []) {
     lineaContexto(informe.contexto),
     informe.desempacados?.length ? caja("info", `Se abrieron los .rar: ${informe.desempacados.join(", ")}.`) : null,
     ...(informe.rar_omitidos || []).map((o) => caja("aviso", o)),
-    informe.repetidos_en_lista?.length ? caja("aviso", "Correo repetido en la lista de alumnos, cuenta una vez "
-      + `(vale la última fila): ${informe.repetidos_en_lista.join(", ")}.`) : null,
+    informe.repetidos_en_lista?.length ? caja("aviso", "Repetido en la lista de alumnos (vale la última fila): "
+      + `${informe.repetidos_en_lista.join(", ")}.`) : null,
     el("div", { class: "kpis", style: "grid-template-columns: repeat(3, 1fr)" },
       kpi("Preguntas que se generarían", aGenerar), kpi("Sin correo, a resolver", sinCorreo),
       kpi("Grupos que se saltarían", grupos.length - activos.length)),
     // Pasó en T2 de 2026-2: un alumno subió una versión propia además de la de su grupo.
     duplicados.length ? caja("aviso", el("div", {},
-      "Aparecen en más de una entrega. Reciben una sola pregunta, la de la primera entrega:",
+      "En más de una entrega (reciben la pregunta de la primera):",
       el("ul", {}, duplicados.map((d) => el("li", {}, `${d.nombre} (${d.correo}): ${d.archivos.join(" y ")}`))))) : null,
     ...grupos.map((g) => grupoChequeo(g, selects, correosSel, roster)),
   ].filter(Boolean);
@@ -608,8 +606,8 @@ function dibujarChequeo(informe, destino, cuando, roster = []) {
         boton.disabled = false;
       }
     });
-    partes.push(el("p", { class: "nota-pie" }, "Las preguntas asignadas y los correos elegidos a mano los usan "
-      + "Generar y Enviar."), el("div", { class: "acciones" }, boton), mensaje);
+    partes.push(el("p", { class: "nota-pie" }, "Generar y Enviar usan lo que elijas aquí."),
+      el("div", { class: "acciones" }, boton), mensaje);
   }
   if (informe.sin_entrega.length) {
     partes.push(el("details", {},
@@ -720,8 +718,8 @@ function vistaGenerar(destino) {
   }
 
   partes.push(
-    el("p", { class: "nota-pie" }, "Los nombres que no calcen con Configuración › Tareas › Alumnos quedan sin correo "
-      + "hasta que se elija en el estado de las entregas."),
+    el("p", { class: "nota-pie" }, "Quien no calce con la lista de alumnos queda sin correo hasta que lo elijas "
+      + "en el estado de las entregas."),
     el("div", { class: "form-trabajo" }, boton,
       el("span", { class: "costo" }, "Una llamada al modelo por alumno. No manda correos.")));
 
@@ -844,8 +842,8 @@ function vistaSegunda(destino) {
   const enviar = el("button", { class: "primario", type: "button" });
   // Solo textos: qué se manda al pedir el trabajo se decide en el clic.
   const actualizar = () => {
-    alerta.replaceChildren(prueba.checked ? "" : el("div", { class: "nota-real" }, el("strong", {}, "Envío real: quienes "
-      + "no respondieron reciben la pregunta nueva por correo. No se puede deshacer.")));
+    alerta.replaceChildren(prueba.checked ? "" : el("div", { class: "nota-real" }, el("strong", {}, "Quienes no "
+      + "respondieron reciben la pregunta nueva por correo. No se puede deshacer.")));
     enviar.classList.toggle("real", !prueba.checked);
     enviar.textContent = prueba.checked ? `Ver los borradores de ${tarea}`
       : `Enviar la pregunta nueva de ${tarea}`;
@@ -853,14 +851,14 @@ function vistaSegunda(destino) {
   prueba.addEventListener("change", actualizar);
   enviar.addEventListener("click", async () => {
     if (!prueba.checked && !await confirmar(`Vas a mandar la pregunta nueva de ${tarea} a quienes no respondieron la `
-      + "primera. Son correos reales. Quien ya la recibió no la recibe de nuevo.\n\n¿Confirmas?", enviar.textContent,
+      + "primera (nadie la recibe dos veces). Son correos reales.\n\n¿Confirmas?", enviar.textContent,
     "real")) return;
     pedir({ paso: "enviar", prueba: prueba.checked }, enviar);
   });
   actualizar();
 
   return [
-    el("p", {}, "Una pregunta nueva para quienes recibieron la primera y no respondieron, una vez vencido el plazo."),
+    el("p", {}, "Una pregunta nueva para quienes no respondieron a tiempo."),
     el("h4", {}, "1 · Preparar"),
     el("p", { class: "nota-pie" }, "Una llamada al modelo por alumno. No manda correos."),
     el("div", { class: "form-trabajo" }, preparar),
@@ -1002,7 +1000,7 @@ function editorPreguntas() {
     nodo.replaceChildren(el("details", { class: "preguntas-tarea" },
       el("summary", {}, `Leer o corregir las preguntas antes de enviarlas (${porEnviar.length})`),
       el("div", { class: "contenido" },
-        el("p", { class: "nota-pie" }, "El alumno recibe la pregunta. La pauta no la ve: es lo que usa el modelo al corregir."),
+        el("p", { class: "nota-pie" }, "El alumno recibe la pregunta; la pauta solo la usa el modelo."),
         conAviso ? caja("aviso", `${conAviso} pregunta(s) citan código que no está en la entrega. Revísalas antes de enviar.`) : "",
         ...porEnviar.map((f) => el("details", { class: "candidato", ...(avisoDe(f) ? { open: "" } : {}) },
           el("summary", {}, el("strong", {}, f[iN]), " ",
@@ -1097,9 +1095,9 @@ function vistaEnviar(p, destino) {
     let aviso = "";
     if (real && hora && m) {
       const pl = plan(hora, m);
-      aviso = `La pregunta sale ${textoProgramado(pl.inicio)}, con plazo hasta las ${horaCorta(pl.plazo)}. A las `
-        + `${horaCorta(pl.recolectar)} se recolectan las respuestas y a las ${horaCorta(pl.corregir)} se corrigen, sin `
-        + "mandar el feedback: queda para revisarlo en el paso 4. Una vez que sale no se puede deshacer.";
+      aviso = `Sale ${textoProgramado(pl.inicio)}, plazo hasta las ${horaCorta(pl.plazo)}. Se recolecta a las `
+        + `${horaCorta(pl.recolectar)} y se corrige a las ${horaCorta(pl.corregir)}, sin feedback (se revisa en el `
+        + "paso 4). Una vez que sale no se puede deshacer.";
     } else if (real) {
       aviso = `Cada alumno recibe su pregunta por correo, con ${m || "?"} minutos para responder. No se puede deshacer.`;
     }
@@ -1118,8 +1116,8 @@ function vistaEnviar(p, destino) {
       pl = plan(hora, m);
       if (pl.inicio.getTime() < Date.now() - 60_000) { alert("Esa hora ya pasó. Elige otra."); return; }
       if (!await confirmar(`Vas a programar las preguntas de ${tarea}: salen ${textoProgramado(pl.inicio)}, con ${m} minutos `
-        + `para responder (hasta las ${horaCorta(pl.plazo)}). Después se recolectan y se corrigen solas, sin mandar el `
-        + "feedback.\n\nSon correos reales. Hasta esa hora se puede cancelar en Últimos trabajos. ¿Confirmas?",
+        + `para responder (hasta las ${horaCorta(pl.plazo)}). Se recolectan y corrigen solas, sin feedback.`
+        + "\n\nSon correos reales. Hasta esa hora se puede cancelar en Últimos trabajos. ¿Confirmas?",
       boton.textContent, "real")) return;
     } else if (real && !await confirmar(`Vas a mandar las preguntas de ${tarea} a los alumnos, con ${m} minutos para `
       + "responder. Son correos reales.\n\n¿Confirmas?", boton.textContent, "real")) return;
@@ -1147,10 +1145,9 @@ function vistaEnviar(p, destino) {
         pedidos.push(await pedirTrabajo(semestre, "tareas.corregir",
           { tarea, prueba: false, no_enviar: true, a_las: pl.corregir.toISOString(),
             ...(solo ? { solo, sin_tarde: true } : {}) }));
-        hecho.replaceChildren(caja("exito", `Quedó programado. Las preguntas salen ${textoProgramado(pl.inicio)}, con `
-          + `plazo hasta las ${horaCorta(pl.plazo)}; a las ${horaCorta(pl.recolectar)} se recolecta y a las `
-          + `${horaCorta(pl.corregir)} se corrige, para revisar en el paso 4. Si alguien responde tarde, recolecta de `
-          + "nuevo a mano."));
+        hecho.replaceChildren(caja("exito", `Programado: sale ${textoProgramado(pl.inicio)}, plazo hasta las `
+          + `${horaCorta(pl.plazo)}, se recolecta a las ${horaCorta(pl.recolectar)} y se corrige a las `
+          + `${horaCorta(pl.corregir)}. Lo que llegue tarde se recolecta a mano.`));
         await seguir(pedidos[0], destino);
       }
       historial.dibujar(semestre);
@@ -1350,9 +1347,8 @@ async function cargarRevision(nodo, destino, t) {
   nodo.replaceChildren(
     el("hr"),
     el("h4", {}, `Correcciones por revisar (${pendientes.length})`),
-    el("p", { class: "nota-pie" }, "El alumno no ha recibido nada y estas notas todavía no cuentan: cada una cuenta "
-      + "cuando sale su correo. Sale lo que quede escrito aquí, y el registro guarda quién lo mandó y qué cambió "
-      + "respecto de la propuesta del modelo."),
+    el("p", { class: "nota-pie" }, "El alumno no ha recibido nada; cada nota cuenta desde su correo. Sale lo que "
+      + "quede escrito aquí."),
     el("div", { class: "acciones" },
       el("button", { class: "enlace", type: "button", onclick: () => todas(true) }, "Todas"),
       el("button", { class: "enlace", type: "button", onclick: () => todas(false) }, "Ninguna")),
