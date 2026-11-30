@@ -32,7 +32,7 @@ python3 instalar.py cuestionario     # responde de nuevo qué quieres hacer con 
 
 Cuando quien mantiene el sistema avise que hay una versión nueva:
 
-1. Revisa en el sitio que no haya un trabajo corriendo (el historial de trabajos aparece en «Tests semanales» y en «Tareas»). Si la tutoría automática está prendida, no actualices entre las 17:30 y las 18:30.
+1. Revisa en el sitio que no haya un trabajo corriendo (el historial de trabajos aparece en «Tests semanales» y en «Tareas»). Si la tutoría automática está prendida, no actualices en la media hora antes ni después de su hora (Configuración › La IA › Parámetros; 18:00 si no la cambiaste).
 2. En Cloud Shell, desde la carpeta del sistema:
 
    ```
@@ -143,8 +143,8 @@ python3 instalar.py cuestionario
 
 Hace otra vez las preguntas de la instalación sobre qué quieres hacer con la plataforma (página 3, sección 3.4) y aplica las respuestas nuevas:
 
-- cambia los parámetros del sitio que salen de ellas: qué partes del sitio se muestran, la tutoría diaria, los dos grupos y las notas de Tareas;
-- reemplaza en la plantilla `configuracion.json` y `escala_notas.json`, con los que nace cada semestre nuevo. El sitio guarda la versión anterior en su historial.
+- cambia los parámetros del sitio que salen de ellas: qué partes del sitio se muestran, la tutoría diaria y su hora, los dos grupos y las notas de Tareas;
+- reemplaza en la plantilla `configuracion.json`, `escala_notas.json` y los correos de la pregunta y de la corrección de Tests, con los que nace cada semestre nuevo. El sitio guarda la versión anterior en su historial: si habías editado esos correos en la plantilla, copia tus cambios antes de correr el comando.
 
 El semestre activo y los anteriores no cambian. En ellos, la escala y lo que muestra el correo se cambian en Configuración › Semestre › Notas y correo, y el modo de revisión de cada semana, en Configuración › Tests › Preguntas.
 

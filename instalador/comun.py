@@ -306,6 +306,37 @@ class Preguntador:
             for i, linea in enumerate(textwrap.wrap(error, ANCHO - 4)):
                 self.escribir(f"  {'✗' if i == 0 else ' '} {linea}")
 
+    def responder(self, ficha: dict, validar):
+        """Una pregunta del cuestionario, descrita como datos (`ficha` en
+        instalador/cuestionario.py). `validar(texto)` devuelve (valor, error).
+
+        Las de una opción o varias se responden con números, como `elegir`;
+        las de número, porcentaje, hora o texto corto, escribiendo el valor,
+        y se piden de nuevo hasta que sirvan. Devuelve el valor normalizado."""
+        if ficha["tipo"] in ("una", "varias"):
+            claves = [o["clave"] for o in ficha["opciones"]]
+            elegido = {}
+
+            def revisar(indices):
+                elegido["valor"], error = validar(",".join(claves[i] for i in indices))
+                return error
+
+            self.elegir(ficha["texto"], [(o["titulo"], o["detalle"]) for o in ficha["opciones"]],
+                        multiple=ficha["tipo"] == "varias", nota=ficha["nota"], revisar=revisar,
+                        defecto=claves.index(ficha["defecto"]) if ficha["defecto"] in claves else None)
+            return elegido["valor"]
+        if ficha["nota"]:
+            self.escribir("")
+            for linea in textwrap.wrap(ficha["nota"], ANCHO - 2):
+                self.escribir(f"  {linea}")
+        texto = ficha["texto"] + (f" ({ficha['unidad']})" if ficha["unidad"] else "")
+        while True:
+            valor, error = validar(self.pedir(texto, defecto=ficha["defecto_texto"]))
+            if not error:
+                return valor
+            for i, linea in enumerate(textwrap.wrap(error, ANCHO - 4)):
+                self.escribir(f"  {'✗' if i == 0 else ' '} {linea}")
+
 
 def paso(texto: str, escribir=print) -> None:
     escribir(f"\n=== {texto}")

@@ -333,13 +333,14 @@ FLUJOS = {
 # Los parámetros de la página que el motor le pasa al script. config.py los toma
 # de las variables de entorno antes que del .env. Solo estos: si la tabla de
 # parámetros trajera otra cosa, no llega al script.
-# TUTORIA_AUTOMATICA la usa el cron del sitio y MODULOS solo la página (qué
-# partes se muestran); acá pasan igual, para que config.py las vea como el resto.
+# TUTORIA_AUTOMATICA y TUTORIA_HORA las usa el cron del sitio, y MODULOS solo la
+# página (qué partes se muestran); acá pasan igual, para que config.py las vea
+# como el resto.
 # NOMBRE_REMITENTE pasa también vacío: así borrarlo en la página le gana a un
 # valor del .env.
 PARAMETROS = ("MODELO", "TEMPERATURA", "MAX_TOKENS", "NOTA_MIN", "NOTA_MAX",
               "TAREA_DEFAULT", "GRUPO_CONTROL_TRATAMIENTO", "GRUPO_SEED", "PRECIOS_API",
-              "TUTORIA_AUTOMATICA", "MODULOS", "NOMBRE_REMITENTE")
+              "TUTORIA_AUTOMATICA", "TUTORIA_HORA", "MODULOS", "NOMBRE_REMITENTE")
 
 # ---------------------------------------------------------------- qué archivos baja
 

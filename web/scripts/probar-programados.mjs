@@ -105,7 +105,7 @@ check("y le quita la marca, sin tocar el resto de sus argumentos",
   filas.get(lejos).argumentos);
 check("el cancelado no se encola ni se revive", !avisos.includes(cancelado) && filas.get(cancelado).estado === "cancelado");
 r = await W.encolarLosQueEsperan(env, hoy + 52 * DIA, avisar);
-check("correrlo dos veces (las dos horas del cron) no avisa dos veces", r.length === 0 && avisos.length === 1,
+check("correrlo dos veces (el cron corre cada hora) no avisa dos veces", r.length === 0 && avisos.length === 1,
   JSON.stringify(avisos));
 check("el de 120 días sigue esperando", JSON.parse(filas.get(otro).argumentos)._en_espera === true);
 const pw = W.porEncolar([{ id: "a", argumentos: JSON.stringify({ a_las: en(5), _en_espera: true }) },

@@ -114,15 +114,17 @@ Enter deja la firma que aparece entre corchetes: «Equipo» y el código del cur
 === Qué quieres hacer con la plataforma
 ```
 
-Son cinco preguntas de alternativas, y ninguna pide texto: se responde con el número de la alternativa. Debajo de cada una aparece lo que hace la plataforma si la eliges, y cada pregunta termina con lo que no hace o con algo que conviene saber. La primera acepta varios números separados por comas, por ejemplo `1,3,4`; en las demás, Enter acepta la alternativa entre corchetes.
+Ninguna pregunta pide texto libre. Las de alternativas se responden con el número; debajo de cada alternativa aparece lo que hace la plataforma si la eliges. Las notas, la exigencia y la hora se escriben en un campo, y si el valor no sirve el instalador dice por qué y lo pide de nuevo. En todas, Enter acepta lo que aparece entre corchetes. Solo se pregunta lo que corresponde a lo que marcaste, así que no siempre son las mismas.
 
-1. Qué quieres hacer: Tests semanales por correo, Tareas grupales con una pregunta por integrante, seguir el avance del curso, analizar las respuestas, un experimento con dos grupos, afinar la pauta o corregir con rúbricas por criterio. Hay que marcar Tests, Tareas o las dos, porque lo demás trabaja sobre sus respuestas. Si marcas solo Tareas, no aparecen las preguntas 2, 3 y 5, que son de Tests. Lo que no marques no aparece en el sitio: si eliges solo Tests, el menú no muestra Tareas.
-2. En Tests, quién decide cuándo le llega la corrección al alumno: tú apruebas cada una, las apruebas solo las primeras semanas, o salen solas.
-3. Qué números ve el alumno en el correo de su corrección: todos, solo el puntaje de cada pregunta, o ninguno.
-4. La escala de notas: de 1,0 a 7,0 con 60, 50 o 70 % de exigencia, o de 4,0 a 7,0.
-5. Qué hace la tutoría con las dudas de los alumnos sobre su corrección: responde sola a las 18:00, responde cuando tú la lances, o no se usa.
+1. Qué quieres hacer. Acepta varios números separados por comas, por ejemplo `1,5`. Las alternativas son Tests por correo, Preguntas sin nota (para estudiar cómo responde un grupo, sin calificar), Tareas grupales, Corrección con rúbrica, Seguir el avance, Analizar las respuestas y Experimento con dos grupos. Hay que marcar Tests, Preguntas sin nota o Tareas, porque lo demás trabaja sobre sus respuestas, y Tests y Preguntas sin nota no van juntos. Con Tests, el sitio trae también «Afinar la pauta». Lo que no marques no aparece en el sitio: si eliges solo Tests, el menú no muestra Tareas.
+2. Quién decide cuándo le llega la corrección al alumno: tú apruebas cada una, las apruebas solo las primeras semanas, o salen solas.
+3. Cómo se califica en Tests: con nota, con porcentaje (de 0 a 100) o con puntaje (de 0 al máximo que elijas).
+4. Con nota: la nota mínima y la máxima (1,0 y 7,0), la exigencia (60 %) y la nota de aprobación (4,0). Con exigencia 0 la nota sube pareja de la mínima a la máxima y no se pregunta la aprobación. Si marcaste Tareas, la nota mínima y la máxima se preguntan aunque no uses Tests, porque también son las de Tareas.
+5. Con puntaje: el puntaje máximo (10).
+6. Qué números ve el alumno en el correo de su corrección: todos, solo el puntaje de cada pregunta, o ninguno. Con Preguntas sin nota no se pregunta: el correo no muestra números.
+7. Qué hace la tutoría con las dudas de los alumnos sobre su corrección: responde sola una vez al día, responde cuando tú la lances, o no se usa. Si eliges que responda sola, pregunta a qué hora de Chile, en punto (18:00).
 
-Con las respuestas, el curso parte configurado. Qué partes del sitio se muestran, la tutoría diaria, los dos grupos y las notas de Tareas quedan en los parámetros del sitio. La revisión, el correo y la escala de Tests quedan en la plantilla con que se crea cada semestre. Todo se cambia después en el sitio. Para responder de nuevo el cuestionario, corre `python3 instalar.py cuestionario` (página 5).
+Con las respuestas, el curso parte configurado. Qué partes del sitio se muestran, la tutoría diaria y su hora, los dos grupos y las notas de Tareas quedan en los parámetros del sitio. La revisión, la escala, lo que muestra el correo y los textos de los correos de Tests quedan en la plantilla con que se crea cada semestre. Todo se cambia después en el sitio. Para responder de nuevo el cuestionario, corre `python3 instalar.py cuestionario` (página 5).
 
 ### El correo del curso
 
@@ -283,12 +285,12 @@ Según la documentación de Cloudflare, el permiso Workers Scripts del token alc
 Crea las tablas del sitio y guarda los parámetros que salen del cuestionario, uno por línea. Por ejemplo:
 
 ```
-  ✓ el sitio muestra: Tests semanales (lo demás se prende en Configuración › La IA › Parámetros)
+  ✓ el sitio muestra: Tests por correo, Afinar la pauta (lo demás se prende en Configuración › La IA › Parámetros)
   ✓ tutoría automática apagada (se prende en Configuración › La IA › Parámetros)
   ✓ un solo grupo: todos reciben la misma pregunta
 ```
 
-La primera línea dice qué partes del sitio quedan a la vista; si marcaste todo, dice «el sitio muestra todo». Si elegiste Tareas, aparecen también la nota mínima y la máxima. La tutoría automática queda apagada salvo que hayas elegido que responda sola a las 18:00. Si vuelves a correr el instalador, estos parámetros no cambian lo que hayas cambiado en el sitio. Su lugar en el sitio es Configuración › La IA › Parámetros (la página 4 lo explica).
+La primera línea dice qué partes del sitio quedan a la vista; si marcaste todo, dice «el sitio muestra todo». Si elegiste Tareas, aparecen también la nota mínima y la máxima. La tutoría automática queda apagada salvo que hayas elegido que responda sola; en ese caso aparece también la hora. Si vuelves a correr el instalador, estos parámetros no cambian lo que hayas cambiado en el sitio. Su lugar en el sitio es Configuración › La IA › Parámetros (la página 4 lo explica).
 
 ### El motor en Google Cloud
 
@@ -346,7 +348,7 @@ Es normal. Termina con:
   ✓ 21 archivos nuevos, 0 ya estaban (esos no se tocan)
 ```
 
-Si no elegiste Tests en el cuestionario, son 20: falta la escala de Tests.
+Si no elegiste Tests ni Preguntas sin nota en el cuestionario, son 20: falta la escala de Tests.
 
 ## 3.6 El final
 

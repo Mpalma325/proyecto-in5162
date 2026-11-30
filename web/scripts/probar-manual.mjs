@@ -17,7 +17,7 @@ probar("lo que trabaja sobre Tests no se ve sin Tests", !seccionVisible(m.leerMo
 probar("manual.js trae secciones con título, módulos y HTML",
   SECCIONES.length > 0 && SECCIONES.every((s) => s.titulo && Array.isArray(s.modulos) && s.html.startsWith("<")));
 probar("los nombres de lo encendido salen de modulos.js",
-  nombresActivos(m.leerModulos("tests,criterio")).join(",") === "Tests semanales,Afinar la pauta",
+  nombresActivos(m.leerModulos("tests,criterio")).join(",") === "Tests por correo,Afinar la pauta",
   nombresActivos(m.leerModulos("tests,criterio")).join(","));
 
 for (const [ok, nombre, detalle] of casos) console.log(`${ok ? "OK" : "FALLA"}\t${nombre}${ok || !detalle ? "" : `\t${detalle}`}`);
