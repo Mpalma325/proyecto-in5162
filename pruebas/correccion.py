@@ -17,6 +17,7 @@ import contextlib
 import csv
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -196,6 +197,7 @@ check("correo con puntajes: los niveles sin NOTA FINAL", "nivel 4 de 5" in html 
 html = C.armar_html(r, C.NADA)
 check("correo con nada: sin niveles ni nota, con el racional",
       "nivel 4 de 5" not in html and "NOTA FINAL" not in html and "«cita»" in html, html)
+check("con nada, el racional tampoco trae el número de nivel", not re.search(r"nivel \d", html), html)
 docente = C.texto_docente(r)
 check("para el docente: los niveles, el criterio que no aplica y la NOTA FINAL",
       "Precisión conceptual — nivel 4 de 5" in docente and "Aplicación a casos — no aplica: La pregunta no pide un caso."

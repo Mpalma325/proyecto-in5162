@@ -237,6 +237,13 @@ with semestre_desechable(base="_template", sid="_tmp_corregir_rubrica") as (sid,
         cuerpo = cuerpos.get(CORREOS["caro"], "")
         check("nada: ni niveles ni nota, con el racional",
               "nivel 4 de 5" not in cuerpo and "NOTA FINAL" not in cuerpo and "«cita de" in cuerpo, cuerpo[-800:])
+        check("nada: el racional tampoco dice el nivel",
+              "Corresponde al nivel" not in cuerpo and "Para el nivel" not in cuerpo, cuerpo[-800:])
+        check("sin_niveles saca el número y deja la explicación",
+              C.sin_niveles("«x» Corresponde al nivel 3 porque define bien. Para el nivel 4 faltaría un ejemplo.")
+              == "«x» Define bien. Para mejorar, faltaría un ejemplo."
+              and C.sin_niveles("«x». Corresponde al nivel 5.") == "«x».",
+              C.sin_niveles("«x» Corresponde al nivel 3 porque define bien. Para el nivel 4 faltaría un ejemplo."))
         check("y la nota también se registra", nota_de("caro").get("Nota") == "6,2", nota_de("caro"))
 
         titulo("5. revisar: el docente sube un nivel y la nota se recalcula al enviar")

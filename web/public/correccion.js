@@ -467,6 +467,23 @@ function cierreHtml(c) {
   return partes;
 }
 
+const NIVEL_PORQUE = /Corresponde al nivel \d+\s*(?:de 5\s*)?(?:porque|,)\s*/gi;
+const NIVEL_SOLO = /\s*Corresponde al nivel \d+(?: de 5)?\s*\./gi;
+const NIVEL_SIGUIENTE = /Para (?:alcanzar |llegar a )?el nivel \d+(?: de 5)?,?\s*/gi;
+const NIVEL_NUMERO = /\bnivel \d+(?: de 5)?/gi;
+
+/** El racional sin el número de nivel, para el correo con `nada` (correccion.sin_niveles). */
+export function sinNiveles(racional) {
+  let texto = String(racional || "").replace(NIVEL_SOLO, "").replace(NIVEL_SIGUIENTE, "Para mejorar, ");
+  const partes = texto.split(NIVEL_PORQUE);
+  if (partes.length > 1) {
+    texto = partes[0] + partes.slice(1).map((p) => p.slice(0, 1).toUpperCase() + p.slice(1)).join("");
+  }
+  // Si el modelo lo dijo de otra forma, al menos sin el número.
+  texto = texto.replace(NIVEL_NUMERO, "nivel");
+  return texto.replace(/\s{2,}/g, " ").trim();
+}
+
 /** Por pregunta, cada criterio que aplica: nombre, nivel (salvo con `nada`) y racional (correccion._armar_rubrica). */
 function armarRubrica(c, muestra) {
   const varias = c.preguntas.length > 1;
@@ -476,7 +493,8 @@ function armarRubrica(c, muestra) {
     for (const x of p.criterios) {
       if (!x.aplica) continue;
       const lineas = [`<b>${esc(x.nombre)}</b>${muestra !== NADA ? ` · nivel ${esc(textoValor(x.nivel))} de 5` : ""}`];
-      if (x.racional) lineas.push(conSaltos(x.racional));
+      const racional = muestra === NADA ? sinNiveles(x.racional) : x.racional;
+      if (racional) lineas.push(conSaltos(racional));
       partes.push(`<p>${lineas.join("<br>\n")}</p>`);
     }
   }

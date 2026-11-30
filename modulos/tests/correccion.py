@@ -691,6 +691,29 @@ def _cierre_html(c: dict) -> list[str]:
     return partes
 
 
+_NIVEL_PORQUE = re.compile(r"Corresponde al nivel \d+\s*(?:de 5\s*)?(?:porque|,)\s*", re.IGNORECASE)
+_NIVEL_SOLO = re.compile(r"\s*Corresponde al nivel \d+(?: de 5)?\s*\.", re.IGNORECASE)
+_NIVEL_SIGUIENTE = re.compile(r"Para (?:alcanzar |llegar a )?el nivel \d+(?: de 5)?,?\s*", re.IGNORECASE)
+_NIVEL_NUMERO = re.compile(r"\bnivel \d+(?: de 5)?", re.IGNORECASE)
+
+
+def sin_niveles(racional: str) -> str:
+    """El racional sin el número de nivel, para el correo con `nada`.
+
+    El calificador escribe «Corresponde al nivel 3 porque…» y «Para el nivel 4
+    faltaría…»: con `nada` el alumno no debe ver números, y el nombre del
+    nivel se los daba igual.
+    """
+    texto = _NIVEL_SOLO.sub("", racional or "")
+    texto = _NIVEL_SIGUIENTE.sub("Para mejorar, ", texto)
+    partes = _NIVEL_PORQUE.split(texto)
+    if len(partes) > 1:
+        texto = partes[0] + "".join(p[:1].upper() + p[1:] for p in partes[1:])
+    # Si el modelo lo dijo de otra forma, al menos sin el número.
+    texto = _NIVEL_NUMERO.sub("nivel", texto)
+    return re.sub(r"\s{2,}", " ", texto).strip()
+
+
 def _armar_rubrica(c: dict, muestra: str) -> str:
     """Por pregunta, cada criterio que aplica: nombre, nivel (salvo con `nada`) y racional."""
     varias = len(c["preguntas"]) > 1
@@ -703,8 +726,9 @@ def _armar_rubrica(c: dict, muestra: str) -> str:
                 continue
             lineas = [f"<b>{_esc(x['nombre'])}</b>"
                       + (f" · nivel {_esc(_texto_valor(x['nivel']))} de 5" if muestra != NADA else "")]
-            if x["racional"]:
-                lineas.append(_con_saltos(x["racional"]))
+            racional = sin_niveles(x["racional"]) if muestra == NADA else x["racional"]
+            if racional:
+                lineas.append(_con_saltos(racional))
             partes.append("<p>" + "<br>\n".join(lineas) + "</p>")
     partes.append("<hr>")
     if muestra == NOTA and c["nota"]:
