@@ -262,4 +262,45 @@ with semestre_desechable(base="_template", sid="_tmp_chequeo_correos") as (sid, 
                                            {"nombre": "Dana Fuentes", "correo": "dana@x.cl"}])[0] == "daniel@x.cl")
     check("el nombre suelto sigue sin calzar solo", buscar_correo("Rojo", lista)[0] is None)
 
+    titulo("8. un correo repetido en alumnos.csv cuenta una vez")
+    # La misma alumna dos veces (pegada dos veces, con mayúsculas y un espacio
+    # de más en la segunda). Antes, «Nina Rojas» calzaba con «dos» alumnas y
+    # quedaba sin correo, y el chequeo la contaba dos veces en el roster.
+    from modulos.tareas import alumnos as alumnos_tareas
+    with (tmp / "alumnos.csv").open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["Nombre", "Correo", "Grupo"])
+        w.writerow(["Nina Antonia Paz Rojas", "nina@x.cl", ""])
+        w.writerow(["Pedro Ulloa Vera", "pedro@x.cl", ""])
+        w.writerow(["Nina Antonia Paz Rojas", " NINA@x.cl", ""])
+        w.writerow(["Sin Correo Nadie", "", ""])
+    lista = alumnos_tareas.cargar_alumnos()
+    check("cargar_alumnos la deja una vez",
+          [a["nombre"] for a in lista] == ["Nina Antonia Paz Rojas", "Pedro Ulloa Vera"], lista)
+    check("y su nombre incompleto de la tabla de roles calza con ella",
+          (buscar_correo("Nina Rojas", lista)[0] or "").strip().lower() == "nina@x.cl", buscar_correo("Nina Rojas", lista))
+    check("los candidatos no la repiten",
+          len({c["correo"].strip().lower() for c, _ in buscar_correo("Nina", lista)[1]})
+          == len(buscar_correo("Nina", lista)[1]), buscar_correo("Nina", lista)[1])
+    for v in carpeta.iterdir():
+        v.unlink()
+    (carpeta / "T9-Pedro.html").write_bytes(entrega("Pedro Ulloa Vera"))
+    storage.escribir_csv("T9", [])
+    informe = chequeo.revisar("T9")
+    check("el chequeo cuenta a la alumna una vez en el roster (y a quien no tiene correo)",
+          informe["total_roster"] == 3 and informe["sin_entrega"] == ["Nina Antonia Paz Rojas", "Sin Correo Nadie"],
+          (informe["total_roster"], informe["sin_entrega"]))
+    check("y avisa el correo repetido", informe["repetidos_en_lista"] == ["nina@x.cl"], informe["repetidos_en_lista"])
+    impreso = io.StringIO()
+    with redirect_stdout(impreso):
+        chequeo.imprimir(informe)
+    check("también en la pantalla", "Correo repetido en alumnos.csv, cuenta una vez (vale la última fila): nina@x.cl"
+          in impreso.getvalue(), impreso.getvalue()[:400])
+    salida = io.StringIO()
+    with patch.object(generar, "generar_preguntas", side_effect=_preguntas), redirect_stdout(salida):
+        generar.main("T9", [carpeta / "T9-Pedro.html"], interactivo=False)
+    check("generar también lo avisa, y cuenta los alumnos sin repetir",
+          "Correo repetido en alumnos.csv" in salida.getvalue() and "| 2 alumnos en CSV |" in salida.getvalue(),
+          salida.getvalue()[:400])
+
 sys.exit(resultado())

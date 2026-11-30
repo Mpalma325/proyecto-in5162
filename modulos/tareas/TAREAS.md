@@ -95,6 +95,14 @@ la página y queda en `entregas/<T>/correos_<T>.csv`; generar y enviar lo leen
 de ahí. El chequeo también avisa a quien aparece en dos entregas, que recibe
 una sola pregunta.
 
+Un correo repetido en `alumnos.csv` cuenta una vez, con la última fila, como
+en Tests: el chequeo y generar lo avisan, el roster no lo cuenta dos veces y
+el nombre incompleto de la tabla de roles calza con esa persona (antes
+calzaba con «dos» y quedaba sin correo). Si igual quedan dos filas de
+`feedback_<T>.csv` con el mismo correo, el alumno recibe una pregunta
+(`enviar`), se toma una respuesta (`recolectar`), se corrige una vez con la
+fila de la pregunta que salió (`corregir`) y le llega un feedback (`feedback`).
+
 Quien ya tiene su fila en `feedback_<T>.csv` con un correo (por ejemplo, porque
 se emparejó a mano ahí) no sale sin correo: el chequeo toma ese correo y dice
 que ya estaba en `feedback_<T>.csv`. La fila se busca en la misma entrega, por

@@ -138,12 +138,24 @@ def _al_dia_con_el_log(tarea: str, filas: list[dict], historia: dict, dry_run: b
     """
     cambio = False
     pendientes = []
+    # Un correo en dos filas recibe su corrección una vez: la de la fila que
+    # corregir dejó pendiente o, si no, la de la pregunta que se le envió.
+    _, repetidas = storage.una_por_correo(filas, ("feedback_pendiente", "message_id"))
+    sobran = {id(f) for f in repetidas}
     for fila in filas:
         correo = (fila.get("alumno_correo") or "").strip().lower()
         if not correo:
             continue
         h = historia.get(correo, {})
         en_csv = bool((fila.get("feedback_pendiente") or "").strip())
+        if id(fila) in sobran:
+            if h.get("estado") == ENVIADA and en_csv:
+                fila["feedback_pendiente"] = ""
+                cambio = True
+            elif h.get("estado") == POR_MANDAR or en_csv:
+                print(f"  ⊘ {fila['alumno_nombre']:30s}: {correo} tiene otra fila en feedback_{tarea}.csv; "
+                      "recibe su corrección una vez, con esa")
+            continue
         if h.get("estado") == POR_MANDAR:
             if not en_csv:
                 fila.update(_desde_correccion(h["correccion"]))

@@ -142,6 +142,28 @@ def actualizar_por_message_id(tarea: str, message_id: str, campos: dict) -> bool
     return encontrado
 
 
+def una_por_correo(filas: list[dict], preferir: tuple[str, ...] = ("message_id",)) -> tuple[list[dict], list[dict]]:
+    """Una fila por alumno: (las que quedan, en su orden, y las que sobran).
+
+    Dos filas pueden llevar el mismo correo: un alumno repetido en alumnos.csv
+    con dos nombres, o dos integrantes de una tabla que calzaron con él.
+    `enviar` ya le manda una sola pregunta, pero corregir y feedback tomaban
+    las dos y le llegaban dos correos. Queda la primera que tenga algo en
+    `preferir` (por defecto, la de la pregunta que salió) o, si ninguna, la primera.
+    """
+    por_correo: dict[str, list[dict]] = {}
+    for f in filas:
+        por_correo.setdefault((f.get("alumno_correo") or "").strip().lower(), []).append(f)
+    queda = set()
+    for correo, suyas in por_correo.items():
+        if not correo or len(suyas) == 1:
+            queda.update(id(f) for f in suyas)
+            continue
+        elegida = next((f for col in preferir for f in suyas if (f.get(col) or "").strip()), suyas[0])
+        queda.add(id(elegida))
+    return [f for f in filas if id(f) in queda], [f for f in filas if id(f) not in queda]
+
+
 def respondio_tarde(fila: dict, respondio: str) -> bool:
     """
     Si la respuesta llegó después del plazo de esa fila.

@@ -23,7 +23,7 @@ from pathlib import Path
 from . import asignacion as _asignacion
 from . import contexto as _contexto
 from . import config, storage
-from .alumnos import cargar_alumnos, resolver_interactivo
+from .alumnos import aviso_repetidos, cargar_alumnos, correos_repetidos, resolver_interactivo
 from .limpieza_html import (limpiar_html, extraer_secciones, extraer_autores,
                             secciones_desde_rmd, revisar_entrega,
                             es_nombre_placeholder, extraer_tabla_roles,
@@ -494,6 +494,9 @@ def main(tarea: str, archivos: list[Path], interactivo: bool = True) -> None:
         print(f"⊘ {repetido} tiene el mismo contenido que {queda}: se genera una sola vez, con {queda}.")
     archivos = [a for a in archivos if a.name not in repetidos]
     print(f"Tarea: {tarea} | {len(alumnos)} alumnos en CSV | {len(archivos)} HTMLs a procesar")
+    en_la_lista = correos_repetidos()
+    if en_la_lista:
+        print(f"⚠ {aviso_repetidos(en_la_lista)}")
     print(_contexto.describir())
     if elegido:
         print(f"  {len(elegido)} asignación(es) elegidas a mano en asignacion_{tarea}.csv")

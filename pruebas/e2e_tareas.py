@@ -578,4 +578,49 @@ with semestre_desechable(base="_template", sid="_tmp_tareas") as (sid, tmp), sin
           corregir.encabezado_feedback({"tarea": "T6", "message_id": ""}, None)[1] is None
           and corregir.encabezado_feedback({"tarea": "T6"}, None)[0].startswith("Revisión de tu respuesta"))
 
+    titulo("15. un correo en dos filas recibe una pregunta, una corrección y un feedback")
+    # Olga quedó en dos filas de feedback_T7.csv con el mismo correo (dos
+    # nombres de la tabla calzaron con ella). enviar ya le mandaba una sola
+    # pregunta; corregir y feedback tomaban las dos filas.
+    sembrar_preguntas(tmp, "T7", (("Olga Rey", "olga@x.cl"), ("O. Rey", "OLGA@x.cl "), ("Pia Sanz", "pia@x.cl")))
+    enviados.clear()
+    texto = salida_de(enviar.main, "T7", dry_run=False)
+    check("enviar le manda una sola pregunta", sorted(enviados) == ["olga@x.cl", "pia@x.cl"], enviados)
+    filas = storage.leer_csv("T7")
+    olga = next(f for f in filas if f["alumno_nombre"] == "Olga Rey")
+    for correo in ("olga@x.cl", "pia@x.cl"):
+        datos.notas.marcar_respondio(correo, datos.TAREAS, "T7", semestre_id=sid)
+        datos.log.registrar("respuesta", datos.TAREAS, "T7", correo, sid, Respuesta="Para comparar escalas.")
+    with patch("modulos.tareas.corregir._corregir_una", return_value=resultado_modelo) as corregir_una:
+        texto = salida_de(corregir.main, "T7", dry_run=False, enviar=False)
+    llamadas = sorted(c.args[2]["alumno_nombre"] for c in corregir_una.call_args_list)
+    check("corregir llama al modelo una vez por alumno, con la fila de la pregunta que salió",
+          llamadas == ["Olga Rey", "Pia Sanz"], llamadas)
+    check("y dice por qué deja la otra fila", "O. Rey" in texto and "otra fila" in texto, texto[-400:])
+    check("el log tiene una sola corrección suya",
+          len([e for e in datos.log.leer(sid, item="T7", evento="correccion") if e["Correo"] == "olga@x.cl"]) == 1)
+    enviados.clear()
+    texto = salida_de(feedback.main, "T7", por="profe@x.cl")
+    check("feedback le manda un solo correo", sorted(enviados) == ["olga@x.cl", "pia@x.cl"], (enviados, texto))
+    check("en el hilo de la pregunta que recibió",
+          next(m for m in mensajes if m["To"] == "olga@x.cl" and m["In-Reply-To"])["In-Reply-To"] == olga["message_id"])
+    enviados.clear()
+    salida_de(feedback.main, "T7", por="profe@x.cl")
+    with patch("modulos.tareas.corregir._corregir_una", return_value=resultado_modelo) as corregir_una:
+        salida_de(corregir.main, "T7", dry_run=False, enviar=True)
+    check("y correr todo de nuevo no manda nada", enviados == [] and corregir_una.call_count == 0, enviados)
+
+    # Una tarea de antes de que enviar lo impidiera: las dos filas de Quino con
+    # pregunta enviada, y respuesta a las dos.
+    sembrar_preguntas(tmp, "T8", (("Quino Lara", "quino@x.cl"), ("Q. Lara", "quino@x.cl")))
+    storage.actualizar_fila("T8", "g1.html", "Quino Lara", {"message_id": "<p1-quino@curso.test>"})
+    storage.actualizar_fila("T8", "g1.html", "Q. Lara", {"message_id": "<p2-quino@curso.test>"})
+    entrantes = {f"<p{i}-quino@curso.test>": [{"remitente": "quino@x.cl", "texto": f"Respuesta {i}.",
+                                               "fecha": datetime.now().astimezone().isoformat()}] for i in (1, 2)}
+    with patch("modulos.tareas.recolectar.buscar_respuestas", return_value=entrantes):
+        texto = salida_de(recolectar.main, "T8")
+    respuestas = datos.log.leer(sid, flujo=datos.TAREAS, item="T8", evento="respuesta")
+    check("recolectar registra una sola respuesta por alumno",
+          [e["Respuesta"] for e in respuestas] == ["Respuesta 1."] and "ya se tomó" in texto, (respuestas, texto))
+
 sys.exit(resultado())

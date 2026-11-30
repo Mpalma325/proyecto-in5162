@@ -238,6 +238,12 @@ def main(tarea: str, dry_run: bool = False, enviar: bool = True,
         if respuestas.get(f.get("alumno_correo", "").strip().lower())
         and not _datos.notas.ya_corregido(f.get("alumno_correo", ""), _datos.TAREAS, tarea)
     ]
+    # Con dos filas para el mismo correo, se corregía dos veces la misma respuesta
+    # y le llegaban dos correos. Vale la fila de la pregunta que se le envió.
+    pendientes, repetidas = storage.una_por_correo(pendientes)
+    for f in repetidas:
+        print(f"  ⊘ {f['alumno_nombre']:30s}: {f['alumno_correo'].strip().lower()} tiene otra fila en "
+              f"feedback_{tarea}.csv; se corrige una vez, con la pregunta que se le envió")
     # Cuándo respondió, según el correo (notas.csv), no cuándo se recolectó.
     for f in pendientes:
         correo = f["alumno_correo"].strip().lower()
