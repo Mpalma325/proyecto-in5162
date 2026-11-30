@@ -22,6 +22,8 @@ export const MODULOS = [
     muestra: "Resultados › Grupos y el filtro por grupo." },
   { id: "criterio", nombre: "Afinar la pauta", requiere: "tests",
     muestra: "Configuración › La IA › Probar criterio." },
+  { id: "rubricas", nombre: "Rúbricas por criterio", requiere: "tests",
+    muestra: "Configuración › Tests › Rúbricas y, en Notas y correo, si los Tests se corrigen con la pauta o la rúbrica." },
 ];
 export const IDS = MODULOS.map((m) => m.id);
 const POR_ID = new Map(MODULOS.map((m) => [m.id, m]));
@@ -89,7 +91,7 @@ export const PESTANAS = {
   datos: {
     preguntas: "tests", semestre: "tests",
     entregas: "tareas", feedback: "tareas", contexto: "tareas",
-    probar: "criterio",
+    probar: "criterio", rubricas: "rubricas",
   },
   // Resultados (app.js). Alumnos y Pendientes son de Tests: ahí se ve y se ajusta
   // cada nota, y Descargar datos trae la sábana con las notas del semestre.
@@ -122,6 +124,7 @@ export function seccionesConfiguracion(secciones, activos) {
 export function moduloDeFlujo(flujo) {
   const f = String(flujo || "");
   if (f === "tests.experimento") return "criterio";
+  if (f === "tests.rubrica" || f === "tests.probar_rubrica") return "rubricas";
   if (f === "tests.resumen") return "seguimiento";
   if (f.startsWith("tests.")) return "tests";
   if (f.startsWith("tareas.")) return "tareas";

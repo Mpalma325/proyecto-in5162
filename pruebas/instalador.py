@@ -1331,7 +1331,8 @@ check("la primera dice lo que la plataforma no hace",
 js = "\n".join(f.read_text(encoding="utf-8") for f in (RAIZ / "web" / "public").glob("*.js"))
 nombres = ["Revisar", "Responder dudas", "Notas y correo", "Probar criterio", "Entregas", "Alumnos",
            "Preguntas", "Prompts", "Parámetros", "Pendientes", "Originalidad", "Correlaciones",
-           "Grupos", "Descargar datos", "Nuevo semestre", "el feedback sale solo", "Módulos activos"]
+           "Grupos", "Descargar datos", "Nuevo semestre", "el feedback sale solo", "Módulos activos", "Rúbricas",
+           "Con la rúbrica"]
 textos = " ".join(" ".join([p.texto, p.nota, *(o.titulo + " " + o.detalle for o in p.opciones)])
                   for p in cuestionario.PREGUNTAS)
 textos += " " + " ".join(cuestionario.Perfil({
@@ -1341,7 +1342,7 @@ textos += " " + " ".join(cuestionario.Perfil({"usos": ("tareas",), "escala": ("6
 usados = [n for n in nombres if n in textos]
 faltan = [n for n in usados if n not in js]
 check("las pestañas y botones que nombra el cuestionario existen en el sitio",
-      len(usados) >= 13 and "Módulos activos" in usados and not faltan, (usados, faltan))
+      len(usados) >= 15 and "Módulos activos" in usados and "Rúbricas" in usados and not faltan, (usados, faltan))
 
 # MODULOS: una parte del sitio por uso, con los nombres de la página.
 worker_ts = (RAIZ / "web" / "src" / "index.ts").read_text(encoding="utf-8")
@@ -1352,13 +1353,22 @@ check("cada uso del cuestionario es un módulo del sitio, en el mismo orden que 
 todos_los_usos = cuestionario.Perfil({"usos": tuple(cuestionario.MODULOS), "revision": ("revisar",),
                                       "correo": ("nota",), "escala": ("60",), "tutoria": ("manual",)})
 valor_todos = todos_los_usos.parametros()["MODULOS"]
-check("con todo marcado, MODULOS trae los seis en orden y la guía no habla de Módulos activos",
+check("con todo marcado, MODULOS trae los siete en orden y la guía no habla de Módulos activos",
       valor_todos == ",".join(modulos_worker)
       and not any("Módulos activos" in paso for paso in todos_los_usos.guia()), valor_todos)
 desordenado = cuestionario.Perfil({"usos": ("criterio", "tests", "analisis"), "revision": ("revisar",),
                                    "correo": ("nota",), "escala": ("60",), "tutoria": ("manual",)})
 check("MODULOS sale en el orden del sitio aunque las respuestas vengan en otro, sin repetir (la regla del Worker)",
       desordenado.parametros()["MODULOS"] == "tests,analisis,criterio")
+con_rubricas = cuestionario.Perfil({"usos": ("rubricas", "tests"), "revision": ("revisar",),
+                                    "correo": ("nota",), "escala": ("60",), "tutoria": ("manual",)})
+guia_rubricas = " ".join(con_rubricas.guia())
+check("con rúbricas, MODULOS las lleva y «Lo que sigue» dice dónde se generan y cómo corregir con ellas",
+      con_rubricas.parametros()["MODULOS"] == "tests,rubricas"
+      and "Configuración › Tests › Rúbricas" in guia_rubricas and "«Con la rúbrica»" in guia_rubricas
+      and "Rúbricas" not in " ".join(desordenado.guia()), guia_rubricas)
+check("la plantilla no cambia con rúbricas: los Tests parten corrigiendo con la pauta",
+      "correccion" not in json.loads(con_rubricas.archivos()["configuracion.json"]))
 
 env = Entorno(Path(tempfile.mkdtemp()) / ".env")
 preg, cola, vista = preguntas_con(["3,4", "2", ""])

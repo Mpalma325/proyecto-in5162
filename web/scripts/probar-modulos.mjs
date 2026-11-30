@@ -28,8 +28,10 @@ if (desde < 0 || hasta < desde) {
 probar("PARAMETROS del Worker valida MODULOS con esa función",
   /^\s+MODULOS: \(v\) => modulosValidos\(v\),$/m.test(fuente));
 
-const VALIDOS = ["", "tests", "tareas", "tests,tareas", "tareas,tests", "tests,tareas,seguimiento,analisis,experimento,criterio"];
-const INVALIDOS = ["tests,tests", "foros", "tests,", ",tests", " tests", "Tests", "tests;tareas", "tests,,tareas"];
+const VALIDOS = ["", "tests", "tareas", "tests,tareas", "tareas,tests", "tests,rubricas",
+  "tests,tareas,seguimiento,analisis,experimento,criterio,rubricas"];
+const INVALIDOS = ["tests,tests", "foros", "tests,", ",tests", " tests", "Tests", "tests;tareas", "tests,,tareas",
+  "rubrica", "tests,rubricas,rubricas"];
 for (const v of VALIDOS) {
   probar(`se acepta «${v}»`, m.modulosValidos(v) && (!worker || worker.modulosValidos(v)));
 }
@@ -55,6 +57,9 @@ probar("lo que no es de un módulo se ve siempre", m.seMuestra(soloTareas, undef
 probar("lo que trabaja sobre Tests no se ve sin Tests, aunque esté marcado",
   !m.seMuestra(tareasYAnalisis, "analisis") && !m.seMuestra(tareasYAnalisis, "criterio")
   && m.seMuestra(m.leerModulos("tests,analisis"), "analisis"));
+probar("las rúbricas necesitan Tests y no se ven sin marcarlas",
+  !m.seMuestra(m.leerModulos("tareas,rubricas"), "rubricas") && !m.seMuestra(m.leerModulos("tests"), "rubricas")
+  && m.seMuestra(m.leerModulos("tests,rubricas"), "rubricas") && m.seMuestra(m.leerModulos(""), "rubricas"));
 
 const menu = (activos) => m.PAGINAS.filter(([, , mod]) => m.seMuestra(activos, mod)).map(([, nombre]) => nombre).join(",");
 probar("menú con todo", menu(todos) === "Inicio,Tests,Tareas,Resultados,Configuración", menu(todos));
@@ -63,7 +68,7 @@ probar("menú solo con Tareas: sin Tests", menu(soloTareas) === "Inicio,Tareas,R
 
 // Las mismas pestañas que SECCIONES de datos.js (sin las vistas).
 const SECCIONES = [
-  ["Tests", [["alumnos", "Alumnos"], ["preguntas", "Preguntas"]]],
+  ["Tests", [["alumnos", "Alumnos"], ["preguntas", "Preguntas"], ["rubricas", "Rúbricas"]]],
   ["Tareas", [["entregas", "Entregas"], ["feedback", "Feedback"], ["contexto", "Contexto"]]],
   ["La IA", [["prompts", "Prompts"], ["probar", "Probar criterio"], ["parametros", "Parámetros"]]],
   ["Semestre", [["semestre", "Notas y correo"]]],
@@ -72,14 +77,18 @@ const SECCIONES = [
 const config = (activos) => m.seccionesConfiguracion(SECCIONES, activos)
   .map(([rotulo, ps]) => `${rotulo}:${ps.map(([id]) => id).join("+")}`).join(" ");
 probar("Configuración con todo queda igual que antes",
-  config(todos) === "Tests:alumnos+preguntas Tareas:entregas+feedback+contexto La IA:prompts+probar+parametros "
+  config(todos) === "Tests:alumnos+preguntas+rubricas Tareas:entregas+feedback+contexto La IA:prompts+probar+parametros "
   + "Semestre:semestre Registro:historial", config(todos));
-probar("Configuración solo con Tests: sin el grupo Tareas ni Probar criterio",
+probar("Configuración solo con Tests: sin el grupo Tareas, Probar criterio ni Rúbricas",
   config(soloTests) === "Tests:alumnos+preguntas La IA:prompts+parametros Semestre:semestre Registro:historial",
   config(soloTests));
 probar("Configuración solo con Tareas: Alumnos queda (la usan las tareas) bajo «Semestre», sin Notas y correo",
   config(soloTareas) === "Semestre:alumnos Tareas:entregas+feedback+contexto La IA:prompts+parametros Registro:historial",
   config(soloTareas));
+probar("Configuración con Tests y rúbricas: Rúbricas junto a Preguntas",
+  config(m.leerModulos("tests,rubricas")).startsWith("Tests:alumnos+preguntas+rubricas "), config(m.leerModulos("tests,rubricas")));
+probar("Configuración con Tareas y rúbricas marcadas, sin Tests: no aparecen",
+  !config(m.leerModulos("tareas,rubricas")).includes("rubricas"), config(m.leerModulos("tareas,rubricas")));
 probar("Parámetros y Alumnos se ven siempre",
   [soloTests, soloTareas].every((a) => m.pestanaVisible(a, "datos", "parametros") && m.pestanaVisible(a, "datos", "alumnos")));
 
@@ -101,6 +110,7 @@ probar("Tests: el paso Resumen es del seguimiento",
 probar("cada trabajo es del módulo de su página",
   m.moduloDeFlujo("tests.evaluar") === "tests" && m.moduloDeFlujo("tareas.corregir") === "tareas"
   && m.moduloDeFlujo("tests.experimento") === "criterio" && m.moduloDeFlujo("tests.resumen") === "seguimiento"
+  && m.moduloDeFlujo("tests.rubrica") === "rubricas" && m.moduloDeFlujo("tests.probar_rubrica") === "rubricas"
   && m.moduloDeFlujo("datos.sabana") === undefined);
 
 const valores = (v) => (k) => v[k] ?? { GRUPO_CONTROL_TRATAMIENTO: "true", TUTORIA_AUTOMATICA: "true" }[k];

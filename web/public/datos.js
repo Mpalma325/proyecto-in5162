@@ -29,6 +29,7 @@ import {
   comoCelda, decidirFila, enlaceSeguro, fechaConsulta, NOMBRE_MODELO, resumenDecisiones, textoOrigen, textoPrecio,
 } from "./precios.js";
 import { vistaProbarCriterio } from "./probar.js";
+import { vistaRubricas } from "./rubricas.js";
 import {
   faltaBase, leerModulos, moduloDePestana, MODULOS, pestanaVisible, seccionesConfiguracion, seccionesParametros,
   seMuestra, valorModulos,
@@ -60,15 +61,17 @@ let archivos = []; // [{ ruta, bytes, etag }] del semestre activo
 let parametros = {}; // clave -> { valor, actualizado, por }
 let sinGuardar = false; // hay un editor con cambios que no se guardaron
 
-// La dirección es #datos/<pestaña>[/<semana>]. "#parametros" era la de
+// La dirección es #datos/<pestaña>[/<semana>]: la semana (o instancia) de
+// Preguntas o de Rúbricas, que comparten la elegida. "#parametros" era la de
 // Parámetros cuando estaba aparte; sigue funcionando.
 const [pestanaInicial, subInicial, semanaInicial] = location.hash.slice(1).split("/");
 // Tareas › Alumnos ya no existe: Tareas usa la misma lista que los tests (alumnos.csv).
 const pestanaDeHash = (p, s) => (p === "parametros" ? "parametros" : s === "alumnos-tareas" ? "alumnos" : s || "alumnos");
 let sub = pestanaDeHash(pestanaInicial, subInicial);
-// En Preguntas: qué semana se está viendo (#datos/preguntas/10) y si se edita
-// por semana o el archivo entero como tabla.
+// En Preguntas y Rúbricas: qué semana se está viendo (#datos/preguntas/10); en
+// Preguntas, además, si se edita por semana o el archivo entero como tabla.
 let semanaPreguntas = Number(semanaInicial) || null;
+const conInstancia = (id) => id === "preguntas" || id === "rubricas";
 let modoPreguntas = "semana";
 
 addEventListener("beforeunload", (e) => { if (sinGuardar) e.preventDefault(); });
@@ -1258,7 +1261,7 @@ async function irA(id) {
 addEventListener("hashchange", async () => {
   const [p, s, sem] = location.hash.slice(1).split("/");
   const id = pestanaDeHash(p, s);
-  const semana = id === "preguntas" && Number(sem) ? Number(sem) : semanaPreguntas;
+  const semana = conInstancia(id) && Number(sem) ? Number(sem) : semanaPreguntas;
   if (id === sub && semana === semanaPreguntas) return;
   if (!PESTANAS.some(([x]) => x === id) || !await descartarCambios()) {
     history.replaceState(null, "", `#datos/${sub}`);
@@ -1374,6 +1377,9 @@ function vistaPreguntas() {
 // Qué números puede mostrar el correo de corrección (correo_muestra). La nota
 // se calcula y se guarda igual; esto decide solo qué ve el alumno.
 const MUESTRAS = [["nota", "Puntajes y nota"], ["puntajes", "Solo puntajes"], ["nada", "Ningún número"]];
+
+// Con qué se corrigen los Tests (correccion), con el módulo de rúbricas.
+const CORRECCIONES = [["pauta", "Con la pauta"], ["rubrica", "Con la rúbrica"]];
 
 const DECIMALES = [[0, "sin decimales"], [1, "un decimal"], [2, "dos decimales"]];
 
@@ -1559,8 +1565,8 @@ function camposHorario(actual, alCambiar) {
 }
 
 /**
- * configuracion.json: el horario de los Tests, qué muestra el correo y la
- * escala de notas. Si las correcciones se revisan antes de enviarlas se elige
+ * configuracion.json: el horario de los Tests, qué muestra el correo, con qué
+ * se corrigen (`correccion`, solo con el módulo de rúbricas) y la escala de notas. Si las correcciones se revisan antes de enviarlas se elige
  * en cada instancia (Configuración › Preguntas, o Tests › Evaluar y Revisar);
  * la clave `revision` del archivo queda de respaldo y se guarda tal cual. Un
  * semestre sin el archivo (2026-2 y anteriores) usa la configuración de antes
@@ -1579,22 +1585,28 @@ function vistaSemestre() {
     }
     const datos = conf.datos || {};
     const muestra = el("select", {}, MUESTRAS.map(([v, t]) => el("option", { value: v, selected: conf.muestra === v }, t)));
+    // Sin el módulo no se ve ni se cambia: la clave queda como esté en el archivo.
+    const conRubricas = seMuestra(activosAhora(), "rubricas");
+    const correccion = el("select", { "aria-label": "Corrección de Tests" }, CORRECCIONES.map(([v, t]) =>
+      el("option", { value: v, selected: conf.correccion === v }, t)));
     // Un archivo o un horario que no se entienden se pueden reemplazar sin cambiar nada antes.
     const guardar = el("button", { class: "primario", type: "button",
       disabled: !(conf.ilegible || conf.errorHorario) }, "Guardar");
     const mensaje = el("div");
     const cambiaMuestra = () => muestra.value !== conf.muestra || conf.ilegible;
+    const cambiaCorreccion = () => conRubricas && correccion.value !== conf.correccion;
     // Un horario que no se entendía también cuenta como cambio: Guardar lo reemplaza.
     const cambiaHorario = (h) => !mismoHorario(h, conf.horario) || Boolean(conf.errorHorario);
     let horario = null;
     const cambio = () => {
       const { horario: h, error } = horario.leido();
-      const hay = cambiaMuestra() || cambiaHorario(h);
+      const hay = cambiaMuestra() || cambiaHorario(h) || cambiaCorreccion();
       guardar.disabled = !hay || Boolean(error);
       sinGuardar = Boolean(hay);
     };
     horario = camposHorario(conf.horario, cambio);
     muestra.addEventListener("change", cambio);
+    correccion.addEventListener("change", cambio);
     guardar.addEventListener("click", async () => {
       const { horario: h, error } = horario.leido();
       if (error) return;
@@ -1602,15 +1614,19 @@ function vistaSemestre() {
       const partes = [];
       if (cambiaMuestra()) partes.push(`el correo muestra ${MUESTRAS.find(([v]) => v === muestra.value)?.[1] ?? muestra.value}`);
       if (cambiaHorario(h)) partes.push(h ? `horario: ${textoHorario(h)}` : "sin horario por defecto");
+      if (cambiaCorreccion()) partes.push(`Tests se corrigen ${correccion.value === "rubrica" ? "con la rúbrica" : "con la pauta"}`);
       try {
         // Las demás claves (también `revision`, el respaldo de las instancias) se guardan como estaban.
         const nuevo = { ...datos, ...(conf.ilegible ? { revision: conf.modo } : {}), correo_muestra: muestra.value };
         // Sin horario: la clave no se agrega, y si estaba queda en null.
         if (h || "horario" in datos) nuevo.horario = h;
+        // Con la pauta y sin la clave, no se agrega: es lo mismo.
+        if (cambiaCorreccion()) nuevo.correccion = correccion.value;
         await guardarArchivo(RUTA_CONFIGURACION, `${JSON.stringify(nuevo, null, 2)}\n`, "application/json; charset=utf-8",
           `Configuración del semestre: ${partes.join("; ")}`);
         sinGuardar = false;
-        Object.assign(conf, { muestra: muestra.value, ilegible: false, horario: h, errorHorario: "" });
+        Object.assign(conf, { muestra: muestra.value, ilegible: false, horario: h, errorHorario: "",
+          ...(conRubricas ? { correccion: correccion.value } : {}) });
         Object.assign(datos, nuevo);
         mensaje.replaceChildren(caja("exito", "Guardado."));
       } catch (e) {
@@ -1632,6 +1648,12 @@ function vistaSemestre() {
       el("label", { class: "campo" }, muestra),
       el("p", { class: "nota-pie" }, "La nota se calcula y se guarda igual. Con «Solo puntajes» el correo trae el "
         + "puntaje de cada pregunta sin la nota; con «Ningún número», solo los comentarios."),
+      ...(conRubricas ? [
+        el("h4", {}, "Corrección de Tests"),
+        el("label", { class: "campo" }, correccion),
+        el("p", { class: "nota-pie" }, "La rúbrica se usa solo en las instancias con todas sus rúbricas aprobadas; "
+          + "las demás se corrigen con la pauta. Las rúbricas están en Configuración › Tests › Rúbricas."),
+      ] : []),
       el("div", { class: "acciones" }, guardar), mensaje,
       el("h4", {}, "Escala de notas de Tests"),
       seccionEscala()].filter(Boolean));
@@ -1648,6 +1670,9 @@ const SECCIONES = [
     ["alumnos", "Alumnos", () => [editorCsv(RUTAS.alumnos,
       { alGuardar: recalcularReporteria, revisar: problemasAlumnos })]],
     ["preguntas", "Preguntas", vistaPreguntas],
+    ["rubricas", "Rúbricas", () => vistaRubricas({ semestre, instancia: semanaPreguntas,
+      alElegir: (n) => { semanaPreguntas = n; history.replaceState(null, "", `#datos/rubricas/${n}`); },
+      alCambiar: (hay) => { sinGuardar = hay; } })],
   ]],
   ["Tareas", [
     ["entregas", "Entregas", vistaEntregas],
@@ -1686,7 +1711,8 @@ function dibujar() {
   const actual = PESTANAS.find(([id]) => id === sub) || PESTANAS[0];
   sub = actual[0];
   const [, , vista] = actual;
-  const conSemana = sub === "preguntas" && modoPreguntas === "semana" && semanaPreguntas ? `/${semanaPreguntas}` : "";
+  const conSemana = conInstancia(sub) && (sub !== "preguntas" || modoPreguntas === "semana") && semanaPreguntas
+    ? `/${semanaPreguntas}` : "";
   history.replaceState(null, "", `#datos/${sub}${conSemana}`);
   // Parámetros no depende del semestre: valen para todos.
   const sinSemestre = !semestre && sub !== "parametros";

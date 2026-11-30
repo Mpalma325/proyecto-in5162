@@ -13,6 +13,11 @@
 //
 // `horario` (opcional) es el horario por defecto de los Tests: con qué Envío y
 // Cierre parte una instancia nueva (horario.js). Solo lo usa la página.
+//
+// `correccion` (opcional, módulo de rúbricas): "pauta" o "rubrica". Con
+// "rubrica", la corrección usa la rúbrica en las instancias con todas sus
+// rúbricas aprobadas (Configuración › Tests › Rúbricas). Sin la clave, o con
+// otro valor, la pauta: así siguen los semestres de antes.
 
 import { leerHorario } from "./horario.js";
 
@@ -20,9 +25,16 @@ export const RUTA_CONFIGURACION = "configuracion.json";
 export const AUTO = "auto";
 export const REVISAR = "revisar";
 export const MUESTRAS = ["nota", "puntajes", "nada"];
+export const CORRECCIONES = ["pauta", "rubrica"];
+
+/** "pauta" o "rubrica"; sin valor o con uno que no se entiende, la pauta. */
+export function correccionDe(valor) {
+  const texto = String(valor ?? "").trim().toLowerCase();
+  return CORRECCIONES.includes(texto) ? texto : "pauta";
+}
 
 /**
- * El texto del archivo (o null si no existe) → { existe, modo, muestra, horario, datos }.
+ * El texto del archivo (o null si no existe) → { existe, modo, muestra, correccion, horario, datos }.
  * `modo` es el de respaldo del semestre. `horario` es el horario por defecto
  * ya leído, o null; si la clave no se entiende, null y `errorHorario` dice por
  * qué. `datos` es el objeto tal cual, para guardarlo sin perder claves que la
@@ -31,22 +43,25 @@ export const MUESTRAS = ["nota", "puntajes", "nada"];
  */
 export function leerConfiguracion(texto) {
   const sinHorario = { horario: null, errorHorario: "" };
-  if (texto === null || texto === undefined) return { existe: false, modo: AUTO, muestra: "nota", ...sinHorario, datos: null };
+  if (texto === null || texto === undefined) {
+    return { existe: false, modo: AUTO, muestra: "nota", correccion: "pauta", ...sinHorario, datos: null };
+  }
   let datos;
   try {
     datos = JSON.parse(String(texto).replace(/^﻿/, "") || "{}");
   } catch {
-    return { existe: true, modo: REVISAR, muestra: "nota", ...sinHorario, datos: null, ilegible: true };
+    return { existe: true, modo: REVISAR, muestra: "nota", correccion: "pauta", ...sinHorario, datos: null, ilegible: true };
   }
   if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
-    return { existe: true, modo: REVISAR, muestra: "nota", ...sinHorario, datos: null, ilegible: true };
+    return { existe: true, modo: REVISAR, muestra: "nota", correccion: "pauta", ...sinHorario, datos: null, ilegible: true };
   }
   // Con archivo pero sin la clave: revisión, igual que en Python.
   const valor = String(datos.revision || REVISAR).trim().toLowerCase();
   const modo = [AUTO, REVISAR].includes(valor) ? valor : REVISAR;
   const muestra = String(datos.correo_muestra || "nota").trim().toLowerCase();
   const { horario, error } = leerHorario(datos.horario);
-  return { existe: true, modo, muestra: MUESTRAS.includes(muestra) ? muestra : "nota", horario, errorHorario: error, datos };
+  return { existe: true, modo, muestra: MUESTRAS.includes(muestra) ? muestra : "nota",
+    correccion: correccionDe(datos.correccion), horario, errorHorario: error, datos };
 }
 
 /**

@@ -701,6 +701,225 @@ if shutil.which("node"):
     if r.returncode or "todo OK" not in r.stdout:
         check("probar-precios.mjs termina sin errores", False, r.stderr[-300:] or r.stdout[-300:])
 
+titulo("7d5. rúbricas: la página calcula lo mismo que rubrica.py y probar_rubrica.py")
+# rubrica.js repite preguntas_de, las huellas y lo que acepta rubrica.py, y el
+# resumen de probar_rubrica.py. Con los mismos datos tienen que dar lo mismo:
+# si no, la página marcaría desactualizada una rúbrica al día, o al revés.
+# Preguntas y nombres inventados.
+_rubricas_js = (RAIZ / "web" / "public" / "rubricas.js").read_text(encoding="utf-8")
+_editables = re.findall(r"^  /(\^.*\$)/,$", re.search(r"const EDITABLES = \[(.*?)\n\];", ts, re.S).group(1), re.M)
+_editable = lambda ruta: any(re.search(p.replace("\\/", "/"), ruta) for p in _editables)  # noqa: E731
+check("la página puede guardar las rúbricas de una instancia y nada más de esa carpeta",
+      _editable("tests_semanales/rubricas/3.json") and _editable("tests_semanales/rubricas/120.json")
+      and not any(_editable(r) for r in ("tests_semanales/rubricas/0.json", "tests_semanales/rubricas/3.json.tmp",
+                                         "tests_semanales/rubricas/x/3.json", "tests_semanales/criterios.json",
+                                         "tests_semanales/data/probar_rubrica_3_20261130-101500.csv")),
+      _editables)
+check("la pestaña Rúbricas está en Configuración › Tests, junto a Preguntas",
+      re.search(r'\["preguntas", "Preguntas", vistaPreguntas\],\n\s+\["rubricas", "Rúbricas"', datos_js) is not None)
+check("Generar y Probar piden los trabajos reales (prueba: false), nunca otro flujo",
+      'pedirTrabajo(semestre, flujo, { ...argumentoInstancia(), ...argumentos, prueba: false })' in _rubricas_js
+      and set(re.findall(r'correr\("([a-z_.]+)"', _rubricas_js)) == {"tests.rubrica", "tests.probar_rubrica"})
+_copiar = (RAIZ / "web" / "scripts" / "copiar-py.mjs").read_text(encoding="utf-8")
+check("npm run preparar copia los criterios base a public/py/criterios.json, donde los lee la página",
+      '"rubrica_base", "criterios.json"), "criterios.json"]' in _copiar
+      and 'CRITERIOS_BASE = "/py/criterios.json"' in (RAIZ / "web" / "public" / "rubrica.js").read_text(encoding="utf-8"))
+if shutil.which("node"):
+    import copy as _copy
+    import csv as _csv
+    import io as _io
+    import tempfile as _tempfile
+    from unittest.mock import patch as _patch
+
+    from modulos.tests import preguntas as _preguntas_csv
+    from modulos.tests import probar_rubrica as _probar
+    from modulos.tests import rubrica as _rubrica
+
+    _CAB = ("Instancia,Tipo,Numero,Estado,Envio,Cierre,Revision,Tema,Fecha de Entrega,"
+            "Control P1,Control P2,Control P3,Control Pauta P1,Control Pauta P2,Control Pauta P3,"
+            "Tratamiento P1,Tratamiento P2,Tratamiento P3,Tratamiento Pauta P1,Tratamiento Pauta P2,Tratamiento Pauta P3")
+
+    def _fila_preguntas(i, control=(), pautas=(), trat=(), pautas_trat=()):
+        celdas = lambda xs: ['"' + x.replace('"', '""') + '"' if x else "" for x in (list(xs) + ["", "", ""])[:3]]  # noqa: E731
+        return ",".join([str(i), "Test", str(i), "confirmada", "", "", "", "Tema", "",
+                         *celdas(control), *celdas(pautas), *celdas(trat), *celdas(pautas_trat)])
+
+    _nuevo = "\r\n".join([_CAB,
+        # 1: sin tratamiento, dos preguntas: comparten P1 y P2.
+        _fila_preguntas(1, ["¿Qué es el costo de oportunidad?", "Da un ejemplo de costo hundido."],
+                        ["Lo que se deja por la mejor alternativa.", "Un gasto que no se recupera."]),
+        # 2: P1 distinta en cada grupo; P2 solo en control.
+        _fila_preguntas(2, ["¿Qué mueve la curva de demanda?", "¿Qué es un bien normal?"], ["Ingreso y gustos.", ""],
+                        ["¿Qué mueve la demanda a lo largo de la curva?"], ["Solo el precio."]),
+        # 3: los dos grupos con lo mismo.
+        _fila_preguntas(3, ["¿Qué es la elasticidad?"], ["Sensibilidad al precio."],
+                        ["¿Qué es la elasticidad?"], ["Sensibilidad al precio."]),
+        # 4: tratamiento sin preguntas pero con una pauta: preguntas_de usa control (preguntas.js no).
+        _fila_preguntas(4, ["¿Qué es un monopolio?"], ["Un solo oferente."], [], ["Pauta suelta de tratamiento."]),
+        # 5: la misma pregunta con otra pauta: van separadas.
+        _fila_preguntas(5, ["¿Qué es el excedente?"], ["Pauta A."], ["¿Qué es el excedente?"], ["Pauta B."]),
+        # 6: bordes en blanco y un salto de línea dentro de la celda.
+        _fila_preguntas(6, ["  Primera línea\r\nsegunda línea, con coma  "], ["  Pauta con \"comillas\" "]),
+        # 7: sin preguntas.
+        _fila_preguntas(7),
+        # 1 repetida: vale la primera.
+        _fila_preguntas(1, ["Otra pregunta que no se usa."]),
+    ]) + "\r\n"
+    # Formato antiguo: columna Semana, punto y coma y BOM, como lo deja Excel.
+    _legado = "﻿" + "\n".join([
+        "Semana;Tema;Fecha de Entrega;Control P1;Control Pauta P1;Control P2;Control Pauta P2;"
+        "Tratamiento P1;Tratamiento Pauta P1;Tratamiento P2;Tratamiento Pauta P2",
+        '4;Costos;;"¿Qué es un costo fijo?";"No varía con la producción.";;;;;;',
+        '5;Mercado;;"¿Qué es el equilibrio?";"Oferta igual a demanda.";"¿Y un shock?";;"¿Qué es el equilibrio?";'
+        '"Oferta igual a demanda.";"¿Y un choque de oferta?";',
+    ]) + "\n"
+
+    def _preguntas_de(texto, ids):
+        salida = []
+        with _tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "preguntas.csv"
+            ruta.write_bytes(texto.encode("utf-8"))
+            original = _preguntas_csv.leer_archivo
+            with _patch.object(_rubrica.preguntas, "leer_archivo", lambda r=None: original(ruta)):
+                for i in ids:
+                    try:
+                        sale = _rubrica.preguntas_de(i)
+                    except _rubrica.RubricaError:
+                        sale = {} if i in original(ruta).filas else None
+                    salida.append({"instancia": i, "sale": sale})
+        return salida
+
+    _pregs = [{"nombre": "preguntas.csv nuevo", "texto": _nuevo, "instancias": _preguntas_de(_nuevo, range(1, 9))},
+              {"nombre": "preguntas.csv antiguo", "texto": _legado, "instancias": _preguntas_de(_legado, [4, 5, 6])}]
+    check("los casos de preguntas_de son los esperados (P1 y P2; Control y Tratamiento aparte; repetida y sin preguntas)",
+          [list((x["sale"] or {}).keys()) if x["sale"] is not None else None for x in _pregs[0]["instancias"]]
+          == [["P1", "P2"], ["Control P1", "Tratamiento P1", "Control P2"], ["P1"], ["P1"],
+              ["Control P1", "Tratamiento P1"], ["P1"], [], None]
+          and _pregs[0]["instancias"][5]["sale"]["P1"]["pregunta"] == "Primera línea\r\nsegunda línea, con coma"
+          and list(_pregs[1]["instancias"][1]["sale"]) == ["P1", "Control P2", "Tratamiento P2"],
+          _pregs)
+
+    _base_crudo = json.loads(_rubrica.BASE.joinpath("criterios.json").read_text(encoding="utf-8"))
+    _base = _rubrica.leer_criterios(_rubrica.BASE / "criterios.json")
+    _items = [x["sale"][k] for p in _pregs for x in p["instancias"] if x["sale"] for k in x["sale"]]
+    _items.append({"grupos": ["Control"], "pregunta": "  Con bordes y\r\nfin de Windows  ", "pauta": ""})
+    # Criterios raros: sin extension, uno sin guía ni condición, comillas, barras, saltos, control y emoji.
+    _raro = {"criterios": [
+        {"id": "uno", "nombre": "Uno", "descripcion": "Dice \"algo\" con \\ barra,\ttab y\nsalto. ñandú 🦆",
+         "niveles": {"5": "cinco 🦆", "1": "uno \u0001", "3": "tres", "2": "dos", "4": "cuatro"}, "en_nota": True},
+        {"id": "dos", "descripcion": "Otra descripción larga.", "guia": ["a", "b"], "condicion": "Si pide un caso.",
+         "niveles": {"1": "x", "2": "y", "3": "z", "4": "w", "5": "v"}, "puntajes": {"1": 0}}]}
+    _raro_leido = {**_copy.deepcopy(_raro), "extension": "parrafo"}
+    _valor_json = {"b": [1, None, True, "ñ \"\\\n"], "a": {"z": "🦆", "y": {}, "x": []}, "B": False}
+    _decimales = [0.25, -0.25, 0.75, 1.25, -1.25, 0.35, 0.15, 2.45, -0.04, 0.0, 0.05, 1 / 3, 0.1 + 0.2, -0.55, 3.0]
+
+    def _csv_prueba(deltas):
+        buf = _io.StringIO()
+        w = _csv.DictWriter(buf, fieldnames=_probar.COLUMNAS, lineterminator="\r\n")
+        w.writeheader()
+        for k, d in enumerate(deltas):
+            w.writerow({"Correo": f"alumno{k}@correo.test", "Nombre": f"Alumno {k}", "Grupo": "control", "Test": "3",
+                        "NotaAntes": 5.0, "NotaRubrica": "5,0", "Delta": d, "Niveles": "P1 3/4/2/2",
+                        "Racionales": "[]", "Respuesta": "Una respuesta, con coma\ny salto."})
+        filas = [x for x in deltas]
+        validos = [x for x in filas if x is not None]
+        medio = sum(validos) / len(validos)
+        texto = (f"{len(filas)} probadas · Δ medio {medio:+.1f} · {sum(abs(x) <= 0.5 for x in validos)} a ±0,5 "
+                 "de la nota anterior").replace(".", ",")
+        return "﻿" + buf.getvalue(), texto
+
+    _resumenes = []
+    for nombre, deltas in [("empate en 0,25", [0.1, 0.4]), ("negativo con vacía", [-0.3, None, -1.2, 0.5]),
+                           ("muchas", [0.1, 0.2, 0.3, -0.6, 0.0, 1.5, -0.1])]:
+        csv_texto, texto = _csv_prueba(deltas)
+        _resumenes.append({"nombre": nombre, "csv": csv_texto, "texto": texto})
+
+    _salida_modelo = {"referentes": {"nucleo": "El costo de oportunidad es la mejor alternativa perdida.",
+                                     "elementos_requeridos": ["alternativa", "la mejor"],
+                                     "respuesta_canonica": "Es el valor de la mejor alternativa a la que se renuncia.",
+                                     "respuesta_modal_ia": "Define, enumera tres ejemplos genéricos y concluye."},
+                      "criterios": [{"id": c["id"], "niveles": {str(n): f"Descripción concreta del nivel {n} de {c['id']}."
+                                                                for n in range(1, 6)}} for c in _base["criterios"]]}
+    _valida, _problemas = _rubrica.validar_salida(_salida_modelo, _base)
+    check("la rúbrica de ejemplo es válida para rubrica.py", _valida is not None, _problemas)
+
+    def _variante(cambiar):
+        v = _copy.deepcopy(_valida)
+        cambiar(v)
+        return v
+
+    def _no_aplica(cid, motivo):
+        def f(v):
+            v["criterios"] = [{"id": cid, "aplica": False, "motivo": motivo} if c["id"] == cid else c
+                              for c in v["criterios"]]
+        return f
+
+    _condicional = next(c["id"] for c in _base["criterios"] if _rubrica.condicional(c))
+    _siempre = next(c["id"] for c in _base["criterios"] if not _rubrica.condicional(c))
+    _variantes = [
+        ("la del modelo", lambda v: None),
+        ("un criterio con condición que no aplica, con motivo", _no_aplica(_condicional, "Solo pide definir el concepto.")),
+        ("uno con condición que no aplica, sin motivo", _no_aplica(_condicional, "corto")),
+        ("uno sin condición que no aplica", _no_aplica(_siempre, "Solo pide definir el concepto.")),
+        ("el núcleo muy corto", lambda v: v["referentes"].update(nucleo="corto")),
+        ("sin elementos requeridos", lambda v: v["referentes"].update(elementos_requeridos=["  "])),
+        ("la respuesta esperada muy corta", lambda v: v["referentes"].update(respuesta_canonica="Muy corta.")),
+        ("la respuesta típica de IA muy corta", lambda v: v["referentes"].update(respuesta_modal_ia="Corta.")),
+        ("un nivel muy corto", lambda v: v["criterios"][0]["niveles"].update({"3": "corto"})),
+        ("un nivel justo en el mínimo", lambda v: v["criterios"][0]["niveles"].update({"3": "x" * 15})),
+    ]
+    _validar = []
+    for nombre, cambiar in _variantes:
+        v = _variante(cambiar)
+        _validar.append({"nombre": nombre, "rubrica": v, "valida": _rubrica.validar_salida(v, _base)[0] is not None})
+    check("las variantes cubren lo que se acepta y lo que no",
+          [x["valida"] for x in _validar] == [True, True, False, False, False, False, False, False, False, True],
+          [x["valida"] for x in _validar])
+
+    _esperado = {
+        "preguntas": _pregs,
+        "criterios_base": _base_crudo,
+        "huellas": [{"item": it, "huellas": _rubrica.huellas(it, _base)} for it in _items],
+        "huella_criterios": [{"nombre": "base", "criterios": _base_crudo, "huella": _rubrica.huella_criterios(_base)},
+                             {"nombre": "sin extension, con comillas, saltos y emoji", "criterios": _raro,
+                              "huella": _rubrica.huella_criterios(_raro_leido)}],
+        "json": {"valor": _valor_json, "texto": json.dumps(_valor_json, ensure_ascii=False, sort_keys=True)},
+        "decimales": [{"x": x, "texto": f"{x:+.1f}".replace(".", ",")} for x in _decimales],
+        "resumenes": _resumenes,
+        "validar": _validar,
+        "valida": {"referentes": _valida["referentes"], "criterios": _valida["criterios"]},
+    }
+    with _tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "esperado.json").write_text(json.dumps(_esperado, ensure_ascii=False), encoding="utf-8")
+        r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-rubricas.mjs"), str(Path(tmp) / "esperado.json"),
+                            str(Path(tmp) / "salida.json")], capture_output=True, text=True, encoding="utf-8")
+        _desde_js = json.loads((Path(tmp) / "salida.json").read_text(encoding="utf-8")) \
+            if (Path(tmp) / "salida.json").exists() else None
+    for linea in (r.stdout or "").splitlines():
+        estado, _, nombre = linea.partition("\t")
+        check(nombre, estado == "OK", linea)
+    if r.returncode and not r.stdout:
+        check("probar-rubricas.mjs corre", False, r.stderr[-600:])
+    elif r.returncode and r.stderr.strip():
+        check("probar-rubricas.mjs termina sin errores", False, r.stderr[-600:])
+    # Lo que la página guarda al editar lo tiene que leer el Python como lo dejó rubrica.py.
+    if _desde_js:
+        _ed = _desde_js["editada"]
+        _norm, _probs = _rubrica.validar_salida(_ed, _base)
+        check("una rúbrica editada en la página la acepta rubrica.py tal cual, con el criterio que no aplica",
+              _norm is not None and _norm["criterios"] == _ed["criterios"]
+              and any(c.get("aplica") is False for c in _ed["criterios"]), _probs)
+        _msg = _probar.mensaje(_base, _ed, "Una respuesta inventada.")
+        check("probar_rubrica corrige con ella sin pedir el criterio que no aplica",
+              [c["id"] for c in _rubrica.aplicables(_ed)] == [c["id"] for c in _base["criterios"] if c["id"] != _condicional]
+              and f'id="{_condicional}"' not in _msg and f'id="{_siempre}"' in _msg)
+        _hoy = _rubrica.huellas({"pregunta": _ed["pregunta"], "pauta": _ed["pauta"]}, _base)
+        check("y rubrica.py la ve al día: no la regenera sola (editada)",
+              _ed["estado"] == "editada" and _rubrica.desactualizada(_ed, {"pregunta": _ed["pregunta"], "pauta": _ed["pauta"]},
+                                                                     _base) == [] and _ed["huellas"] == _hoy)
+else:
+    print("  (sin node en el PATH: no se prueba rubrica.js)")
+
 titulo("7e. editar un prompt avisa antes de guardar algo que haría fallar un envío")
 if shutil.which("node"):
     r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-prompts.mjs")],
