@@ -45,8 +45,9 @@ El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa
 | `analisis` | Resultados › Originalidad y Correlaciones; el gráfico de originalidad de Curso |
 | `experimento` | Resultados › Grupos, el filtro por grupo y la sección de grupos de Parámetros |
 | `criterio` | Configuración › La IA › Probar criterio |
+| `rubricas` | Configuración › Tests › Rúbricas y, en Semestre › Notas y correo, «Corrección de Tests» |
 
-Los cuatro últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en la lista. Sin Tests, Alumnos queda en Configuración (la usan las tareas) bajo el rótulo «Semestre». Alumnos, Pendientes, Ajustes de nota y Descargar datos de Resultados no dependen de ningún módulo: ahí se ve y se ajusta cada nota. Una dirección directa a algo apagado (`/tareas`, `/resultados#Grupos`) muestra un aviso con el enlace a Parámetros. En Parámetros, la tutoría automática y los dos grupos siguen a la vista mientras estén encendidos, aunque su módulo esté apagado, para que se puedan apagar.
+Los cinco últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en la lista. Sin Tests, Alumnos queda en Configuración (la usan las tareas) bajo el rótulo «Semestre». Alumnos, Pendientes, Ajustes de nota y Descargar datos de Resultados no dependen de ningún módulo: ahí se ve y se ajusta cada nota. Una dirección directa a algo apagado (`/tareas`, `/resultados#Grupos`) muestra un aviso con el enlace a Parámetros. En Parámetros, la tutoría automática y los dos grupos siguen a la vista mientras estén encendidos, aunque su módulo esté apagado, para que se puedan apagar.
 
 La lógica está en `public/modulos.js`, sin pantalla; `scripts/probar-modulos.mjs` la prueba junto con la validación del Worker.
 
@@ -106,6 +107,26 @@ Resultados, el ajuste de notas, Tests › Revisar y Probar criterio leen
 una nota salen de la escala. `public/escala.js` y `public/correccion.js` son
 las gemelas de `modulos/escala.py` y `modulos/tests/correccion.py`; calculan
 con enteros (BigInt) para dar el mismo redondeo que Python.
+
+## Las rúbricas de Tests
+
+Configuración › Tests › Rúbricas muestra, por instancia, el estado de la
+rúbrica de cada pregunta (sin rúbrica, propuesta, aprobada o editada) y si
+cambió la pregunta, la pauta o los criterios desde que se generó. Lee y escribe
+`tests_semanales/rubricas/<instancia>.json`, el mismo archivo de
+`modulos/tests/rubrica.py`; `public/rubrica.js` es su gemela (claves, huellas y
+validación) y `scripts/probar-rubricas.mjs` las compara. Generar y Probar piden
+`tests.rubrica` y `tests.probar_rubrica`; la tabla de la prueba sale del último
+`probar_rubrica_<instancia>_*.csv`. Los criterios son los del semestre o, sin
+ellos, la copia que `npm run preparar` deja en `public/py/criterios.json`.
+
+Guardar desde el editor deja la rúbrica «editada», que cuenta como aprobada.
+Aprobar o editar una desactualizada toma la pregunta y la pauta de ahora; si
+cambiaron los criterios, hay que generarla de nuevo. Nada se regenera solo.
+
+En Semestre › Notas y correo, «Corrección de Tests» guarda `correccion`
+(`pauta` o `rubrica`) en `configuracion.json`; sin la clave es `pauta`. La
+rúbrica vale solo en las instancias con todas sus rúbricas aprobadas.
 
 ## En el PC, para desarrollar
 

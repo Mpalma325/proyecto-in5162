@@ -48,7 +48,7 @@ Después del código, el nombre y la firma, el instalador pregunta qué quiere h
 
 | Pregunta | Alternativas | Qué configura |
 |---|---|---|
-| Qué quieres hacer (varias) | Tests, Tareas, seguir el avance, analizar las respuestas, experimento con dos grupos, afinar la pauta | `MODULOS`; `GRUPO_CONTROL_TRATAMIENTO`; qué preguntas siguen; «Lo que sigue» |
+| Qué quieres hacer (varias) | Tests, Tareas, seguir el avance, analizar las respuestas, experimento con dos grupos, afinar la pauta, corregir con rúbricas por criterio | `MODULOS`; `GRUPO_CONTROL_TRATAMIENTO`; qué preguntas siguen; «Lo que sigue» |
 | Quién decide cuándo sale la corrección (Tests) | apruebo cada una, apruebo las primeras semanas, salen solas | `revision` de `configuracion.json` |
 | Qué números ve el alumno (Tests) | todos, solo puntajes, ninguno | `correo_muestra` de `configuracion.json` |
 | Escala (Tests o Tareas) | 1,0–7,0 con 60, 50 o 70 % de exigencia; 4,0–7,0 | `escala_notas.json`; `NOTA_MIN` y `NOTA_MAX` si hay Tareas |
@@ -56,7 +56,7 @@ Después del código, el nombre y la firma, el instalador pregunta qué quiere h
 
 Hay que marcar Tests o Tareas: el resto trabaja sobre sus respuestas. Las preguntas de Tests no aparecen si no se marcó Tests.
 
-Los usos marcados van a `MODULOS`, separados por coma y en el orden de la pregunta (`tests,experimento`). El sitio muestra solo eso; lo demás se prende después en Configuración › La IA › Parámetros › Módulos activos. Qué oculta cada módulo está en `web/SITIO.md`.
+Los usos marcados van a `MODULOS`, separados por coma y en el orden de la pregunta (`tests,experimento`). El sitio muestra solo eso; lo demás se prende después en Configuración › La IA › Parámetros › Módulos activos. Qué oculta cada módulo está en `web/SITIO.md`. Marcar las rúbricas no cambia la plantilla: los semestres nuevos se corrigen con la pauta hasta que el equipo elige «Con la rúbrica» en Configuración › Semestre › Notas y correo.
 
 Las respuestas quedan en el `.env` como `CUESTIONARIO_USOS`, `CUESTIONARIO_REVISION`, etc.; al volver a correr el instalador no se preguntan de nuevo. Se aplican en dos lugares. Los parámetros van a la tabla `parametros` de D1 con `INSERT OR IGNORE`, para que reinstalar no pise lo que el profesor cambió en la página. `configuracion.json` y `escala_notas.json` van a la plantilla de R2 junto con el resto (`plantilla.archivos(..., reemplazos=...)`), y de ahí los copia cada semestre nuevo. `python3 instalar.py cuestionario` pregunta todo otra vez y, con el curso instalado, aplica las respuestas con `ON CONFLICT ... DO UPDATE` y reemplaza esos dos archivos de la plantilla (sin `If-None-Match`; el sitio guarda la versión anterior en el historial). Es la única forma de cambiarlos después de instalar: `instalar` y `actualizar` nunca pisan archivos de la plantilla que ya están en R2, así que en un curso instalado antes del cuestionario responden «ya estaban». Los semestres que ya existen no cambian. Si la respuesta nueva deja fuera Tareas o Tests, lo que se había configurado para ellos (`NOTA_MIN`, `NOTA_MAX`, los dos archivos) queda como estaba.
 

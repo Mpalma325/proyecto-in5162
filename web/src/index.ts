@@ -81,7 +81,7 @@ const FLUJOS = new Set([
 // Las partes del sitio que se pueden ocultar (public/modulos.js). El parámetro
 // MODULOS guarda las encendidas, separadas por coma; vacío o sin el parámetro
 // se ve todo, como en IN5162. Ocultar no borra nada ni cambia los trabajos.
-const MODULOS = ["tests", "tareas", "seguimiento", "analisis", "experimento", "criterio"];
+const MODULOS = ["tests", "tareas", "seguimiento", "analisis", "experimento", "criterio", "rubricas"];
 
 function modulosValidos(v: string): boolean {
   if (v === "") return true;
@@ -140,6 +140,9 @@ const EDITABLES = [
   // página; los trabajos las leen.
   /^configuracion\.json$/,
   /^tests_semanales\/revision\/[1-9][0-9]{0,2}\.json$/,
+  // Las rúbricas de cada instancia: las genera tests.rubrica y la página las
+  // aprueba o edita (Configuración › Tests › Rúbricas).
+  /^tests_semanales\/rubricas\/[1-9][0-9]{0,2}\.json$/,
   // El contexto del curso para el modelo: clases renderizadas, apuntes, código.
   CONTEXTO,
 ];

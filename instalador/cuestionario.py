@@ -81,6 +81,12 @@ PREGUNTAS: tuple[Pregunta, ...] = (
                    "Pruebas una pauta nueva sobre respuestas que ya corregiste y ves, una por una, "
                    "qué nota y qué originalidad les daría. No manda correos ni cambia notas, y "
                    "antes de correr dice cuánto va a costar."),
+            Opcion("rubricas", "Corregir con rúbricas por criterio",
+                   "La IA propone, para cada pregunta, una rúbrica con cinco niveles en cada criterio "
+                   "(precisión, aplicación a casos, argumento y originalidad), a partir de la pregunta "
+                   "y su pauta. Tú la editas, la apruebas y la pruebas sobre respuestas ya corregidas. "
+                   "Si eliges corregir con rúbricas, cada instancia las usa cuando todas las suyas "
+                   "están aprobadas; mientras tanto, se corrige con la pauta."),
         ),
         nota="Lo que no hace: no vigila a los alumnos mientras responden. Lee solo el texto de "
              "los correos; los archivos adjuntos no se leen. No se conecta sola con U-Cursos: "
@@ -155,7 +161,7 @@ BASE = ("tests", "tareas")
 # (web/public/modulos.js). Sin el parámetro el sitio muestra todo, como IN5162.
 MODULOS = {"tests": "Tests semanales", "tareas": "Tareas grupales", "seguimiento": "Seguir el avance",
            "analisis": "Analizar las respuestas", "experimento": "Experimento con dos grupos",
-           "criterio": "Afinar la pauta"}
+           "criterio": "Afinar la pauta", "rubricas": "Rúbricas por criterio"}
 
 # La escala de Tests de cada alternativa, en el formato de modulos/escala.py.
 ESCALAS = {
@@ -271,6 +277,10 @@ class Perfil:
             pasos.append(f"Lo que quieres seguir está en Resultados: {'; '.join(ver)}.")
         if self.usa("criterio"):
             pasos.append("Para probar una pauta nueva: Configuración › La IA › Probar criterio.")
+        if self.usa("rubricas"):
+            pasos.append("Las rúbricas de cada instancia se generan, aprueban y prueban en Configuración › Tests › "
+                         "Rúbricas. Para corregir con ellas, elige «Con la rúbrica» en Configuración › Semestre › "
+                         "Notas y correo.")
         if not all(self.usa(m) for m in MODULOS):
             pasos.append("Lo que no marcaste no aparece en el sitio. Se prende en Configuración › La IA › "
                          "Parámetros › Módulos activos.")
@@ -286,8 +296,8 @@ def _sin_base(elegidas: list[int]) -> str | None:
     claves = {POR_CLAVE["usos"].opciones[i].clave for i in elegidas}
     if claves & set(BASE):
         return None
-    return ("Resultados, el experimento y la pauta trabajan sobre las respuestas de Tests o de "
-            "Tareas: marca también la 1 o la 2.")
+    return ("Resultados, el experimento, la pauta y las rúbricas trabajan sobre las respuestas de Tests "
+            "o de Tareas: marca también la 1 o la 2.")
 
 
 def _json(datos: dict) -> bytes:

@@ -116,7 +116,7 @@ Enter deja la firma que aparece entre corchetes: «Equipo» y el código del cur
 
 Son cinco preguntas de alternativas, y ninguna pide texto: se responde con el número de la alternativa. Debajo de cada una aparece lo que hace la plataforma si la eliges, y cada pregunta termina con lo que no hace o con algo que conviene saber. La primera acepta varios números separados por comas, por ejemplo `1,3,4`; en las demás, Enter acepta la alternativa entre corchetes.
 
-1. Qué quieres hacer: Tests semanales por correo, Tareas grupales con una pregunta por integrante, seguir el avance del curso, analizar las respuestas, un experimento con dos grupos o afinar la pauta. Hay que marcar Tests, Tareas o las dos, porque lo demás trabaja sobre sus respuestas. Si marcas solo Tareas, no aparecen las preguntas 2, 3 y 5, que son de Tests. Lo que no marques no aparece en el sitio: si eliges solo Tests, el menú no muestra Tareas.
+1. Qué quieres hacer: Tests semanales por correo, Tareas grupales con una pregunta por integrante, seguir el avance del curso, analizar las respuestas, un experimento con dos grupos, afinar la pauta o corregir con rúbricas por criterio. Hay que marcar Tests, Tareas o las dos, porque lo demás trabaja sobre sus respuestas. Si marcas solo Tareas, no aparecen las preguntas 2, 3 y 5, que son de Tests. Lo que no marques no aparece en el sitio: si eliges solo Tests, el menú no muestra Tareas.
 2. En Tests, quién decide cuándo le llega la corrección al alumno: tú apruebas cada una, las apruebas solo las primeras semanas, o salen solas.
 3. Qué números ve el alumno en el correo de su corrección: todos, solo el puntaje de cada pregunta, o ninguno.
 4. La escala de notas: de 1,0 a 7,0 con 60, 50 o 70 % de exigencia, o de 4,0 a 7,0.
