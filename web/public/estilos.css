@@ -153,6 +153,18 @@ details.casilla .orig { grid-row: 1 / span 2; grid-column: 3; }
 }
 .navegacion .tema:hover { background: var(--caja); color: var(--texto); }
 .navegacion .salir { font-size: 13px; }
+/* Ayuda, el tema y Cerrar sesión van juntos a la derecha. */
+.navegacion .ayuda { margin-left: auto; font-size: 13px; }
+.navegacion .ayuda + .tema { margin-left: 0; }
+
+/* ---------------------------------------------------------- ayuda (el manual) */
+.manual .manual-indice ol { columns: 2 240px; padding-left: 20px; margin: 12px 0 8px; }
+.manual .manual-seccion { max-width: 760px; border-top: 1px solid var(--linea); margin-top: 28px; padding-top: 4px; }
+.manual .manual-seccion.apagada { opacity: .7; }
+.manual-cuerpo code { font-size: 13px; background: var(--caja); border: 1px solid var(--linea); border-radius: 4px; padding: 0 4px; }
+.manual-cuerpo pre { background: var(--caja); border: 1px solid var(--linea); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+.manual-cuerpo pre code { border: 0; padding: 0; }
+.manual-cuerpo li { margin: 4px 0; }
 
 /* ---------------------------------------------------------- operación */
 .form-trabajo { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin: 12px 0; }

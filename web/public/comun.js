@@ -145,7 +145,11 @@ export function navegacion() {
   // Cloudflare sirve las páginas sin ".html" (tests.html se ve en /tests).
   const aqui = location.pathname.replace(/\.html$/, "").replace(/^\/index$/, "/");
   const nav = el("nav", { class: "navegacion" }, PAGINAS.map(([ruta, nombre, modulo]) =>
-    el("a", { href: ruta, "aria-current": ruta === aqui ? "page" : null, "data-modulo": modulo }, nombre)), botonTema(),
+    el("a", { href: ruta, "aria-current": ruta === aqui ? "page" : null, "data-modulo": modulo }, nombre)),
+    // El manual de usuario (ayuda.js), con lo que el curso tiene encendido. Va
+    // aparte del menú (PAGINAS): no es de ningún módulo y queda a la derecha.
+    el("a", { href: "/ayuda", class: "ayuda", "aria-current": aqui === "/ayuda" ? "page" : null }, "Ayuda"),
+    botonTema(),
     // Cloudflare Access corta la sesión en esta dirección y vuelve a pedir el correo.
     el("a", { href: "/cdn-cgi/access/logout", class: "salir" }, "Cerrar sesión"));
   modulosActivos().then((activos) => mostrarSegunModulos(activos, nav));

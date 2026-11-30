@@ -4,6 +4,8 @@ Borrador revisado: «Manual de Usuario», versión 1.0 del 08/11/2026. Código r
 
 Mientras escribía entraron seis commits más (hasta `54376a4`), que este documento no cubre: un horario por defecto de los Tests en Configuración › Semestre › Notas y correo, que propone el Envío y el Cierre de cada instancia nueva y agrega «Llenar fechas con el horario» en Preguntas (`web/SITIO.md`, sección «El horario de los Tests»), y rúbricas generadas desde criterios, con su prueba sobre respuestas ya corregidas. Con esos commits se corren las líneas de varios archivos citados (`web/public/datos.js`, `web/public/preguntas.js`, `web/SITIO.md`, `modulos/tests/TESTS.md`); para ubicar lo citado, usar `git show 449b555:<ruta>`.
 
+Actualización del 30/11/2026: cuatro arreglos posteriores cambian varias respuestas, y quedaron corregidas aquí. `52a27dd` recorta los encabezados de los dos CSV y les quita el BOM (P10); `6c3593c` hace que un semestre sin instancias diga que faltan (P28); `3d3b617` manda el enunciado como texto (P17, P18); `29a2b6c` manda una sola vez la pregunta a un correo repetido y hace que «Guardar cambios» revise alumnos.csv (P13, P57). Las líneas citadas siguen siendo las de `449b555`. El manual ya convertido, al día con el código y armado según los módulos del curso, está en `docs/manual/`; lo que queda por decidir, en `docs/manual/dudas_funcionamiento.md`.
+
 Las secciones se nombran con el número que tienen en el borrador. Las preguntas frecuentes 12.1.3 a 12.1.9 aparecen ahí como 10.1.3 a 10.1.9; las cito como 12.1.x y pongo entre paréntesis el número del borrador.
 
 ## Parte 1. Respuestas a lo pendiente
@@ -64,7 +66,7 @@ El código no pone límite de filas ni de tamaño: el sitio guarda lo que recibe
 
 **P10.** «el sistema distingue/no distingue (Confirmar con Marcelo) en los nombres de la columnas. "Correo" y "correo" se consideran (o no?) distintos.»
 
-Los distingue: «Correo» funciona y «correo» no. Los encabezados se leen tal cual, con mayúsculas, tildes y espacios internos (`modulos/datos/_csv.py:42-47`; `modulos/datos/alumnos.py:33-46`). preguntas.csv quita los espacios al inicio y al final de cada encabezado (`modulos/tests/preguntas.py:113-114`); alumnos.csv no, así que « Correo», con un espacio adelante, no se reconoce.
+Los distingue: «Correo» funciona y «correo» no. Los encabezados se leen con sus mayúsculas, tildes y espacios internos (`modulos/datos/_csv.py:42-47`; `modulos/datos/alumnos.py:33-46`). Desde `52a27dd`, los dos archivos quitan los espacios al inicio y al final de cada encabezado y el BOM pegado al primero, así que « Correo» se reconoce como «Correo» (`_encabezado` en `modulos/datos/_csv.py`).
 
 La fila «Nombres de columna» de la tabla 4.2 está mal: los nombres reales llevan mayúscula inicial y varios tienen espacios («Fecha de Entrega», «Control P1»), y no existe ninguna columna `id_pregunta`. El orden de las columnas no importa, porque se leen por nombre.
 
@@ -89,7 +91,7 @@ El número de anexo lo pone quien arme el manual. La plantilla del repositorio e
 
 **P13.** «Si un estudiante aparece dos veces, recibirá dos correos? (Confirmar con Marcelo)»
 
-Sí, si las dos filas tienen el mismo correo. La lista de pendientes se arma antes de mandar y no quita repetidos, así que el alumno recibe la pregunta dos veces en el mismo envío (`modulos/tests/enviar.py:104-107`, `:135-147`). Lo saqué del código; no lo probé. Si responde a los dos correos, cuenta la primera respuesta y la segunda recibe el correo de duplicado (`modulos/tests/evaluar.py:268-304`). El sitio no avisa de filas repetidas al guardar la lista (`web/public/datos.js:1503`).
+No, desde `29a2b6c`. Si dos filas tienen el mismo correo (sin distinguir mayúsculas ni espacios), el envío manda la pregunta una vez, vale la última fila y la salida avisa «⚠ Correo repetido en alumnos.csv, se envía una vez (vale la última fila)» (`_sin_repetidos` en `modulos/tests/enviar.py`). Además, en Configuración › Tests › Alumnos, «Guardar cambios» no guarda una lista sin la columna Correo, con filas sin correo o con correos repetidos, y dice qué filas revisar (`problemasAlumnos` en `web/public/comun.js`). Un archivo así solo llega por otro camino, por ejemplo subido por el administrador.
 
 ### 4.4 CSV de preguntas
 
@@ -126,11 +128,11 @@ El código no corta el enunciado ni limita su largo: va completo al correo (`mod
 
 **P17.** «Saltos de línea dentro de una celda: permitidos, pero pueden afectar el formato del correo. [Indicar cómo los trata tu sistema.]»
 
-El enunciado entra al correo como HTML, tal cual (`modulos/tests/enviar.py:27-38`). En HTML un salto de línea se muestra como un espacio, así que dos párrafos de una misma celda llegan unidos. La «Vista previa del correo» del editor arma el mismo HTML y muestra cómo queda (`web/public/preguntas.js:449-457`, `:1068-1083`). Escribir `<br>` en el texto debería cortar la línea; lo deduje del código y no lo probé en un correo real.
+Se respetan. Desde `3d3b617` el enunciado va al correo como texto: cada salto de línea se convierte en un corte de línea y el resto se escapa (`_enunciado_html` en `modulos/tests/enviar.py`). La «Vista previa del correo» del editor hace lo mismo (`enunciadoHtml` en `web/public/preguntas.js`), y `pruebas/web.py` compara las dos. Un `<br>` escrito a mano ya no corta la línea: se ve tal cual.
 
 **P18.** «[Indicar si el sistema admite formato especial, como LaTeX o imágenes.]»
 
-No admite LaTeX: el texto llega sin convertir. Tampoco hay cómo agregar imágenes (P19). Como el enunciado va como HTML sin escapar, un «<» pegado a una letra («x<y») se lee como el comienzo de una etiqueta y puede borrar el resto de la frase. Conviene escribir «x < y», con espacios, o «menor que», y mirar la vista previa. Lo deduje del código; no lo probé en un correo real.
+No admite LaTeX: el texto llega sin convertir. Tampoco hay cómo agregar imágenes (P19). Los símbolos sí llegan como se escribieron: desde `3d3b617` el enunciado se escapa, así que «x<y» se ve tal cual y no borra el resto de la frase.
 
 **P19.** «[Indicar si el sistema permite adjuntos y cómo.]»
 
@@ -193,7 +195,7 @@ El desglose tiene cinco líneas: Evaluaciones, Dudas de alumnos, Resúmenes, Pru
 Hay dos casos:
 
 - Sin semestre activo, Inicio muestra solo el aviso «No hay un semestre activo. Elígelo o créalo en Configuración.» (`web/public/inicio.js:204-208`).
-- Con un semestre recién creado y sin instancias, la tarjeta dice «Todas las instancias de preguntas.csv ya se enviaron y evaluaron.» (`web/public/inicio.js:25-28`; `web/public/ciclo.js:166`). En un semestre vacío ese texto confunde (ver «Cosas del código» al final). «Requiere atención» no aparece porque no hay nada pendiente (`web/public/inicio.js:77`) y el gasto queda en cero.
+- Con un semestre recién creado y sin instancias, desde `6c3593c` la tarjeta dice «Todavía no hay instancias. Créalas en Configuración › Tests › Preguntas.», con el enlace (`textoSinPaso` en `web/public/ciclo.js`). Tests › Enviar dice «Todavía no hay instancias: créalas en Configuración › Preguntas.». «Requiere atención» no aparece porque no hay nada pendiente (`web/public/inicio.js:77`) y el gasto dice «Todavía no hay trabajos con consumo registrado.».
 
 Lo saqué del código; no abrí un semestre vacío en el sitio.
 
@@ -394,7 +396,7 @@ No. El selector acepta solo .csv (`web/public/datos.js:238`) y el lector espera 
 
 **P57.** «Sí, con la × al final de su fila en .»
 
-Falta «Configuración › Tests › Alumnos». Después hay que guardar con «Subir alumnos.csv» (`web/public/datos.js:190-193`, `:250`).
+Falta «Configuración › Tests › Alumnos». Después hay que guardar con «Guardar cambios» (`editorCsv` en `web/public/datos.js`).
 
 ### 12.1.3 Grupos, asignación y preguntas (10.1.3 en el borrador)
 
@@ -524,7 +526,7 @@ Diagrama de 3.1 y pasos de 3.2:
 
 - 4.1, «si un correo está mal escrito en el CSV el mensaje fallará al enviarse»: depende del error. Una dirección bien formada con un dominio inexistente sale como enviada y rebota después, y el sistema no se entera. No lo probé.
 - 4.2: la codificación puede ser UTF-8 o Windows-1252 (P20); los nombres de columna y el orden están en P10. Las filas en blanco de preguntas.csv se saltan (`modulos/tests/preguntas.py:145-148`). Los espacios al inicio y al final de las celdas los quita el sistema en preguntas.csv y en el correo del alumno al enviar (`modulos/tests/preguntas.py:113-114`; `modulos/tests/enviar.py:104`, `:137`).
-- 4.3.1 y 4.3.2, «El correo debe tener formato válido» y «Correo con espacios — Validación fallida»: el sitio no valida alumnos.csv (`web/public/datos.js:1503`), y los espacios de los extremos se quitan solos.
+- 4.3.1 y 4.3.2, «El correo debe tener formato válido» y «Correo con espacios — Validación fallida»: el sitio no revisa el formato del correo, y los espacios de los extremos se quitan solos. Desde `29a2b6c`, «Guardar cambios» sí rechaza filas sin correo y correos repetidos (P13).
 - 4.3.1 y 4.3.2, «Nombres e identificadores de estudiantes» y «Ceros iniciales perdidos»: alumnos.csv no tiene columna de identificador; al alumno lo identifica su correo.
 - 4.3.2, «Email en vez de correo»: el nombre correcto es «Correo», con mayúscula.
 - 4.4.1, «Una pregunta por fila, con un identificador distinto»: una fila es una instancia, con hasta tres preguntas por grupo y sus pautas (P14).
@@ -533,7 +535,7 @@ Diagrama de 3.1 y pasos de 3.2:
 - 4.4.3, «Valores distintos entre archivos (1 vs. Sección 1) — Alumnos sin pregunta asignada»: no aplica, porque los archivos no se vinculan.
 - 4.4.3, «Respuesta correcta incluida en el enunciado»: la respuesta esperada va en la columna de pauta, que solo ve la IA («Pauta (solo la ve la IA)», `web/public/preguntas.js:1019`).
 - 4.4.2, «Esta asignación se realiza de manera aleatoria al cargar el CSV de estudiantes»: se hace en el primer envío real. Antes se puede fijar a mano con la columna Grupo, y se puede apagar en Parámetros, «Grupos» (`modulos/tests/enviar.py:89-102`; `web/public/datos.js:1139-1145`). La simulación muestra los grupos que tocarían, sin guardarlos.
-- 4.7, validación al cargar: casi nada de la lista existe. preguntas.csv se revisa por columna del id ausente, columnas Semana e Instancia a la vez, ids inválidos o repetidos (`modulos/tests/preguntas.py:132-156`), dos instancias con el mismo tipo y número (`modulos/tests/preguntas.py:163-179`), preguntas vacías o sin pauta (`web/public/preguntas.js:405-418`) y cambios prohibidos en instancias ya enviadas (`web/public/preguntas.js:778-793`). alumnos.csv no se revisa (`web/public/datos.js:1503`). El sistema no revisa tamaño, codificación, formato de los correos, correos duplicados ni vínculo entre archivos.
+- 4.7, validación al cargar: casi nada de la lista existe. preguntas.csv se revisa por columna del id ausente, columnas Semana e Instancia a la vez, ids inválidos o repetidos (`modulos/tests/preguntas.py:132-156`), dos instancias con el mismo tipo y número (`modulos/tests/preguntas.py:163-179`), preguntas vacías o sin pauta (`web/public/preguntas.js:405-418`) y cambios prohibidos en instancias ya enviadas (`web/public/preguntas.js:778-793`). En alumnos.csv, desde `29a2b6c`, «Guardar cambios» exige la columna Correo y rechaza filas sin correo y correos repetidos (`problemasAlumnos` en `web/public/comun.js`). El sistema no revisa tamaño, codificación, formato de los correos ni vínculo entre archivos.
 
 ### 5. Acceso e Inicio (5.1 a 5.7)
 
@@ -552,7 +554,7 @@ Diagrama de 3.1 y pasos de 3.2:
 - 6.3, «Están agrupadas en cuatro bloques»: son cinco, Tests (Alumnos, Preguntas), Tareas (Entregas, Feedback, Contexto), La IA (Prompts, Probar criterio, Parámetros), Semestre (Notas y correo) y Registro (Historial) (`web/public/datos.js:1501-1522`). El bloque se llama «Tests».
 - 6.4, crear un semestre: «Nuevo semestre…», identificador (por ejemplo `2027-1`), «Crear y activar» y confirmar. El nuevo queda activo (`web/public/datos.js:1213-1236`).
 - 6.4, cambiar de semestre: el semestre activo vale para todos los docentes y para las tareas programadas, como las respuestas a dudas, y el sitio lo advierte (`web/public/datos.js:1206-1212`). Para mirar otro semestre sin activarlo está el selector de Resultados (`web/public/app.js:1415-1424`). Cada trabajo programado corre sobre el semestre en que se programó (`motor/trabajo.py:353-357`).
-- 6.5.1, pestaña Alumnos: la tabla muestra las columnas que trae el archivo, más «#» y la «×» (`web/public/datos.js:157-259`). Grupo aparece después del primer envío real, o antes si el archivo ya la trae. La lista se carga con «Reemplazar con un CSV…» o editando filas, y se guarda con «Subir alumnos.csv». El reparto de grupos ocurre al enviar (sección 4, sobre 4.4.2).
+- 6.5.1, pestaña Alumnos: la tabla muestra las columnas que trae el archivo, más «#» y la «×» (`web/public/datos.js:157-259`). Grupo aparece después del primer envío real, o antes si el archivo ya la trae. La lista se carga con «Reemplazar con un CSV…» o editando filas, y se guarda con «Guardar cambios», que no deja guardar filas sin correo ni correos repetidos. El reparto de grupos ocurre al enviar (sección 4, sobre 4.4.2).
 - 6.5.2, «se necesita al menos tantas preguntas distintas como semanas distintas tenga el semestre»: no hay reparto desde un banco, porque cada instancia trae sus propias preguntas. La pestaña tiene dos vistas, «Por instancia» y «Tabla completa» (`web/public/datos.js:1273-1298`), con «+ Nueva instancia», «Confirmar», «Confirmar y enviar ahora», «Volver a borrador» y el modo de revisión de cada instancia (`web/public/preguntas.js:975-986`, `:1291-1321`).
 - 6.7: la tabla repite la de Tareas. Debería describir Prompts (P51); Probar criterio, que vuelve a corregir respuestas ya corregidas con un criterio nuevo para comparar, sin mandar correos ni cambiar notas, con costo de API que estima antes (`web/public/probar.js:1-7`); y Parámetros: modelo, temperatura, máximo de tokens, escala de Tareas, grupos y su semilla, tutoría automática y precios de la API, que valen para todos los semestres (`web/public/datos.js:1096-1164`, `:1117`).
 - Falta Semestre › Notas y correo: la escala de notas de Tests (lineal o de dos tramos; por defecto 4,0 a 7,0) y qué ve el alumno en el correo de corrección (`web/public/datos.js:1304`, `:1323-1434`, `:1444-1495`; `modulos/escala.py:1-24`). «Guardar y recalcular» cambia notas ya guardadas, y si alguna ya se comunicó el sitio pide escribir el id del semestre para confirmar.
@@ -627,8 +629,6 @@ Diagrama de 3.1 y pasos de 3.2:
 
 ### Cosas del código que el manual no debería presentar como normales
 
-- Un semestre recién creado, sin instancias, muestra «Todas las instancias de preguntas.csv ya se enviaron y evaluaron.» en Inicio y en Tests (`web/public/ciclo.js:166`; `web/public/inicio.js:25-28`; `web/public/tests.js:187-189`). Lo deduje del código; no lo vi en el sitio.
-- Un correo repetido en alumnos.csv recibe dos veces cada pregunta (`modulos/tests/enviar.py:104-107`), y el sitio no revisa alumnos.csv al guardarlo (`web/public/datos.js:1503`).
-- El enunciado entra al correo como HTML sin escapar (`modulos/tests/enviar.py:33-37`; `web/public/preguntas.js:449-457`): los saltos de línea se pierden y un «<» pegado a una letra puede borrar texto. No lo probé en un correo real.
-- Los encabezados de alumnos.csv no se recortan, a diferencia de los de preguntas.csv (`modulos/datos/_csv.py:42-47`; `modulos/tests/preguntas.py:113-114`).
+Cuatro de los problemas que había aquí ya se arreglaron: semestre sin instancias (`6c3593c`), correo repetido en alumnos.csv (`29a2b6c`), enunciado como texto (`3d3b617`) y encabezados recortados y sin BOM (`52a27dd`). Las respuestas de arriba están al día. Queda:
+
 - La guía de instalación todavía describe el formato antiguo de preguntas, con «Semana», «Por semana» y las 15 columnas, y recomienda partir de `preguntas.example.csv` (`docs/guia_instalacion/04_primer_semestre.md:57-84`). `docs/guia_instalacion/05_mantenimiento.md:35` nombra la página «Tests semanales», que en la barra se llama «Tests».

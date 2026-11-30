@@ -51,6 +51,8 @@ Los cinco últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en 
 
 La lógica está en `public/modulos.js`, sin pantalla; `scripts/probar-modulos.mjs` la prueba junto con la validación del Worker.
 
+El manual de usuario sigue la misma regla. Sus secciones están en `docs/manual/`, cada una con los módulos a los que pertenece, y `python -m modulos.manual --sitio` las convierte en `public/manual.js`. La página `/ayuda` (enlace «Ayuda» de la barra) muestra las secciones de los módulos a la vista y, con una casilla, también las apagadas. Después de editar `docs/manual/` hay que regenerar `manual.js`: `pruebas/manual.py` falla si quedó atrasado.
+
 ## Revisar antes de enviar, instancia por instancia
 
 Cada instancia de Tests tiene el interruptor «Revisar las correcciones antes

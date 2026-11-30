@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from modulos import manual as _manual
 from modulos.semestre.gestion import firma_por_defecto
 
 from . import cloudflare as cfl
@@ -662,6 +663,7 @@ def instalar(ctx: Contexto, args) -> int:
     ctx.escribir(f"Sitio:   {ctx.env.get('WEB_URL')}")
     ctx.escribir(f"Motor:   {ctx.env.get('MOTOR_URL')}")
     ctx.escribir(f"Entran:  {', '.join(correos)}")
+    guardar_manual(ctx, perfil)
     m = _motor(ctx)
     numero = gcp.numero_proyecto(ctx.ej, m.proyecto)
     gcp.explicar_cuenta_por_defecto(m.proyecto, numero, ctx.escribir,
@@ -671,6 +673,19 @@ def instalar(ctx: Contexto, args) -> int:
         pasos.append("Crear una alerta de presupuesto en console.cloud.google.com/billing/budgets.")
     mostrar_guia(ctx, pasos)
     return 0
+
+
+def guardar_manual(ctx: Contexto, perfil: cuestionario.Perfil) -> None:
+    """El manual del profesor con lo que eligió (modulos/manual.py), en HTML,
+    al lado del .env. El mismo, al día con los módulos, está en <sitio>/ayuda."""
+    curso = ctx.env.get("CURSO")
+    destino = ctx.env.ruta.parent / f"manual_{(curso or 'curso').lower()}.html"
+    web = ctx.env.get("WEB_URL")
+    if ctx.ej.simular:
+        ctx.escribir(f"Manual:  [simular] no escribo {destino.name}")
+        return
+    destino.write_text(_manual.exportar(perfil.parametros()["MODULOS"], "html", curso), encoding="utf-8")
+    ctx.escribir(f"Manual:  {destino}" + (f" (también en {web.rstrip('/')}/ayuda)" if web else ""))
 
 
 def mostrar_guia(ctx: Contexto, pasos: list[str]) -> None:
@@ -685,6 +700,7 @@ def cuestionario_de_nuevo(ctx: Contexto, args) -> int:
     perfil = preguntar_cuestionario(ctx, de_nuevo=True)
     if any(not ctx.env.get(k) for k in INSTALADO):
         ctx.escribir("\nRespuestas guardadas. Se aplican al instalar: python instalar.py")
+        guardar_manual(ctx, perfil)
         return 0
     paso("Parámetros del sitio, según el cuestionario", ctx.escribir)
     aplicar_parametros(ctx, _cf(ctx), perfil, reemplazar=True)
@@ -692,6 +708,7 @@ def cuestionario_de_nuevo(ctx: Contexto, args) -> int:
     ctx.escribir("\nLos semestres nuevos nacen con estas respuestas. Los que ya existen no cambian:")
     ctx.escribir("su escala y su correo se cambian en Configuración › Semestre › Notas y correo, y")
     ctx.escribir("el modo de revisión de cada semana, en Configuración › Tests › Preguntas.")
+    guardar_manual(ctx, perfil)
     mostrar_guia(ctx, perfil.guia())
     return 0
 
