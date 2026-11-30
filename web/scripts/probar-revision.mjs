@@ -164,6 +164,42 @@ check("problemaNota: 6,5 sí; 6,55, 0,5 y vacío no",
   R.problemaNota("6,5") === "" && R.problemaNota("6.5") === "" && R.problemaNota("6,55") !== ""
   && R.problemaNota("0,5") !== "" && R.problemaNota(" ") !== "");
 
+// ---------------------------------------------------------------- con rúbrica
+const crit = (id, nivel, enNota = true) => (nivel === null
+  ? { id, nombre: id, en_nota: enNota, aplica: false, motivo: "La pregunta no pide un caso." }
+  : { id, nombre: id, en_nota: enNota, nivel, racional: `Corresponde al nivel ${nivel}.` });
+// P1 vale 3 (la aplicación no aplica; la originalidad no va a la nota) y P2 1,5: 6,3.
+const casoRub = { correo: "rub@correo.test", correccion: { Timestamp: "2026-11-30T10:00:00-03:00", Nota: "6,3",
+  EvaluacionIA: JSON.stringify({ metodo: "rubrica", originalidad: "", retroalimentacion: "", preguntas: [
+    { rotulo: "P1", criterios: [crit("precision", 4), crit("aplicacion", null), crit("originalidad", 3, false)] },
+    { rotulo: "P2", criterios: [crit("precision", 2), crit("aplicacion", 3), crit("originalidad", 3, false)] }] }) } };
+check("esRubrica: la corrección con rúbrica sí; una con puntajes o a mano no",
+  R.esRubrica(casoRub) && !R.esRubrica(ana) && !R.esRubrica({ ...casoRub, manual: true }));
+check("juntar con rúbrica, sin decisión: la nota del modelo", R.juntar(casoRub.correccion, null).nota === "6,3",
+  R.juntar(casoRub.correccion, null).nota);
+const igualAlModelo = R.decisionRubrica("aprobada", casoRub, {
+  niveles: [{ precision: "4", originalidad: "3" }, { precision: "2", aplicacion: "3", originalidad: "3" }],
+  racionales: [{ precision: "Corresponde al nivel 4.", originalidad: "Corresponde al nivel 3." },
+    { precision: "Corresponde al nivel 2.", aplicacion: "Corresponde al nivel 3.", originalidad: "Corresponde al nivel 3." }],
+  originalidad: "", retroalimentacion: "" });
+check("aprobar sin cambiar nada: solo estado, base y cuándo",
+  j(Object.keys(igualAlModelo).sort()) === j(["base", "cuando", "estado"]), j(igualAlModelo));
+const subida = R.decisionRubrica("enviar", casoRub, { niveles: [{}, { precision: "4" }] });
+check("subir un nivel guarda los niveles de cada pregunta (sin el criterio que no aplica) como números",
+  j(subida.niveles) === j([{ precision: 4, originalidad: 3 }, { precision: 4, aplicacion: 3, originalidad: 3 }]),
+  j(subida.niveles));
+const sale = R.juntar(casoRub.correccion, subida);
+check("y la nota se recalcula: P2 pasa a 2,5 y la nota a 6,8",
+  sale.nota === "6,8" && sale.puntajes === "3;2.5" && sale.cambios[0].startsWith("niveles P1 4/–/3 · P2 2/3/3 → "),
+  j([sale.nota, sale.puntajes, sale.cambios]));
+check("la originalidad se guarda solo si el docente la elige",
+  R.decisionRubrica("aprobada", casoRub, { originalidad: "Alta" }).originalidad === "Alta"
+  && !("originalidad" in R.decisionRubrica("aprobada", casoRub, { originalidad: "" })));
+const otroRacional = R.decisionRubrica("aprobada", casoRub, { racionales: [{ precision: " Otro racional. " }] });
+check("cambiar un racional lo guarda y queda en los cambios",
+  otroRacional.racionales?.[0]?.precision === "Otro racional."
+  && R.juntar(casoRub.correccion, otroRacional).cambios.includes("racionales"), j(otroRacional));
+
 // ---------------------------------------------------------------- alrededor
 check("Confirmar en automático dice que el feedback sale solo al cierre",
   /se evalúa vie 30\/11 10:15, al cierre, con el feedback por correo/.test(P.textoAlCierre("auto", "vie 30/11 10:15")));

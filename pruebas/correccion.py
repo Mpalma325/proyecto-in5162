@@ -4,7 +4,8 @@ web/public/correccion.js.
 
 1. Lo que hace el Python: leer el JSON nuevo o el HTML viejo, validar los
    puntajes contra la rúbrica, calcular logro y nota con la escala, armar el
-   bloque del correo según correo_muestra y el texto para el docente.
+   bloque del correo según correo_muestra y el texto para el docente. También
+   la corrección con rúbrica (niveles por criterio, 3b).
 2. Python y JS dan lo mismo con las mismas entradas, en cinco escalas. El caso
    principal es `nota` (puntajes y nota en el correo), que es lo que trae la
    plantilla de un semestre nuevo; `puntajes` y `nada` van después.
@@ -128,6 +129,97 @@ check("la corrección a mano del docente, con puntajes: 3 y 0,5 dan 5,8",
       manual["nota"] == "5,8" and manual["preguntas"][1]["justificacion"] == "b", manual["nota"])
 check("a mano con un puntaje vacío no tiene nota", C.desde_decision({"puntajes": ["3", ""]}, 2)["nota"] == "")
 
+# Los criterios de la base, con un nombre de originalidad que empieza como la
+# etiqueta ORIGINALIDAD: del correo (el extractor no debe confundirlos).
+CRITERIOS = (("precision_conceptual", "Precisión conceptual", True),
+             ("aplicacion_ejemplos", "Aplicación a casos", True),
+             ("solidez_argumental", "Solidez del argumento", True),
+             ("originalidad", "Originalidad: elaboración propia", False))
+
+
+def niveles_ia(*preguntas, valores=None, retro=""):
+    """La corrección con rúbrica: por pregunta, el nivel de cada criterio en
+    el orden de CRITERIOS (None: no aplica a esa pregunta)."""
+    def criterio(cid, nombre, en_nota, n):
+        base = {"id": cid, "nombre": nombre, "en_nota": en_nota}
+        if n is None:
+            return {**base, "aplica": False, "motivo": "La pregunta no pide un caso."}
+        return {**base, "nivel": n, "racional": f"«cita» Corresponde al nivel {n} en {nombre}."}
+    return json.dumps({"metodo": "rubrica", **({"valores": valores} if valores else {}),
+                       "preguntas": [{"rotulo": f"P{i}", "rubrica": f"P{i}",
+                                      "criterios": [criterio(*c, n) for c, n in zip(CRITERIOS, niveles)]}
+                                     for i, niveles in enumerate(preguntas, 1)],
+                       "originalidad": "", "retroalimentacion": retro}, ensure_ascii=False)
+
+
+titulo("3b. con rúbrica")
+RUB = niveles_ia([4, None, 4, 3], [2, 3, 2, 3])
+r = C.leer(RUB, E.POR_DEFECTO, 2)
+check("P1 vale 3 (4 y 4, la originalidad no va a la nota) y P2 4/3 (2, 3 y 2): logro 13/18, nota 6,2",
+      (r["metodo"], r["puntajes"], r["logro"], r["nota"], r["problemas"]) == (C.RUBRICA, "3;4/3", "0.7222", "6,2", []), r)
+check("el logro exacto de «3;4/3» es 13/18 (lo que usa el recálculo de escala)",
+      C.logro_exacto(r["puntajes"]) == Fraction(13, 18))
+check("la originalidad sale del nivel medio del criterio (3 y 3): Media", r["originalidad"] == "Media", r["originalidad"])
+check("niveles compactos: «P1 4/–/4/3 · P2 2/3/2/3»", C.niveles_compactos(r) == "P1 4/–/4/3 · P2 2/3/2/3",
+      C.niveles_compactos(r))
+check("un criterio que no aplica no cuenta: con aplicación en 1, P1 baja a 2 (logro 2/3) y la nota a 6,0",
+      (C.leer(niveles_ia([4, None, 4, 3]))["nota"], C.leer(niveles_ia([4, 1, 4, 3]))["nota"]) == ("7,0", "6,0"))
+check("la originalidad no cambia la nota, solo la originalidad",
+      [(x["nota"], x["originalidad"]) for x in (C.leer(niveles_ia([4, None, 4, n])) for n in (1, 2, 3, 4, 5))]
+      == [("7,0", "Baja"), ("7,0", "Baja"), ("7,0", "Media"), ("7,0", "Alta"), ("7,0", "Alta")])
+check("originalidad de nivel medio: bajo 2,5 Baja, de 2,5 a menos de 3,5 Media, desde 3,5 Alta",
+      [C.originalidad_de_nivel(s, n) for s, n in ((4, 2), (5, 2), (6, 2), (7, 2), (3, 1))]
+      == ["Baja", "Media", "Media", "Alta", "Media"])
+mal = C.leer(niveles_ia([6, None, 4, 3]))
+check("un nivel 6: sin nota y con el problema dicho",
+      (mal["nota"], mal["problemas"]) == ("", ["P1: el nivel «6» de Precisión conceptual no es un entero de 1 a 5."]),
+      mal["problemas"])
+check("ningún criterio en la nota: sin nota", C.leer(niveles_ia([None, None, None, 3]))["problemas"]
+      == ["P1: ningún criterio que aplica va a la nota."])
+check("niveles como «4», 4 o 4.0 valen; True, 4.5, «4.0» y 0 no",
+      [C.leer_nivel(v) for v in ("4", 4, 4.0, " 5 ", True, 4.5, "4.0", 0, None)] == [4, 4, 4, 5, None, None, None, None, None])
+propios = C.leer(niveles_ia([4, None, 4, 3], valores={"1": 0, "2": 1, "3": 2, "4": 3, "5": 4}))
+check("con valores propios (el 5 vale 4), el 4 vale 3/4: P1 2.25, nota 6,3",
+      (propios["puntajes"], propios["nota"]) == ("2.25", "6,3"), propios["puntajes"])
+check("valores que no se entienden: los de siempre",
+      C.valores_nivel({"1": 0, "2": "x"}) == C.valores_nivel() == {1: 0, 2: Fraction(1, 3), 3: Fraction(2, 3), 4: 1, 5: 1})
+html = C.armar_html(r, C.NOTA)
+check("correo con nota: cada criterio con nivel y racional, y NOTA FINAL",
+      "<b>Precisión conceptual</b> · nivel 4 de 5<br>\n«cita» Corresponde al nivel 4" in html
+      and "<b>NOTA FINAL:</b> 6,2" in html and "<b>ORIGINALIDAD:</b> Media" in html, html)
+check("el criterio que no aplica no sale en esa pregunta (solo en P2)", html.count("<b>Aplicación a casos</b>") == 1,
+      html)
+check("reconstruir lee la nota y la originalidad del correo, aunque un criterio se llame «Originalidad: …»",
+      C.extraer_nota_y_originalidad(html) == ("6,2", "Media"), C.extraer_nota_y_originalidad(html))
+html = C.armar_html(r, C.PUNTAJES)
+check("correo con puntajes: los niveles sin NOTA FINAL", "nivel 4 de 5" in html and "NOTA FINAL" not in html, html)
+html = C.armar_html(r, C.NADA)
+check("correo con nada: sin niveles ni nota, con el racional",
+      "nivel 4 de 5" not in html and "NOTA FINAL" not in html and "«cita»" in html, html)
+docente = C.texto_docente(r)
+check("para el docente: los niveles, el criterio que no aplica y la NOTA FINAL",
+      "Precisión conceptual — nivel 4 de 5" in docente and "Aplicación a casos — no aplica: La pregunta no pide un caso."
+      in docente and "NOTA FINAL: 6,2" in docente, docente)
+nueva, cambios = C.aplicar(r, {"niveles": [{}, {"precision_conceptual": 4}]})
+check("subir un nivel recalcula: P2 pasa a 2 y la nota a 6,5",
+      (nueva["puntajes"], nueva["nota"], cambios) == ("3;2", "6,5", ["niveles P1 4/–/4/3 · P2 2/3/2/3 → P1 4/–/4/3 · P2 4/3/2/3"]),
+      (nueva["puntajes"], nueva["nota"], cambios))
+nueva, cambios = C.aplicar(r, {"niveles": [{"aplicacion_ejemplos": 1}]})
+check("un nivel para un criterio que no aplica se ignora", (nueva["nota"], cambios) == ("6,2", []), cambios)
+nueva, cambios = C.aplicar(r, {"niveles": [{"originalidad": 5}, {"originalidad": 4}]})
+check("subir la originalidad la recalcula (Alta) sin cambiar la nota",
+      (nueva["originalidad"], nueva["nota"]) == ("Alta", "6,2") and "originalidad Media → Alta" in cambios, cambios)
+nueva, cambios = C.aplicar(r, {"niveles": [{"originalidad": 5}], "originalidad": "Baja"})
+check("la originalidad que elige el docente manda", nueva["originalidad"] == "Baja", nueva["originalidad"])
+nueva, cambios = C.aplicar(r, {"racionales": [{"precision_conceptual": " Otro racional. "}]})
+check("cambiar un racional queda en los cambios",
+      cambios == ["racionales"] and nueva["preguntas"][0]["criterios"][0]["racional"] == "Otro racional.", cambios)
+nueva, _ = C.aplicar(r, {"niveles": [{"precision_conceptual": 9}]})
+check("un nivel 9 deja la corrección sin nota", nueva["nota"] == "" and nueva["problemas"], nueva["problemas"])
+j = D.juntar({"EvaluacionIA": RUB, "Nota": "6,2"}, {"niveles": [{}, {"precision_conceptual": 4}]})
+check("juntar con rúbrica: lo que sale lleva la nota recalculada y el cambio de niveles",
+      j["nota"] == "6,5" and "<b>NOTA FINAL:</b> 6,5" in j["html"] and j["cambios"][0].startswith("niveles "), j["cambios"])
+
 
 # --------------------------------------------------------------- Python contra JS
 
@@ -137,7 +229,8 @@ def _plano(v):
     if isinstance(v, (list, tuple)):
         return [_plano(x) for x in v]
     if isinstance(v, dict):
-        return {k: _plano(x) for k, x in v.items()}
+        # Como en JSON: las claves numéricas (los niveles) pasan a texto.
+        return {str(k): _plano(x) for k, x in v.items()}
     return v
 
 
@@ -171,6 +264,19 @@ TEXTOS = {
     "JSON cortado": ('{"preguntas": [{"rotulo": "P1", "puntaje": 3}], "retroalimen', 1),
     "JSON cortado en ```json```": ('```json\n{"preguntas": [', 1),
     "vacío": ("", 1),
+    "rúbrica": (RUB, 2),
+    "rúbrica, una pregunta": (niveles_ia([3, 2, 1, 5], retro="Bien."), 1),
+    "rúbrica con valores propios": (niveles_ia([4, None, 4, 3], [5, 5, 1, 1], valores={"1": 0, "2": "1", "3": 2.5,
+                                                                                         "4": 3, "5": 4}), 2),
+    "rúbrica con niveles inválidos": (niveles_ia([6, "x", True, 3], [4.0, "4", 2, None]), 2),
+    "rúbrica sin criterios en la nota": (niveles_ia([None, None, None, 3]), 1),
+    "rúbrica rara": (json.dumps({"metodo": "rubrica", "valores": [1], "preguntas": [
+        {"criterios": [{"id": "a", "nivel": "4"}, "x", {"id": "b", "aplica": False}, {"nivel": 2, "en_nota": False}]},
+        "no", {"rotulo": "P3.", "criterios": "nada"}], "originalidad": "Alta", "justificacion_originalidad": "J."}), 2),
+    "rúbrica con escapes": (json.dumps({"metodo": "rubrica", "preguntas": [{"rotulo": "P1", "criterios": [
+        {"id": "originalidad", "nombre": "Originalidad <propia> & más", "nivel": 2,
+         "racional": "a < b\r\n«cita» & \"c\""}, {"id": "p", "nombre": "P", "nivel": 4, "racional": ""}]}],
+        "retroalimentacion": "Sigue & mejora"}, ensure_ascii=False), 1),
 }
 llamadas, esperado, nombres = [], [], []
 
@@ -202,6 +308,31 @@ for i, decision in enumerate(({}, {"puntajes": ["3", "3"]}, {"puntajes": ["1.5",
         nueva, cambios = C.aplicar(base, decision, ESCALAS[ne])
         comparar(f"aplicar {i} · {ne}", "correccion.aplicar", [base, decision, ESCALAS[ne].como_dict()],
                  {"correccion": nueva, "cambios": cambios})
+base_rubrica = C.leer(RUB)
+for i, decision in enumerate(({}, None, {"niveles": [{}, {"precision_conceptual": 4}]},
+                              {"niveles": [{"precision_conceptual": "5", "aplicacion_ejemplos": 1}, {"solidez_argumental": ""}]},
+                              {"niveles": [{"precision_conceptual": 9}]}, {"niveles": "x"}, {"niveles": [None, [4]]},
+                              {"niveles": [{"originalidad": 5}, {"originalidad": 4}]},
+                              {"niveles": [{"originalidad": 1}], "originalidad": " Alta "},
+                              {"racionales": [{"precision_conceptual": " Otro. "}, {"aplicacion_ejemplos": 3}]},
+                              {"racionales": [{"precision_conceptual": "«cita» Corresponde al nivel 4 en Precisión "
+                                                                       "conceptual."}]},
+                              {"retroalimentacion": "Nueva.", "originalidad": "Media"}), 1):
+    for ne in ("4-7/1", "60 %"):
+        nueva, cambios = C.aplicar(base_rubrica, decision, ESCALAS[ne])
+        comparar(f"aplicar con rúbrica {i} · {ne}", "correccion.aplicar",
+                 [base_rubrica, decision, ESCALAS[ne].como_dict()], {"correccion": nueva, "cambios": cambios})
+for nt in ("rúbrica", "rúbrica con niveles inválidos", "rúbrica rara"):
+    comparar(f"niveles compactos · {nt}", "correccion.nivelesCompactos", [C.leer(TEXTOS[nt][0])],
+             C.niveles_compactos(C.leer(TEXTOS[nt][0])))
+for suma, cuantos in ((4, 2), (5, 2), (6, 2), (7, 2), (3, 1), (14, 3)):
+    comparar(f"originalidad de nivel {suma}/{cuantos}", "correccion.originalidadDeNivel", [suma, cuantos],
+             C.originalidad_de_nivel(suma, cuantos))
+for valor in ("4", 4, 4.5, " 5 ", "4.0", True, 0, 6, None, [4], "1"):
+    comparar(f"leer nivel {valor!r}", "correccion.leerNivel", [valor], C.leer_nivel(valor))
+for crudo in (None, {"1": 0, "2": 1, "3": 2, "4": 3, "5": 4}, {"1": "0", "2": "1,5", "3": 2.5, "4": 3, "5": 3},
+              {"1": 0, "2": "x", "3": 2, "4": 3, "5": 3}, {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0}, [1, 2], {"1": True}):
+    comparar(f"valores de nivel {crudo!r}", "correccion.valoresNivel", [crudo], C.valores_nivel(crudo))
 for i, (decision, n) in enumerate((({"puntajes": ["3", "2"], "justificaciones": ["a", "b"], "originalidad": "Media",
                                      "retroalimentacion": "r"}, 2), ({"puntajes": ["3", ""]}, 2), ({}, 2),
                                    ({"puntajes": [3, 0.5, "1"]}, 1), (None, 1)), 1):
@@ -235,13 +366,19 @@ from modulos.tests import decisiones as D  # noqa: E402
 
 fila_modelo = {"EvaluacionIA": TEXTOS["dos preguntas"][0], "Nota": "", "Modelo": "modelo-x"}
 fila_docente = {"EvaluacionIA": "", "Nota": "", "Modelo": "docente:profe@correo.test"}
+fila_rubrica = {"EvaluacionIA": RUB, "Nota": "6,2", "Modelo": "modelo-x"}
 for muestra in (C.NOTA, C.PUNTAJES, C.NADA):
     for ne in ("4-7/1", "1-7/1"):
         for i, (fila, decision) in enumerate(((fila_modelo, None), (fila_modelo, {"puntajes": ["2", "2"]}),
                                               (fila_modelo, {"puntajes": ["9", "2"]}),
                                               (fila_docente, {"puntajes": ["3", "0.5"], "justificaciones": ["a", "b"],
                                                               "retroalimentacion": "Hecha a mano."}),
-                                              (fila_docente, {"puntajes": ["3", ""]})), 1):
+                                              (fila_docente, {"puntajes": ["3", ""]}),
+                                              (fila_rubrica, None),
+                                              (fila_rubrica, {"niveles": [{}, {"precision_conceptual": 4}],
+                                                              "racionales": [{"solidez_argumental": "Otro."}]}),
+                                              (fila_rubrica, {"niveles": [{"originalidad": 5}], "originalidad": ""}),
+                                              (fila_rubrica, {"niveles": [{"precision_conceptual": 9}]})), 1):
             sale = D.juntar(fila, decision, escala=ESCALAS[ne], muestra=muestra)
             comparar(f"juntar {i} · {muestra} · {ne}", "revision.juntar",
                      [fila, decision, {"escala": ESCALAS[ne].como_dict(), "muestra": muestra}],
