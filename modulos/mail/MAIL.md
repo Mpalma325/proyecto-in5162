@@ -56,8 +56,14 @@ Dos formas, según cómo se envió:
 ```python
 mail.buscar_respuestas_semana(semana)     # por asunto, no leídos  (tests)
 mail.buscar_respuestas(message_ids)       # por In-Reply-To, todo el hilo con adjuntos (tareas)
+mail.buscar_respuestas_leidas(propios, ajenos, desde=fecha)  # ya leídos, solo por el hilo (tests)
 mail.marcar_leidos(uids)
 ```
+
+`buscar_respuestas_leidas` encuentra la respuesta que alguien abrió en Gmail
+antes de que el flujo la procesara. Abre el buzón en solo lectura, baja primero
+las cabeceras (de a 200) y el correo entero solo de los que responden a
+`propios`. Su `uid` lleva el prefijo `leido:` y `marcar_leidos` lo salta.
 
 ## Configuración inyectada
 

@@ -11,6 +11,8 @@ from modulos.ia import versiones
 from .ia_prompts import evaluar_respuesta
 from .preguntas import asunto as _asunto, cargar_semana, SemanaInfo
 from .respuestas import criterio as _criterio_respuestas
+from . import asignados as _asignados
+from . import buzon as _buzon
 from modulos.progreso import avanzar
 from modulos.semestre import configuracion as _configuracion
 from . import decisiones as _decisiones
@@ -41,40 +43,12 @@ from .feedback import (  # noqa: E402,F401
 )
 
 
-def _mapa_correos(filas_alumnos: list[dict]) -> dict:
-    """Correo -> alumno, incluyendo los alternativos.
-
-    Algunos alumnos responden desde una cuenta distinta a la que tienen
-    registrada. Para esos casos se puede agregar una columna
-    "CorreosAlternativos" en alumnos.csv, con los correos separados por ";".
-    Sin esa columna todo funciona igual que antes.
-    """
-    mapa = {}
-    for f in filas_alumnos:
-        principal = f.get("Correo", "").strip().lower()
-        if principal:
-            mapa[principal] = f
-        for alt in (f.get("CorreosAlternativos") or "").split(";"):
-            alt = alt.strip().lower()
-            if alt:
-                mapa[alt] = f
-    return mapa
-
-
-def _identificar_alumno(corr_recibido: dict, semana: int, filas_alumnos: list[dict]) -> dict | None:
-    correos_a_alumno = _mapa_correos(filas_alumnos)
-
-    irt = corr_recibido.get("in_reply_to", "").strip()
-    if irt:
-        correo_match = _datos.log.correo_de_message_id(irt, _datos.TESTS, semana)
-        if correo_match and correo_match.lower() in correos_a_alumno:
-            return correos_a_alumno[correo_match.lower()]
-
-    remitente = corr_recibido.get("remitente", "").lower()
-    if remitente in correos_a_alumno:
-        return correos_a_alumno[remitente]
-
-    return None
+# El emparejamiento de un correo con un alumno vive en buzon.py, que lo
+# comparte con chequeo; se reexporta para quien lo importaba de aquí.
+from .buzon import (  # noqa: E402,F401
+    es_repregunta as _es_repregunta, identificar_alumno as _identificar_alumno, mapa_correos as _mapa_correos,
+    respuestas_registradas as _respuestas_registradas, sin_angulos as _sin_angulos,
+)
 
 
 def _anunciar_semestre() -> str:
@@ -87,36 +61,6 @@ def _anunciar_semestre() -> str:
     sid = _sem.activo_o_error()
     print(f"[EVALUAR] semestre {sid}")
     return sid
-
-
-def _es_repregunta(corr: dict) -> bool:
-    """Si el correo contesta a un feedback nuestro en vez de a la pregunta.
-
-    Se decide por el In-Reply-To: si apunta al Message-ID de una evaluación o de
-    una tutoría que ya mandamos, el alumno está preguntando sobre su corrección.
-    Solo funciona para feedback enviado después de que se empezó a guardar ese
-    id; lo anterior no es distinguible y sigue tratándose como respuesta.
-    """
-    irt = (corr.get("in_reply_to") or "").strip()
-    if not irt:
-        return False
-    origen = _datos.log.fila_por_message_id(irt, eventos=_esquema.DEL_AGENTE, flujo=_datos.TESTS)
-    return origen is not None
-
-
-def _sin_angulos(message_id: str | None) -> str:
-    return (message_id or "").strip().strip("<>")
-
-
-def _respuestas_registradas() -> set[str]:
-    """Los Message-ID de los correos de alumnos que ya se procesaron.
-
-    Son los de cada 'respuesta' de tests del log, también las que llegaron
-    duplicadas. Se lee el log una sola vez por corrida, no una por correo.
-    """
-    return {_sin_angulos(f.get("MessageId"))
-            for f in _datos.log.leer(flujo=_datos.TESTS, evento="respuesta")
-            if _sin_angulos(f.get("MessageId"))}
 
 
 def _ya_corregido_texto(estado: dict) -> str:
@@ -210,6 +154,14 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
 
     correos = buscar_respuestas_semana(semana, **_criterio_respuestas(info))
     print(f"{f'Módulo {semana}' if info.legado else info.nombre} — {len(correos)} respuesta(s) encontrada(s)")
+    # Las leídas en Gmail antes de evaluar: entran solo las que alguien asignó a
+    # mano en la página; las demás se avisan al final (buzon.py).
+    asignados = _asignados.leer(semana)
+    leidas = _buzon.leidas(info, filas, asignados)
+    if leidas.incluidas:
+        print(f"{len(leidas.incluidas)} leída(s) en Gmail entran porque se asignaron a mano.")
+    correos = _buzon.juntar(correos, leidas.incluidas)
+    fuera = list(leidas.fuera)  # lo que queda fuera de la evaluación, para la página
 
     template_duplicado = _cargar_template_duplicado()
     automatico = modo == _configuracion.AUTO
@@ -245,6 +197,7 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
     candidatos = []  # lo que se evaluaría, para elegir en la página
     no_elegidos = 0
     ya_procesados = 0
+    descartados_a_mano = 0
     registradas = _respuestas_registradas()
 
     for corr in avanzar(correos, "respuestas"):
@@ -254,7 +207,7 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
         # el correo de "ya respondiste" por su propia respuesta.
         if _sin_angulos(corr.get("message_id")) in registradas:
             ya_procesados += 1
-            quien = (_identificar_alumno(corr, semana, filas) or {}).get("Nombre") or corr.get("remitente", "?")
+            quien = (_identificar_alumno(corr, semana, filas, asignados) or {}).get("Nombre") or corr.get("remitente", "?")
             print(f"  ✓ {quien:30s} ya procesado en una corrida anterior; solo se marca leído")
             procesados.append(corr["uid"])
             continue
@@ -267,11 +220,17 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
             repreguntas += 1
             continue
 
-        alumno = _identificar_alumno(corr, semana, filas)
+        # «No es de un alumno», elegido en la página: queda como está, sin aviso.
+        if asignados.get(_sin_angulos(corr.get("message_id"))) == _asignados.NINGUNO:
+            descartados_a_mano += 1
+            continue
+
+        alumno = _identificar_alumno(corr, semana, filas, asignados)
 
         if not alumno:
             sin_alumno += 1
             print(f"  ⚠ No identifiqué al alumno: remitente={corr['remitente']}, asunto={corr['asunto'][:60]}")
+            fuera.append(_buzon.fila_fuera(corr))
             continue
 
         nombre = alumno.get("Nombre", "?")
@@ -282,6 +241,9 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
             "grupo": alumno.get("Grupo", ""), "llegada": corr.get("fecha"),
             "estado": _estado_candidato(estado_previo),
             "respuesta": corr.get("texto", "").strip()[:3000],
+            # Asignada a mano en la página, y si ya estaba leída en Gmail.
+            "a_mano": bool(asignados.get(_sin_angulos(corr.get("message_id")))),
+            "leida": bool(corr.get("leida")),
         })
 
         if solo is not None and correo_alumno.lower() not in solo:
@@ -445,6 +407,8 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
         _candidatos.guardar("tests_semanales", semana, candidatos)
         if candidatos:
             print(f"\n{len(candidatos)} respuesta(s) para elegir cuáles evaluar.")
+    # También al simular: la página muestra lo último que se vio en el buzón.
+    _buzon.guardar_fuera(semana, fuera, leidas.error)
 
     if correos:
         print(f"\nEvaluados: {evaluados}  Duplicados: {duplicados}  Sin identificar: {sin_alumno}  Fallidos: {fallidos}"
@@ -454,6 +418,9 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
             print(f"Repreguntas sobre el feedback: {repreguntas} (sin leer; las atiende: python -m modulos.tests.tutoria {semana})")
         if not automatico and evaluados and not dry_run:
             print(f"Las {evaluados} corrección(es) esperan en Tests › Revisar: el alumno no recibe nada todavía.")
+        if descartados_a_mano:
+            print(f"Marcadas en la página como «no es de un alumno»: {descartados_a_mano} (quedan sin leer)")
+    _buzon.avisar(fuera, leidas.error)
 
     estados = {e["Correo"]: e for e in _datos.notas.leer(flujo=_datos.TESTS, item=semana)}
     # Quien tiene nota (o corrección) entregó, aunque "Respondio" esté vacío

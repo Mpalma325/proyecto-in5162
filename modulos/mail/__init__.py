@@ -20,7 +20,9 @@ from .credenciales import (
 from .envio import enviar_correo, texto_html
 from .lectura import (
     buscar_respuestas,
+    buscar_leidos,
     buscar_no_leidos,
+    buscar_respuestas_leidas,
     buscar_respuestas_semana,
     marcar_leido,
     marcar_leidos,
@@ -38,7 +40,9 @@ __all__ = [
     "enviar_correo",
     "texto_html",
     "buscar_no_leidos",
+    "buscar_leidos",
     "buscar_respuestas_semana",
+    "buscar_respuestas_leidas",
     "buscar_respuestas",
     "marcar_leido",
     "marcar_leidos",

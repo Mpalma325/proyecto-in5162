@@ -7,7 +7,10 @@ puso nota y cuánto va a costar la corrida.
 
     python -m modulos.tests.chequeo 4
 
-Solo lee: abre el buzón en modo lectura y no toca ningún correo.
+No manda nada ni toca ningún correo: no marca ni desmarca. Lo único que
+escribe es la lista de lo que quedó fuera de la evaluación (respuestas sin
+alumno o leídas en Gmail antes de evaluar), que la página muestra en Tests ›
+Evaluar respuestas para asignarlas (buzon.py).
 """
 
 import sys
@@ -17,7 +20,8 @@ from modulos import datos
 from . import config
 from . import corregir_rubrica as _corregir_rubrica
 from modulos.mail import buscar_respuestas_semana
-from .evaluar import _mapa_correos
+from . import asignados as _asignados
+from . import buzon as _buzon
 from modulos.semestre import configuracion as _configuracion
 from .preguntas import cargar_semana
 from .respuestas import criterio as _criterio_respuestas
@@ -107,24 +111,46 @@ def main(semana: int) -> int:
         print(f"  ✗ no pude leer el buzón: {e}")
         return 1
 
-    mapa = _mapa_correos(con_correo)
-    de_alumnos = [c for c in correos if c["remitente"] in mapa]
-    ajenos = [c for c in correos if c["remitente"] not in mapa]
+    # Lo mismo que hace evaluar con cada correo, sin mandar nada: lo ya
+    # procesado y las dudas sobre el feedback no cuentan, y el alumno sale del
+    # hilo, del remitente o de lo asignado a mano en la página.
+    asignados = _asignados.leer(semana)
+    registradas = _buzon.respuestas_registradas()
+    leidas = _buzon.leidas(info, con_correo, asignados)
+    fuera = list(leidas.fuera)
+    de_alumnos, ya_procesados, repreguntas, descartados = [], 0, 0, 0
+    for c in _buzon.juntar(correos, leidas.incluidas):
+        if _buzon.sin_angulos(c.get("message_id")) in registradas:
+            ya_procesados += 1
+        elif _buzon.es_repregunta(c):
+            repreguntas += 1
+        elif asignados.get(_buzon.sin_angulos(c.get("message_id"))) == _asignados.NINGUNO:
+            descartados += 1
+        elif alumno := _buzon.identificar_alumno(c, semana, con_correo, asignados):
+            de_alumnos.append((c, alumno))
+        else:
+            fuera.append(_buzon.fila_fuera(c))
     por_clase: dict[str, list] = {"con nota": [], "por revisar": [], "descartada": [], "": []}
-    for c in de_alumnos:
-        por_clase[clase(mapa[c["remitente"]]["Correo"].strip().lower())].append(c)
+    for c, alumno in de_alumnos:
+        por_clase[clase(alumno["Correo"].strip().lower())].append(c)
     a_evaluar = por_clase[""]
 
     print(f"  sin leer {f'del módulo {semana}' if info.legado else f'de {info.nombre}'}: {len(correos)}")
+    if leidas.incluidas:
+        print(f"  leídas en Gmail, asignadas a mano: {len(leidas.incluidas)}")
     print(f"     de alumnos del curso   {len(de_alumnos)}")
     print(f"     ya tienen nota         {len(por_clase['con nota'])}  (se les avisa, no se re-evalúan)")
     print(f"     por revisar            {len(por_clase['por revisar'])}  (ídem: ya están corregidos)")
     print(f"     descartadas            {len(por_clase['descartada'])}  (ídem)")
     print(f"     SE VAN A EVALUAR       {len(a_evaluar)}")
-    if ajenos:
-        print(f"     ⚠ de remitentes desconocidos: {len(ajenos)}")
-        for c in ajenos[:5]:
-            print(f"        {c['remitente']}")
+    if ya_procesados:
+        print(f"     ya procesadas antes    {ya_procesados}  (solo se marcan leídas)")
+    if repreguntas:
+        print(f"     dudas sobre el feedback {repreguntas}  (las atiende Responder dudas)")
+    if descartados:
+        print(f"     no son de un alumno    {descartados}  (marcadas así en la página)")
+    _buzon.avisar(fuera, leidas.error)
+    _buzon.guardar_fuera(semana, fuera, leidas.error)
 
     vacias = [c for c in a_evaluar if not c.get("texto", "").strip()]
     if vacias:

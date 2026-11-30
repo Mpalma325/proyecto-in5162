@@ -143,6 +143,9 @@ const EDITABLES = [
   // Las rúbricas de cada instancia: las genera tests.rubrica y la página las
   // aprueba o edita (Configuración › Tests › Rúbricas).
   /^tests_semanales\/rubricas\/[1-9][0-9]{0,2}\.json$/,
+  // Tests: a qué alumno va una respuesta que quedó fuera de la evaluación (sin
+  // alumno, o leída en Gmail antes de evaluar). La lee la evaluación siguiente.
+  /^tests_semanales\/data\/correos_asignados\.csv$/,
   // El contexto del curso para el modelo: clases renderizadas, apuntes, código.
   CONTEXTO,
 ];
