@@ -47,7 +47,7 @@ from modulos.mail.vista import mostrar_correo
 from modulos.progreso import avanzar
 
 from . import config, storage
-from .corregir import _cargar_template_feedback, armar_correo, mandar_feedback
+from .corregir import _cargar_template_feedback, armar_correo, mandar_feedback, preguntas_enviadas
 from .escala import validar_nota
 
 POR_MANDAR, ENVIADA, ANTERIOR = "por mandar", "enviada", "anterior"
@@ -190,6 +190,7 @@ def main(tarea: str, dry_run: bool = False, solo: set[str] | None = None,
 
     template = _cargar_template_feedback()
     respuestas = _respuestas(tarea)
+    envios = preguntas_enviadas(tarea)
     print(f"{len(filas)} corrección(es) de {tarea} por mandar.")
     print("--- DRY RUN (no se envía nada) ---\n" if dry_run else "--- ENVIANDO ---\n")
 
@@ -207,7 +208,8 @@ def main(tarea: str, dry_run: bool = False, solo: set[str] | None = None,
             continue
 
         if dry_run:
-            asunto, _, cuerpo = armar_correo(template, fila, nota, comentario, respuestas.get(correo, ""))
+            asunto, _, cuerpo = armar_correo(template, fila, nota, comentario, respuestas.get(correo, ""),
+                                             envios.get(correo))
             mostrar_correo(correo, asunto, cuerpo, nombre=nombre)
             continue
 
@@ -225,7 +227,8 @@ def main(tarea: str, dry_run: bool = False, solo: set[str] | None = None,
         try:
             mandar_feedback(tarea, fila, nota, comentario, template,
                             respuesta=respuestas.get(correo, ""), modelo=origen.get("Modelo") or config.MODELO,
-                            versiones_base=origen.get("Versiones") or "", detalle=detalle)
+                            versiones_base=origen.get("Versiones") or "", detalle=detalle,
+                            envio=envios.get(correo))
         except Exception as e:  # noqa: BLE001
             print(f"  ✗ {nombre:30s}: no se pudo enviar ({e}). Sigue pendiente.")
             continue

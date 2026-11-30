@@ -528,4 +528,54 @@ with semestre_desechable(base="_template", sid="_tmp_tareas") as (sid, tmp), sin
           corregir._construir_cuerpo_feedback("Hola {nombre}:", {**fila_gina, "alumno_correo": "nadie@x.cl"})
           == "Hola Toro:")
 
+    titulo("14. el feedback va en el hilo de la pregunta que el alumno recibió")
+    # Kim: el CSV de la tarea perdió su message_id (etag), pero el log tiene el
+    # envío. Luz: no respondió y le llegó la segunda oportunidad, con otro
+    # asunto. Los dos responden y su corrección tiene que quedar en ese hilo.
+    from modulos.tareas import segunda_oportunidad
+    sembrar_preguntas(tmp, "T6", (("Kim Ruiz", "kim@x.cl"), ("Luz Vega", "luz@x.cl")))
+    mensajes.clear()
+    enviar.main("T6", dry_run=False, minutos=20)
+    pregunta = {m["To"]: m for m in mensajes}
+    filas = {f["alumno_correo"]: f for f in storage.leer_csv("T6")}
+    with (config_tareas.SALIDAS / "segunda_oportunidad_T6.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=segunda_oportunidad.COLUMNAS)
+        w.writeheader()
+        w.writerow({**{c: "" for c in segunda_oportunidad.COLUMNAS}, "correo": "luz@x.cl", "nombre": "Luz Vega",
+                    "grupo_archivo": "g1.html", "alumno_nombre": "Luz Vega", "pregunta_tarea": "P1",
+                    "pregunta_original": filas["luz@x.cl"]["pregunta"],
+                    "pregunta": "¿Qué cambia si no escalas?", "pauta": "Debe comparar."})
+    mensajes.clear()
+    segunda_oportunidad.enviar("T6")
+    segunda_luz = mensajes[-1] if mensajes else {}
+    storage.actualizar_fila("T6", "g1.html", "Kim Ruiz", {"message_id": ""})
+    for correo in ("kim@x.cl", "luz@x.cl"):
+        datos.notas.marcar_respondio(correo, datos.TAREAS, "T6", semestre_id=sid)
+        datos.log.registrar("respuesta", datos.TAREAS, "T6", correo, sid, Respuesta="Para comparar escalas.")
+    mensajes.clear()
+    with patch("modulos.tareas.corregir._corregir_una", return_value=resultado_modelo):
+        salida_de(corregir.main, "T6", dry_run=False, enviar=True, solo={"kim@x.cl"})
+        salida_de(corregir.main, "T6", dry_run=False, enviar=False, solo={"luz@x.cl"})
+    simulado = salida_de(feedback.main, "T6", dry_run=True)
+    salida_de(feedback.main, "T6", por="profe@x.cl")
+    feedback_de = {m["To"]: m for m in mensajes}
+    kim, luz = feedback_de.get("kim@x.cl", {}), feedback_de.get("luz@x.cl", {})
+    check("sin message_id en el CSV, el feedback responde al Message-ID que el log guardó del envío",
+          kim.get("In-Reply-To") == pregunta["kim@x.cl"]["Message-ID"] == kim.get("References"),
+          (kim.get("In-Reply-To"), pregunta["kim@x.cl"]["Message-ID"]))
+    check("y lleva el asunto de la pregunta con «Re: », que es lo que Gmail junta en un hilo",
+          kim.get("Subject") == f"Re: {pregunta['kim@x.cl']['Subject']}", kim.get("Subject"))
+    check("tras la segunda oportunidad, responde a esa pregunta y no a la primera",
+          segunda_luz and luz.get("In-Reply-To") == segunda_luz["Message-ID"] == luz.get("References")
+          and luz.get("In-Reply-To") != pregunta["luz@x.cl"]["Message-ID"],
+          (luz.get("In-Reply-To"), segunda_luz and segunda_luz["Message-ID"]))
+    check("con el asunto de la segunda oportunidad",
+          segunda_luz and luz.get("Subject") == f"Re: {segunda_luz['Subject']}"
+          and segunda_luz["Subject"] != pregunta["luz@x.cl"]["Subject"], luz.get("Subject"))
+    check("simular muestra el mismo asunto que después sale",
+          segunda_luz and f"Asunto: Re: {segunda_luz['Subject']}" in simulado, simulado[-300:])
+    check("sin envío en el log ni message_id, sale aparte como antes",
+          corregir.encabezado_feedback({"tarea": "T6", "message_id": ""}, None)[1] is None
+          and corregir.encabezado_feedback({"tarea": "T6"}, None)[0].startswith("Revisión de tu respuesta"))
+
 sys.exit(resultado())
