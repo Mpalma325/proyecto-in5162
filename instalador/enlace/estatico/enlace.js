@@ -61,6 +61,8 @@ const E = {
   ayudas: {}, sesion: "", cuenta: "", vence: 0,
   valores: {}, textos: {}, filas: [], tocadas: new Set(), mostrarErrores: false,
   paso: "inicio", alcanzado: 0,
+  // Lo último que se miró, la instalación o un curso: es lo que vuelve al recargar.
+  vista: "",
   trabajo: "", desde: 0, estado: "", titulos: [], preguntaMostrada: 0, sondeo: null, resumen: null,
   clienteGoogle: null, renovando: false,
   // El mantenimiento: los cursos de la cuenta, el elegido y la operación que corre.
@@ -95,7 +97,8 @@ function escribir(almacen, clave, valor) {
 // La sesión y la instalación, para volver si se recarga la página. Nunca claves.
 function guardarSesion() {
   const mant = E.curso ? { curso: E.curso.curso, proyecto: E.curso.proyecto, trabajo: E.op.trabajo } : null;
-  escribir(localStorage, "enlace-instalacion", E.sesion ? { sesion: E.sesion, cuenta: E.cuenta, trabajo: E.trabajo, mant } : null);
+  escribir(localStorage, "enlace-instalacion",
+    E.sesion ? { sesion: E.sesion, cuenta: E.cuenta, trabajo: E.trabajo, mant, vista: E.vista } : null);
 }
 // Lo escrito que no es clave, para no perderlo al recargar (solo en esta pestaña).
 function guardarFormulario() {
@@ -152,6 +155,8 @@ function dibujarPasos() {
 
 function ir(paso) {
   E.paso = paso;
+  const vista = paso === "mantener" ? "mant" : ["avance", "final"].includes(paso) ? "inst" : E.vista;
+  if (vista !== E.vista) { E.vista = vista; if (E.sesion) guardarSesion(); }
   // Mantener un curso no es un paso de la instalación: no abre los que vienen antes.
   if (paso !== "mantener") E.alcanzado = Math.max(E.alcanzado, indicePaso(paso));
   for (const s of $$("section[data-paso]")) s.hidden = s.dataset.paso !== paso;
@@ -263,7 +268,7 @@ async function comprobar(que) {
     if (que === "cloudflare" && r.cuenta) {
       caja.append(crear("br"), document.createTextNode(`Cuenta: ${r.cuenta.name} (${r.cuenta.id})`));
       if (r.r2 === false) caja.append(crear("br"), crear("a", { href: r.enlace_r2, target: "_blank", rel: "noopener", texto: "Activar R2 (plan gratuito)" }));
-      if (r.zero_trust === false) caja.append(crear("br"), document.createTextNode("La instalación intentará activar Zero Trust; si no puede, le dará el enlace."));
+      if (r.zero_trust === false && r.ok === false) caja.append(crear("br"), document.createTextNode("La instalación intentará activar Zero Trust; si no puede, le dará el enlace."));
     }
   } catch (e) {
     caja.className = "resultado mal";
@@ -544,8 +549,28 @@ async function sondear() {
 
 function lineasRecientes(n, registro = $("#registro")) {
   // Lo último que escribió el instalador, sin la salida de los programas ni las preguntas ya hechas.
-  return $$(":scope > div", registro).filter((d) => !["programa", "pregunta-l", "aviso"].some((c) => d.classList.contains(c)))
-    .slice(-n).map((d) => d.textContent).join("\n").trim();
+  return unirLineas($$(":scope > div", registro).filter((d) => !["programa", "pregunta-l", "aviso"].some((c) => d.classList.contains(c)))
+    .slice(-n).map((d) => d.textContent).join("\n").trim());
+}
+
+// El instalador corta las notas largas al ancho de una terminal, con la misma
+// sangría en cada línea. En la caja de la pregunta el ancho es otro: se unen de
+// nuevo para que las corte el navegador. Una línea que empieza con una marca
+// (✓, ✗, +, «1.», «===») es otra cosa y no se une.
+function unirLineas(texto) {
+  const sangria = (s) => s.length - s.trimStart().length;
+  const marca = /^([✓✗+•⊘·*>?-]\s|\d+\.\s|===)/;
+  const salida = [];
+  for (const linea of texto.split("\n")) {
+    const antes = salida[salida.length - 1];
+    if (antes !== undefined && linea.trim() && antes.trim() && sangria(linea) >= 2 && sangria(linea) === sangria(antes)
+        && !/[.:?!]$/.test(antes.trimEnd()) && !marca.test(linea.trim()) && !marca.test(antes.trim())) {
+      salida[salida.length - 1] = `${antes.trimEnd()} ${linea.trim()}`;
+    } else {
+      salida.push(linea);
+    }
+  }
+  return salida.join("\n");
 }
 
 // Dónde va la pregunta de la instalación; la de una operación de mantenimiento va en su panel.
@@ -930,6 +955,12 @@ function mostrarOp(a) {
   E.op.bajado = Boolean(a.respaldo_bajado);
   $("#op-respaldo").hidden = !a.respaldo;
   if (a.respaldo) $("#op-respaldo-nombre").textContent = a.respaldo;
+  // Después de borrar ya no hay nada que confirmar: el respaldo es lo único que queda.
+  const borrado = a.estado === "listo" && Boolean((a.resumen || {}).desmontado);
+  $("#op-respaldo-pide").textContent = borrado
+    ? "El curso ya se borró: guarde este archivo, es la única copia."
+    : "Descárguelo y guárdelo antes de confirmar: después de borrar es la única copia.";
+  if (borrado && E.op.bajado) $("#op-respaldo-estado").textContent = "Descargado.";
   if (a.pregunta && a.pregunta.id !== E.op.preguntaMostrada) dibujarPregunta(a.pregunta, EN_OPERACION);
   if (!a.pregunta) { $("#op-pregunta").hidden = true; E.op.preguntaMostrada = 0; }
   if (ACTIVOS.includes(antes || "corriendo") && !ACTIVOS.includes(a.estado)) terminoOp(a);
@@ -1127,7 +1158,11 @@ async function volver() {
     }
     return false;
   }
-  if (guardado.mant && !guardado.trabajo) return volverAlCurso(guardado.mant);
+  // Con una instalación y un curso abierto en la misma sesión, vuelve a lo último que miró:
+  // si era el curso, su operación (un desmontaje con el respaldo por bajar) no se pierde.
+  if (guardado.mant && (!guardado.trabajo || guardado.vista === "mant")) {
+    if (await volverAlCurso(guardado.mant)) return true;
+  }
   if (!guardado.trabajo) return false;
   try {
     const a = await api("GET", `/api/trabajos/${guardado.trabajo}?desde=0`);
@@ -1160,6 +1195,7 @@ async function volverAlCurso(mant) {
     if (mant.trabajo) {
       E.op.trabajo = mant.trabajo;
       E.op.estado = "";
+      guardarSesion();  // abrirCurso la guardó sin la operación
       sondearOp();
     }
     return true;

@@ -131,9 +131,13 @@ ses = entrar(g)
 check("entrar da la cuenta del permiso", ses.cuenta == CUENTA)
 curso = "ENLPRU1"
 check(f"no hay web/wrangler.{curso.lower()}.toml antes de la prueba", config_libre(curso))
+antes = [c["curso"] for c in g.buscar_cursos(ses)["cursos"]]
 tid = g.empezar(ses, {**VALORES, "CURSO": curso}, TEXTOS)["trabajo"]
 a = esperar(g, ses, tid)
 todo = textos(a)
+despues = [c["curso"] for c in g.buscar_cursos(ses)["cursos"]]
+check("«Sus cursos» lo muestra apenas termina, sin «Buscar de nuevo» (la lista guardada se olvida)",
+      curso not in antes and curso in despues, f"antes {antes}, después {despues}")
 check("termina en «listo»", a["estado"] == "listo", a["estado"] + "\n" + todo[-1500:])
 check("pasa por el motor en Google Cloud y por la publicación",
       "Construyendo y desplegando el motor" in todo and "Publicando el sitio" in todo)
@@ -152,7 +156,7 @@ check("al terminar se borran las claves del trabajo", t.env.claves() == [])
 check(f"web/wrangler.{curso.lower()}.toml no queda", config_libre(curso))
 check("la carpeta de gcloud del trabajo se borró", t.gcloud is None)
 
-# Instalar de nuevo el mismo curso, como el mantenimiento de la guía (5.10): no duplica.
+# Instalar de nuevo el mismo curso, como dice la guía (5.1, «Si el curso no aparece»): no duplica.
 tid2 = g.empezar(ses, {**VALORES, "CURSO": curso, "OPENAI_API_KEY": "sk-otra-clave-0123456789"}, TEXTOS)["trabajo"]
 a2 = esperar(g, ses, tid2)
 todo2 = textos(a2)
@@ -332,6 +336,23 @@ _, errores, _ = revisar_valores({**base, "OPENAI_API_KEY": ""}, TEXTOS, completo
 check("al retomar, una clave que el trabajo ya tiene puede venir en blanco", "OPENAI_API_KEY" not in errores, str(errores))
 _, errores, _ = revisar_valores({**base, "NOMBRE_CURSO": "Taller {x}"}, TEXTOS, completo=True)
 check("un nombre con llaves es un error", "NOMBRE_CURSO" in errores)
+
+# ---------------------------------------------------------------- 6b
+titulo("6b. «Comprobar» en el paso de Cloudflare")
+
+g, nube = gestor()
+ses = entrar(g)
+r = g.comprobar(ses, "cloudflare", {"CLOUDFLARE_API_TOKEN": "cf-token-de-prueba-0123"})
+check("una cuenta nueva, sin Zero Trust: aviso («?»), no error, porque la instalación intenta activarlo",
+      r["ok"] is None and "intentará activarlo" in r["mensaje"] and r["zero_trust"] is False, json.dumps(r, ensure_ascii=False))
+r = g.comprobar(ses, "cloudflare", {"CLOUDFLARE_API_TOKEN": "cf-token-sin-r2-0123"})
+check("sin R2 sigue siendo error: se activa a mano en el panel",
+      r["ok"] is False and "R2" in r["mensaje"] and r["r2"] is False, json.dumps(r, ensure_ascii=False))
+r = g.comprobar(ses, "cloudflare", {"CLOUDFLARE_API_TOKEN": "token-que-no-es-de-cloudflare"})
+check("un token que Cloudflare no reconoce es error", r["ok"] is False, json.dumps(r, ensure_ascii=False))
+nube.sembrar()
+r = g.comprobar(ses, "cloudflare", {"CLOUDFLARE_API_TOKEN": "cf-token-de-prueba-0123"})
+check("con Zero Trust ya activado: ✓", r["ok"] is True, json.dumps(r, ensure_ascii=False))
 
 # ---------------------------------------------------------------- 7
 titulo("7. La guía en la página")

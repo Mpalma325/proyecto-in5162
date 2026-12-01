@@ -517,6 +517,13 @@ class Gestor:
                                    ("El token sirve, pero no pude ver la cuenta. La instalación le pedirá el "
                                     "Account ID.")}
             ok, mensaje, detalle = validar.probar_cloudflare(token, cuentas[0]["id"], ej)
+            if ok is False and detalle["zero_trust"] is False and detalle["r2"] is not False and not detalle["faltan"]:
+                # Lo único que falta es Zero Trust, y la instalación intenta activarlo
+                # (principal.activar_en_cloudflare): no es un error del token. Pasa en
+                # toda cuenta nueva de Cloudflare.
+                ok, mensaje = None, ("El token sirve y tiene los permisos que hacen falta. Zero Trust todavía no "
+                                     "está activado en esta cuenta: la instalación intentará activarlo y, si no "
+                                     "puede, le dará el enlace para hacerlo en el panel.")
             return {"ok": ok, "mensaje": mensaje, "cuenta": cuentas[0],
                     "r2": detalle["r2"], "zero_trust": detalle["zero_trust"],
                     "enlace_r2": validar.enlace_r2(cuentas[0]["id"]),
@@ -643,8 +650,9 @@ class Gestor:
                                        "detenido": "Instalación detenida." if t.comando == "instalar"
                                        else "Operación detenida."}.get(t.estado, mal))
             self.cond.notify_all()
-        if t.de_mantencion and t.comando != "estado":
-            # La configuración guardada pudo cambiar, o el curso ya no existe.
+        if t.comando != "estado":
+            # La configuración guardada pudo cambiar, el curso ya no existe o, tras
+            # instalar, hay uno nuevo: «Sus cursos» tiene que buscar de nuevo.
             self._olvidar_cursos(t.cuenta)
 
     def _preparar_config(self, t: Trabajo, config: Path) -> None:

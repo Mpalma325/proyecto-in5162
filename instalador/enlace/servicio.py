@@ -3,6 +3,7 @@ El servicio del enlace de instalación: la página, la guía y la API.
 
     python -m instalador.enlace.servicio --falso            # en el PC, con la nube inventada
     python -m instalador.enlace.servicio --falso --pausa 1  # lo mismo, con esperas como las reales
+    python -m instalador.enlace.servicio --falso --sin-ejemplo  # sin el curso DEMO1 ya instalado
 
 En Cloud Run (instalador/enlace/desplegar.ps1) corre sin --falso y lee
 ENLACE_CLIENT_ID, el id del cliente OAuth con que la página pide el permiso
@@ -341,12 +342,15 @@ def leer_dominios(texto: str) -> tuple[str, ...]:
     return tuple(dominios)
 
 
-def armar(falso: bool, pausa: float = 0.0, client_id: str = "", dominios: tuple[str, ...] = ()) -> Servicio:
+def armar(falso: bool, pausa: float = 0.0, client_id: str = "", dominios: tuple[str, ...] = (),
+          ejemplo: bool = True) -> Servicio:
     if falso:
         from .falso import NubeFalsa
         nube = NubeFalsa(pausa=pausa, client_id="cliente-de-prueba")
         # Un curso ya instalado (DEMO1), para recorrer el mantenimiento sin instalar antes.
-        nube.sembrar()
+        # Sin él (--sin-ejemplo), la cuenta empieza vacía, como la de un profesor nuevo.
+        if ejemplo:
+            nube.sembrar()
         # Con la nube inventada el permiso puede durar minutos: se piden márgenes cortos.
         op = Opciones(client_id="cliente-de-prueba", falso=True, pausa=pausa, minimo_para_empezar=60,
                       margen_gcloud=60, espera_permiso=600, dominios=dominios, version="prueba")
@@ -365,10 +369,12 @@ def main(argv: list[str] | None = None) -> int:
                    help="con la nube inventada de falso.py: nada sale del equipo")
     p.add_argument("--pausa", type=float, default=0.3,
                    help="con --falso, cuánto se parecen las esperas a las reales (1 = parecidas, 0 = ninguna)")
+    p.add_argument("--sin-ejemplo", action="store_true",
+                   help="con --falso, sin el curso DEMO1 ya instalado: la cuenta empieza vacía")
     p.add_argument("--puerto", type=int, default=int(os.environ.get("PORT", "8095")))
     args = p.parse_args(argv)
     servicio = armar(args.falso, args.pausa, os.environ.get("ENLACE_CLIENT_ID", "").strip(),
-                     leer_dominios(os.environ.get("ENLACE_DOMINIOS", "")))
+                     leer_dominios(os.environ.get("ENLACE_DOMINIOS", "")), ejemplo=not args.sin_ejemplo)
     for problema in servicio.problemas_guia:
         print(f"[enlace] guía: {problema}", file=sys.stderr)
     # En Cloud Run (que define PORT) se escucha en todas las interfaces; en el PC, solo en el equipo.

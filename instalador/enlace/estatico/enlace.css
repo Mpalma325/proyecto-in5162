@@ -105,6 +105,8 @@ input, textarea, select {
   border: 1px solid var(--borde); border-radius: 6px; padding: 0.5rem 0.65rem;
 }
 input:focus, textarea:focus, select:focus { outline: 2px solid var(--acento); outline-offset: 1px; }
+/* El título de cada paso recibe el foco al cambiar de paso (para los lectores de pantalla); no es un control. */
+h1[tabindex="-1"]:focus { outline: none; }
 .clave { display: flex; gap: 0.5rem; }
 .clave input { flex: 1; min-width: 0; font-family: ui-monospace, Consolas, monospace; }
 .explica { color: var(--suave); font-size: 0.92rem; margin: 0.35rem 0 0; }

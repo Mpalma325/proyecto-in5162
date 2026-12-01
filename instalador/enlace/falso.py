@@ -527,7 +527,7 @@ class NubeFalsa:
             return ok({"id": "t", "status": "active"})
         cuenta = OTRA_CUENTA_CF if "otra-cuenta" in token else CUENTA_CF
         if ruta.startswith("/accounts?"):
-            return ok([{"id": cuenta, "name": "Curso.abc123@gmail.com's Account" if cuenta == CUENTA_CF
+            return ok([{"id": cuenta, "name": "Cuenta del curso" if cuenta == CUENTA_CF
                         else "Otra cuenta"}])
         m = re.match(r"/accounts/([0-9a-f]{32})(/[^?]*)(\?.*)?$", ruta)
         if not m:
