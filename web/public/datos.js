@@ -26,7 +26,8 @@ import { DIAS_EN_ORDEN, leerHorario, mismoHorario, textoHorario } from "./horari
 import { PROMPTS, problemasDePrompt } from "./prompts.js";
 import {
   ARCHIVO as ARCHIVO_ESCALA, confirmacionEscala, DOS_TRAMOS, escalaDelFormulario, fr, fraccion, idConfirmado, leerEscala,
-  LOGROS_DE_MUESTRA, mismaEscala, nota as notaDeLogro, numCorto, por, rango, resumenSimulacion, texto as textoNota,
+  LOGROS_DE_MUESTRA, mismaEscala, NOTA, nota as notaDeLogro, numCorto, PORCENTAJE, por, PUNTAJE, rango,
+  resumenSimulacion, texto as textoNota,
 } from "./escala.js";
 import { leerPrecios } from "./consumo.js";
 import {
@@ -1461,6 +1462,14 @@ const CORRECCIONES = [
 
 const DECIMALES = [[0, "sin decimales"], [1, "un decimal"], [2, "dos decimales"]];
 
+// Cómo ve el alumno el número (calificacion en escala_notas.json): las cuentas
+// son las mismas, cambia el rótulo del correo y del sitio.
+const CALIFICACIONES = [
+  [NOTA, "Nota", "NOTA FINAL: 6,0", "Nota"],
+  [PORCENTAJE, "Porcentaje", "LOGRO: 67 %", "Porcentaje"],
+  [PUNTAJE, "Puntaje", "PUNTAJE: 6,5 / 10", "Puntaje"],
+];
+
 /** "4,0 a 7,0, un decimal" y, en la de dos tramos, "; se aprueba con 4,0 al 60 %". */
 function textoEscala(e) {
   const base = `${rango(e)}, ${DECIMALES.find(([d]) => d === e.decimales)?.[1] || ""}`;
@@ -1482,8 +1491,13 @@ function seccionEscala() {
     let { escala: actual, error } = leerEscala(texto);
     const campo = (valor, etiqueta) => el("input", { type: "text", size: 6, "aria-label": etiqueta,
       value: valor === null || valor === undefined ? "" : String(valor) });
-    const minima = campo(textoNota(actual, actual.minima), "Nota mínima");
-    const maxima = campo(textoNota(actual, actual.maxima), "Nota máxima");
+    const minima = campo(textoNota(actual, actual.minima), "Mínimo");
+    const maxima = campo(textoNota(actual, actual.maxima), "Máximo");
+    const calificacion = el("select", { "aria-label": "Cómo ve el alumno el número" },
+      CALIFICACIONES.map(([v, nombre, ejemplo]) =>
+        el("option", { value: v, selected: (actual.calificacion ?? NOTA) === v }, `${nombre} («${ejemplo}»)`)));
+    const rotuloMinima = el("span", {});
+    const rotuloMaxima = el("span", {});
     const decimales = el("select", { "aria-label": "Decimales" }, DECIMALES.map(([d, t]) =>
       el("option", { value: d, selected: actual.decimales === d }, t)));
     const conAprobacion = el("input", { type: "checkbox", checked: actual.tipo === DOS_TRAMOS });
@@ -1507,15 +1521,18 @@ function seccionEscala() {
     const leida = () => escalaDelFormulario({
       conAprobacion: conAprobacion.checked, minima: minima.value, maxima: maxima.value, decimales: decimales.value,
       aprobacion: aprobacion.value, exigencia: exigencia.value, puntajeMaximo: actual.puntaje_maximo_pregunta,
-      calificacion: actual.calificacion,
+      calificacion: calificacion.value,
     });
     const pintar = () => {
       tramos.hidden = !conAprobacion.checked;
+      const nombre = CALIFICACIONES.find(([v]) => v === calificacion.value)?.[3] ?? "Nota";
+      rotuloMinima.textContent = `${nombre} mínim${nombre === "Nota" ? "a" : "o"}`;
+      rotuloMaxima.textContent = `${nombre} máxim${nombre === "Nota" ? "a" : "o"}`;
       const { escala, error: problema } = leida();
       if (escala) {
         tabla.replaceChildren(el("div", { class: "tabla-envoltura" }, el("table", {},
           el("thead", {}, el("tr", {}, el("th", {}, "Logro"), ...LOGROS_DE_MUESTRA.map((p) => el("th", {}, `${p} %`)))),
-          el("tbody", {}, el("tr", {}, el("th", {}, "Nota"),
+          el("tbody", {}, el("tr", {}, el("th", {}, CALIFICACIONES.find(([v]) => v === escala.calificacion)?.[3] ?? "Nota"),
             ...LOGROS_DE_MUESTRA.map((p) => el("td", {}, notaDeLogro(escala, fr(BigInt(p), 100n)))))))));
       } else {
         tabla.replaceChildren(caja("aviso", problema));
@@ -1527,7 +1544,7 @@ function seccionEscala() {
       guardar.disabled = corriendo || !simulada || (pide && !idConfirmado(idSemestre.value, semestre));
     };
     [minima, maxima, aprobacion, exigencia, idSemestre].forEach((x) => x.addEventListener("input", pintar));
-    [decimales, conAprobacion].forEach((x) => x.addEventListener("change", pintar));
+    [decimales, conAprobacion, calificacion].forEach((x) => x.addEventListener("change", pintar));
 
     const correr = async (prueba) => {
       const { escala } = leida();
@@ -1573,9 +1590,10 @@ function seccionEscala() {
     nodo.replaceChildren(...[
       error ? caja("aviso", `${error}. Mientras tanto rige ${rango(actual)}.`) : null,
       ahora,
+      el("label", { class: "campo" }, "El alumno ve", calificacion),
       el("div", { class: "fila-campos" },
-        el("label", { class: "campo" }, "Nota mínima", minima),
-        el("label", { class: "campo" }, "Nota máxima", maxima),
+        el("label", { class: "campo" }, rotuloMinima, minima),
+        el("label", { class: "campo" }, rotuloMaxima, maxima),
         el("label", { class: "campo" }, "Decimales", decimales)),
       el("label", { class: "interruptor" }, conAprobacion, "Escala con nota de aprobación (exigencia)"),
       tramos,
