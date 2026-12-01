@@ -797,7 +797,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("la tutoría automática parte apagada",
           re.search(r"POST .*/query", reg) and "tutoría automática apagada" in texto)
     check("el cuestionario va antes de las cuentas y queda en los parámetros",
-          -1 < texto.find("=== Qué quieres hacer con la plataforma") < texto.find("=== El correo del curso")
+          -1 < texto.find("=== Qué quiere hacer con la plataforma") < texto.find("=== El correo del curso")
           and "los alumnos se reparten al azar en los grupos del semestre" in texto
           and "nota mínima de Tareas: 1.0" in texto, texto[:3000])
     check("la plantilla sube la escala y la configuración que salen del cuestionario",
@@ -1315,7 +1315,7 @@ check("cada alternativa se muestra con su explicación",
 preg, cola, vista = preguntas_con(["texto libre", "4", "1,2", "²", "3"])
 check("solo números: texto, fuera de rango, dos en una pregunta de una o un «²» se piden de nuevo",
       preg.elegir("¿?", OPCIONES) == [2] and not cola
-      and sum("Escribe un número del 1 al 3." in v for v in vista) == 4, vista)
+      and sum("Escriba un número del 1 al 3." in v for v in vista) == 4, vista)
 preg, cola, vista = preguntas_con(["", "3, 1 1"])
 check("varias: sin defecto Enter no sirve; separadas por coma o espacio, sin repetir",
       preg.elegir("¿?", OPCIONES, multiple=True) == [0, 2] and not cola
@@ -1368,14 +1368,14 @@ valor, vista, cola = responder("nota_max", ["abc", "0,5", "7,55", ""], {"nota_mi
 check("número: pide de nuevo lo que no es número, lo que no supera la mínima y los decimales de más; "
       "Enter toma el valor por defecto",
       valor == "7.0" and not cola and "Nota máxima [7,0]: " in vista
-      and "Escribe un número" in junto(vista) and "mayor que la nota mínima (1,0)" in junto(vista)
+      and "Escriba un número" in junto(vista) and "mayor que la nota mínima (1,0)" in junto(vista)
       and "Con un decimal como máximo." in junto(vista), vista)
 valor, vista, cola = responder("exigencia", ["100", "55 %"])
 check("porcentaje: muestra la unidad, acepta «55 %» y rechaza lo que pasa de 99",
       valor == "55" and not cola and "Exigencia (%) [60]: " in vista and "Va de 0 a 99 %." in junto(vista), vista)
 valor, vista, cola = responder("tutoria_hora", ["25", "18:30", "medianoche", "8"])
 check("hora: solo horas del día y en punto; «8» queda 08:00",
-      valor == "08:00" and not cola and junto(vista).count("Escribe una hora del día") == 2
+      valor == "08:00" and not cola and junto(vista).count("Escriba una hora del día") == 2
       and "Solo horas en punto" in junto(vista), vista)
 corta = C.Pregunta("firma", C.TEXTO, "Firma", "Firma", largo=10)
 preg, cola, vista = preguntas_con(["Equipo del curso X", "  Equipo\x01 X  "])
@@ -1390,8 +1390,8 @@ check("una opción: Enter toma la de por defecto, que se muestra entre corchetes
       valor == "revisar" and any("(1 a 3) [1]" in v for v in vista), vista)
 valor, vista, cola = responder("usos", ["5", "1,5"])
 check("varias: lo que trabaja sobre los tests pide Tests; se vuelve a pedir el número sin repetir la pregunta",
-      valor == ("tests", "experimento") and not cola and "marca también Tests por correo" in junto(vista)
-      and sum(str(v).startswith("¿Qué quieres hacer") for v in vista) == 1, vista)
+      valor == ("tests", "experimento") and not cola and "marque también Tests por correo" in junto(vista)
+      and sum(str(v).startswith("¿Qué quiere hacer") for v in vista) == 1, vista)
 
 # El cuestionario como datos, para una interfaz gráfica.
 fichas = C.describir()
@@ -1431,7 +1431,7 @@ check("los usos se describen corto y en general: sin formatos de archivo, plataf
 check("el uso se llama «Tests por correo» y la primera pregunta dice lo que la plataforma no hace",
       USOS.opcion("tests").titulo == "Tests por correo" and USOS.nota.startswith("No lee archivos adjuntos"))
 check("usos: hay que marcar algo, y lo que trabaja sobre los tests pide Tests",
-      C.validar(USOS, "")[1] == "Marca al menos una."
+      C.validar(USOS, "")[1] == "Marque al menos una."
       and "trabajan sobre las respuestas de los tests" in (C.validar(USOS, "analisis,experimento")[1] or "")
       and "Seguir el avance trabaja sobre" in (C.validar(USOS, "seguimiento,tareas")[1] or "")
       and C.validar(USOS, "tests,experimento") == (("tests", "experimento"), None)
@@ -1442,7 +1442,7 @@ check("dentro de Tests: ¿llevan nota?, ¿cómo se corrigen? y, con rúbrica, qu
       [p.clave for p in C.PREGUNTAS][1:4] == ["con_nota", "correccion", "autor_rubrica"]
       and [o.titulo for o in P["con_nota"].opciones] == ["Con nota", "Sin nota"]
       and [o.titulo for o in P["correccion"].opciones] == ["Con pauta", "Con rúbrica"]
-      and [o.titulo for o in P["autor_rubrica"].opciones] == ["La genera la IA y tú la revisas", "La escribes tú"]
+      and [o.titulo for o in P["autor_rubrica"].opciones] == ["La genera la IA y usted la revisa", "La escribe usted"]
       and not C.aplica(P["con_nota"], {"usos": ("tareas",)})
       and not C.aplica(P["autor_rubrica"], {"usos": ("tests",), "correccion": "pauta"})
       and C.aplica(P["autor_rubrica"], {"usos": ("tests",), "correccion": "rubrica"}))
@@ -1459,8 +1459,9 @@ nombres = ["Revisar", "Responder dudas", "Notas y correo", "Probar criterio", "E
 perfiles_guia = [perfil_con(usos="tests,tareas,seguimiento,analisis,experimento", tutoria="diaria"),
                  perfil_con(usos="tests", con_nota="no", correccion="rubrica", autor_rubrica="docente"),
                  perfil_con(usos="tests", correccion="rubrica"), perfil_con(usos="tareas")]
-textos = " ".join(" ".join([p.texto, p.nota, *(o.titulo + " " + o.detalle for o in p.opciones)])
-                  for p in C.PREGUNTAS)
+textos = " ".join(" ".join([f["texto"], f["nota"], *(o["titulo"] + " " + o["detalle"] for o in f["opciones"])])
+                  for usos in (("tests",), ("tareas",), ("tests", "tareas"))
+                  for f in C.describir({"usos": usos}))
 textos += " " + " ".join(paso for pf in perfiles_guia for paso in pf.guia())
 usados = [n for n in nombres if n in textos]
 faltan = [n for n in usados if n not in js]
@@ -1468,6 +1469,16 @@ check("las pestañas y botones que nombra el cuestionario existen en el sitio",
       len(usados) >= 15 and {"Módulos activos", "Rúbricas", "Escribir a mano", "Corrección"} <= set(usados)
       and not faltan,
       (usados, faltan))
+# Al profesor se le habla de usted, como en el manual y la guía. Solo formas
+# que no pueden ser de usted («elige» o «revisa» sí pueden: «usted la revisa»).
+TUTEO = re.compile(r"\b(tú|tu|tus|quieres|puedes|tienes|eliges|elijas|marques|marcaste|apruebas|decides|confíes|"
+                   r"respondas|cambias|lees|ves|vas|escribes|revisas)\b", re.I)
+errores_cuestionario = " ".join(e for e in (
+    C.validar(USOS, "")[1], C.validar(USOS, "experimento")[1], C.validar(USOS, "x")[1],
+    C.validar(P["revision"], "x")[1], C.validar(P["nota_max"], "abc")[1],
+    C.validar(P["tutoria_hora"], "25")[1]) if e)
+tuteo = TUTEO.findall(" ".join([textos, errores_cuestionario, *(p.corto for p in C.PREGUNTAS)]))
+check("el cuestionario, sus errores y «Lo que sigue» tratan de usted", not tuteo, tuteo)
 
 # MODULOS: lo que se ve del sitio, con los nombres de la página.
 worker_ts = (RAIZ / "web" / "src" / "index.ts").read_text(encoding="utf-8")
@@ -1548,9 +1559,56 @@ check("con Tareas, la mínima y la máxima son también las de Tareas, con los l
       == "En Tareas la nota máxima llega hasta 10,0."
       and C.validar(P["nota_min"], "0,5", {"usos": ("tests",), "calificacion": "nota"}) == ("0.5", None)
       and "NOTA_MIN: (v) => /^\\d+(\\.\\d+)?$/.test(v) && Number(v) >= 1 && Number(v) <= 6.9" in worker_ts)
-check("solo Tareas: pregunta la nota mínima y la máxima, nada de Tests",
-      respuestas_con(usos="tareas") == {"usos": ("tareas",), "nota_min": "1.0", "nota_max": "7.0"},
+check("solo Tareas: pregunta la nota mínima, la máxima y la tutoría, nada de Tests",
+      respuestas_con(usos="tareas") == {"usos": ("tareas",), "nota_min": "1.0", "nota_max": "7.0",
+                                        "tutoria": "manual"},
       respuestas_con(usos="tareas"))
+
+# La tutoría: con Tests o con Tareas, con el texto de lo que atiende.
+TUTORIA = P["tutoria"]
+solo_tests, solo_tareas, las_dos = ({"usos": u} for u in (("tests",), ("tareas",), ("tests", "tareas")))
+f_tests, f_tareas, f_las_dos = (C.ficha(TUTORIA, r) for r in (solo_tests, solo_tareas, las_dos))
+detalles_tutoria = {f["texto"]: {o["clave"]: o["detalle"] for o in f["opciones"]} for f in (f_tests, f_tareas, f_las_dos)}
+check("la tutoría se pregunta con Tests o con solo Tareas, y no sin ninguno",
+      C.aplica(TUTORIA, solo_tests) and C.aplica(TUTORIA, solo_tareas) and C.aplica(TUTORIA, las_dos)
+      and not C.aplica(TUTORIA, {}) and f_tareas["aplica"])
+check("solo Tareas: la pregunta habla del feedback de la tarea y el botón está en Tareas",
+      f_tareas["texto"] == "Si un alumno responde preguntando por el feedback de su tarea, ¿qué hace la tutoría?"
+      and detalles_tutoria[f_tareas["texto"]]["manual"] == "Desde Tareas › Responder dudas."
+      and "feedback" in detalles_tutoria[f_tareas["texto"]]["diaria"] and "misma tarea" in f_tareas["nota"]
+      and "Tests" not in f_tareas["texto"] + f_tareas["nota"] + " ".join(detalles_tutoria[f_tareas["texto"]].values()),
+      f_tareas)
+check("solo Tests: la pregunta de siempre, desde Tests › Responder dudas",
+      f_tests["texto"] == TUTORIA.texto and detalles_tutoria[f_tests["texto"]]["manual"] == "Desde Tests › Responder dudas."
+      and "tarea" not in f_tests["texto"] + f_tests["nota"], f_tests)
+check("con los dos: la corrección de Tests o el feedback de la tarea, desde Tests, que atiende las dos",
+      "en Tests o por el feedback de su tarea" in f_las_dos["texto"]
+      and "atiende también las de Tareas" in detalles_tutoria[f_las_dos["texto"]]["manual"]
+      and "el mismo test o la misma tarea" in f_las_dos["nota"], f_las_dos)
+check("las opciones son las mismas en los tres casos: cambia solo el texto",
+      [o["clave"] for o in f_tareas["opciones"]] == [o["clave"] for o in f_tests["opciones"]]
+      == [o["clave"] for o in f_las_dos["opciones"]] == ["diaria", "manual", "nunca"]
+      and [o["titulo"] for o in f_tareas["opciones"]] == [o.titulo for o in TUTORIA.opciones]
+      and f_tareas["defecto"] == "manual")
+solo_tareas_diaria = perfil_con(usos="tareas", tutoria="diaria", tutoria_hora="7")
+check("solo Tareas con tutoría diaria: queda encendida con su hora, igual que con Tests",
+      solo_tareas_diaria.parametros() == {"MODULOS": "tareas", "TUTORIA_AUTOMATICA": "true", "TUTORIA_HORA": "07:00",
+                                          "GRUPO_CONTROL_TRATAMIENTO": "false", "NOTA_MIN": "1.0", "NOTA_MAX": "7.0"}
+      and "cada día a las 07:00" in " ".join(solo_tareas_diaria.guia()), solo_tareas_diaria.parametros())
+guia_manual_tareas = " ".join(perfil_con(usos="tareas").guia())
+guia_manual_las_dos = " ".join(perfil_con(usos="tests,tareas").guia())
+check("«Lo que sigue» con la tutoría a mano: Tareas › Responder dudas sin Tests; con Tests, la de Tests",
+      "feedback de sus tareas: Tareas › Responder dudas." in guia_manual_tareas
+      and "Tests › Responder dudas" not in guia_manual_tareas
+      and "Tests › Responder dudas, que atiende también las de Tareas." in guia_manual_las_dos
+      and "Tareas › Responder dudas" not in guia_manual_las_dos
+      and "Responder dudas" not in " ".join(perfil_con(usos="tareas", tutoria="nunca").guia()),
+      (guia_manual_tareas, guia_manual_las_dos))
+tareas_js = (RAIZ / "web" / "public" / "tareas.js").read_text(encoding="utf-8")
+check("la pestaña Responder dudas de Tareas existe y se ve solo sin Tests",
+      'titulo: "Responder dudas", flujo: "tests.tutoria"' in tareas_js
+      and '...(conTests ? [] : [{ rotulo: "Cuando quieras", pestanas: [{ id: "tutoria", titulo: "Responder dudas" }] }])'
+      in tareas_js)
 
 # Los parámetros del sitio.
 diaria = perfil_con(usos="tests,experimento", tutoria="diaria", tutoria_hora="20")
@@ -1618,16 +1676,20 @@ check("los correos que cambia el cuestionario también se llenan con los datos d
 
 # En la terminal, de punta a punta.
 env = Entorno(Path(tempfile.mkdtemp()) / ".env")
-preg, cola, vista = preguntas_con(["4", "2", "", ""])
+preg, cola, vista = preguntas_con(["4", "2", "", "", ""])
 salida = []
 perfil = C.preguntar(preg, env, salida.append)
-check("solo Tareas: tras un error vuelve a pedir el número, y pregunta solo la nota mínima y la máxima",
-      not cola and perfil.respuestas == {"usos": ("tareas",), "nota_min": "1.0", "nota_max": "7.0"}
-      and "marca también" in junto(vista) and "Nota mínima [1,0]: " in vista, (perfil.respuestas, vista))
+check("solo Tareas: tras un error vuelve a pedir el número, y pregunta la nota mínima, la máxima y la tutoría",
+      not cola and perfil.respuestas == {"usos": ("tareas",), "nota_min": "1.0", "nota_max": "7.0",
+                                         "tutoria": "manual"}
+      and "marque también" in junto(vista) and "Nota mínima [1,0]: " in vista
+      and "preguntando por el feedback de su tarea" in junto(vista)
+      and "Desde Tareas › Responder dudas." in junto(vista), (perfil.respuestas, vista))
 check("las respuestas quedan en el .env",
-      env.get("CUESTIONARIO_USOS") == "tareas" and env.get("CUESTIONARIO_NOTA_MIN") == "1.0")
-check("solo Tareas: el sitio muestra Tareas, tutoría apagada, un grupo y notas de Tareas de 1,0 a 7,0; "
-      "la plantilla no cambia",
+      env.get("CUESTIONARIO_USOS") == "tareas" and env.get("CUESTIONARIO_NOTA_MIN") == "1.0"
+      and env.get("CUESTIONARIO_TUTORIA") == "manual")
+check("solo Tareas: el sitio muestra Tareas, tutoría automática apagada (a mano), un grupo y notas de Tareas "
+      "de 1,0 a 7,0; la plantilla no cambia",
       perfil.parametros() == {"MODULOS": "tareas", "TUTORIA_AUTOMATICA": "false", "GRUPO_CONTROL_TRATAMIENTO": "false",
                               "NOTA_MIN": "1.0", "NOTA_MAX": "7.0"} and perfil.archivos() == {},
       perfil.parametros())
@@ -1654,6 +1716,11 @@ check("lo que ya no se pregunta se borra del .env, y lo guardado se lee igual",
       and C.Perfil.desde_env(env2).respuestas == otra.respuestas)
 env2.set("CUESTIONARIO_TUTORIA_HORA", "18:30")
 check("una respuesta del .env que no sirve obliga a responder de nuevo", C.Perfil.desde_env(env2) is None)
+antiguo = Entorno(Path(tempfile.mkdtemp()) / ".env")
+for clave, valor in (("USOS", "tareas"), ("NOTA_MIN", "1.0"), ("NOTA_MAX", "7.0")):
+    antiguo.set(C.PREFIJO + clave, valor)
+check("un .env de solo Tareas de cuando no se preguntaba la tutoría obliga a responder de nuevo",
+      C.Perfil.desde_env(antiguo) is None)
 
 
 def perfil_tests(**cambios):

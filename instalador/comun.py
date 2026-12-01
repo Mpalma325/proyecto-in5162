@@ -280,7 +280,7 @@ class Preguntador:
                 return valor
             self.escribir("  Falta este dato.")
 
-    def esperar(self, texto: str = "Presiona Enter cuando esté listo") -> None:
+    def esperar(self, texto: str = "Presione Enter cuando esté listo") -> None:
         """Una pausa mientras la persona hace algo en el navegador."""
         try:
             self._leer(f"{texto}: ")
@@ -329,7 +329,7 @@ class Preguntador:
                 if not error:
                     return elegidas
             else:
-                error = f"Escribe {'uno o más números' if multiple else 'un número'} del 1 al {n}."
+                error = f"Escriba {'uno o más números' if multiple else 'un número'} del 1 al {n}."
             for i, linea in enumerate(textwrap.wrap(error, ANCHO - 4)):
                 self.escribir(f"  {'✗' if i == 0 else ' '} {linea}")
 

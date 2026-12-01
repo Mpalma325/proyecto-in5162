@@ -208,7 +208,7 @@ def crear_presupuesto(ej: Ejecutor, proyecto: str, curso: str) -> tuple[bool, st
                        lectura=True, puede_fallar=True, simulado="USD").salida.strip().upper()
     monto = MONTO_PRESUPUESTO.get(moneda)
     if not monto:
-        return False, f"la cuenta cobra en {moneda or 'una moneda que no pude leer'}; el monto lo eliges tú"
+        return False, f"la cuenta cobra en {moneda or 'una moneda que no pude leer'}; el monto lo elige usted"
     creado = ej.correr(_g("billing", "budgets", "create", f"--billing-account={cuenta}",
                           f"--billing-project={proyecto}", f"--display-name={nombre}",
                           f"--budget-amount={monto}{moneda}", f"--filter-projects=projects/{proyecto}",
@@ -258,7 +258,7 @@ def explicar_cuenta_por_defecto(proyecto: str, numero: str, escribir=print,
     escribir("\nEl motor corre con su propia cuenta de servicio, que solo lee sus 5 secretos y")
     escribir("crea tareas en sus 2 colas. La cuenta por defecto del proyecto")
     escribir(f"({numero}-compute@developer.gserviceaccount.com) no los necesita. Si nada más")
-    escribir("en este proyecto la usa para leer secretos o crear tareas, quítale esos roles:")
+    escribir("en este proyecto la usa para leer secretos o crear tareas, quítele esos roles:")
     for c in comandos_cuenta_por_defecto(proyecto, numero, roles):
         escribir(f"  {c}")
     escribir("No los quito yo porque no sé qué más hay en el proyecto. cloudbuild.builds.builder")

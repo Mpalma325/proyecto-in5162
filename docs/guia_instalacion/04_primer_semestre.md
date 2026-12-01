@@ -134,4 +134,4 @@ Lo que llega después del cierre no entra en esta evaluación: aparece en «Resp
 
 La pestaña «3 · Resumen semana» genera, con el modelo, un resumen de la semana para el equipo docente; no manda correos. La pestaña «Responder dudas» responde a mano las dudas de los alumnos sobre su corrección, con el mismo modo de simulación. Cuando quede conforme con el ciclo, puede prender la tutoría automática en Configuración › La IA › Parámetros (sección 4.1).
 
-La página «Resultados» muestra las notas, la tasa de respuesta y la comparación entre grupos del semestre. Las tareas grupales se operan desde la página «Tareas».
+La página «Resultados» muestra las notas, la tasa de respuesta y la comparación entre grupos del semestre. Las tareas grupales se operan desde la página «Tareas». Si el curso no usa Tests, ahí está también la pestaña «Responder dudas», que responde a mano las dudas de los alumnos sobre el feedback de sus tareas.

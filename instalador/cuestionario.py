@@ -7,7 +7,8 @@ tres funciones bastan para mostrarla en cualquier interfaz:
 
 - `aplica(pregunta, respuestas)`: si se pregunta, según lo ya respondido;
 - `ficha(pregunta, respuestas)`: lo que hay que mostrar, como un diccionario
-  que se puede pasar a JSON, con el valor por defecto ya calculado;
+  que se puede pasar a JSON, con el valor por defecto ya calculado y los
+  textos que dependen de otras respuestas (`VARIANTES`) ya elegidos;
 - `validar(pregunta, texto, respuestas)`: el valor normalizado, o el error.
 
 La terminal (`Preguntador.responder`, en instalador/comun.py) usa solo eso.
@@ -37,7 +38,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from modulos import escala as _escala
@@ -128,11 +129,11 @@ SOBRE_TESTS = ("seguimiento", "analisis", "experimento")
 
 PREGUNTAS: tuple[Pregunta, ...] = (
     Pregunta(
-        "usos", VARIAS, "¿Qué quieres hacer con la plataforma? Puedes marcar varias.", "Qué vas a usar",
+        "usos", VARIAS, "¿Qué quiere hacer con la plataforma? Puede marcar varias.", "Qué va a usar",
         opciones=(
             Opcion("tests", "Tests por correo",
-                   "Mandas preguntas al correo de cada alumno y la IA corrige las respuestas. Después eliges "
-                   "si llevan nota y cómo se corrigen."),
+                   "Usted manda preguntas al correo de cada alumno y la IA corrige las respuestas. Después "
+                   "elige si llevan nota y cómo se corrigen."),
             Opcion("tareas", "Tareas grupales",
                    "Cada integrante recibe una pregunta sobre la entrega de su grupo y la IA corrige su respuesta."),
             Opcion("seguimiento", "Seguir el avance",
@@ -143,14 +144,14 @@ PREGUNTAS: tuple[Pregunta, ...] = (
                    "El curso se divide al azar en grupos, que pueden recibir versiones distintas de la pregunta."),
         ),
         nota="No lee archivos adjuntos ni se conecta con otras plataformas: la lista de alumnos y las "
-             f"entregas se suben desde la página. Lo que no marques queda oculto y se prende en {PARAMETROS}.",
+             f"entregas se suben desde la página. Lo que no marque queda oculto y se prende en {PARAMETROS}.",
     ),
     Pregunta(
         "con_nota", UNA, "En Tests, ¿llevan nota?", "Nota",
         opciones=(
-            Opcion("si", "Con nota", "El sistema calcula la calificación con la escala que elijas."),
+            Opcion("si", "Con nota", "El sistema calcula la calificación con la escala que elija."),
             Opcion("no", "Sin nota",
-                   "Para estudiar cómo responde un grupo: cada persona recibe solo comentarios y tú ves el "
+                   "Para estudiar cómo responde un grupo: cada persona recibe solo comentarios y usted ve el "
                    "logro y el análisis en Resultados."),
         ),
         defecto="si", cuando=((usa("tests"),),),
@@ -158,7 +159,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
     Pregunta(
         "correccion", UNA, "En Tests, ¿cómo se corrigen las respuestas?", "Corrección",
         opciones=(
-            Opcion("pauta", "Con pauta", "La IA pone de 0 a 3 puntos a cada pregunta según tu pauta."),
+            Opcion("pauta", "Con pauta", "La IA pone de 0 a 3 puntos a cada pregunta según su pauta."),
             Opcion("rubrica", "Con rúbrica",
                    "La IA califica cada criterio en cinco niveles con la rúbrica de la pregunta. Una instancia "
                    "con alguna rúbrica sin aprobar no se corrige."),
@@ -169,8 +170,8 @@ PREGUNTAS: tuple[Pregunta, ...] = (
     Pregunta(
         "autor_rubrica", UNA, "¿Quién escribe la rúbrica de cada pregunta?", "Rúbricas",
         opciones=(
-            Opcion("ia", "La genera la IA y tú la revisas", "Tú la apruebas tal cual o la cambias antes."),
-            Opcion("docente", "La escribes tú", "En Configuración › Tests › Rúbricas, con «Escribir a mano»."),
+            Opcion("ia", "La genera la IA y usted la revisa", "Usted la aprueba tal cual o la cambia antes."),
+            Opcion("docente", "La escribe usted", "En Configuración › Tests › Rúbricas, con «Escribir a mano»."),
         ),
         defecto="ia", cuando=((es("correccion", "rubrica"),),),
     ),
@@ -178,25 +179,25 @@ PREGUNTAS: tuple[Pregunta, ...] = (
         "revision", UNA, "En Tests, ¿quién decide cuándo le llega la corrección al alumno?", "Correcciones",
         opciones=(
             Opcion("revisar", "Yo apruebo cada corrección",
-                   "Las correcciones esperan en Tests › Revisar. Ahí lees cada una, la cambias si "
-                   "hace falta y decides si se envía: ninguna corrección llega al alumno sin tu "
+                   "Las correcciones esperan en Tests › Revisar. Ahí lee cada una, la cambia si "
+                   "hace falta y decide si se envía: ninguna corrección llega al alumno sin su "
                    "visto bueno."),
             Opcion("primero", "Apruebo las primeras semanas y después las suelto",
-                   "Parte igual que la anterior. Cuando confíes en la pauta, en Configuración › "
-                   "Tests › Preguntas cambias las semanas que siguen a «el feedback sale solo»."),
+                   "Parte igual que la anterior. Cuando confíe en la pauta, en Configuración › "
+                   "Tests › Preguntas cambia las semanas que siguen a «el feedback sale solo»."),
             Opcion("auto", "Salen solas",
-                   "El alumno recibe su corrección apenas la IA termina. Tú las ves después en "
-                   "Resultados, y puedes cambiar una nota a mano con aviso al alumno."),
+                   "El alumno recibe su corrección apenas la IA termina. Usted las ve después en "
+                   "Resultados, y puede cambiar una nota a mano con aviso al alumno."),
         ),
-        nota="Cada semana puede tener su propio modo: lo que elijas aquí es el punto de partida.",
+        nota="Cada semana puede tener su propio modo: lo que elija aquí es el punto de partida.",
         defecto="revisar", cuando=((usa("tests"),),),
     ),
     Pregunta(
         "calificacion", UNA, "En Tests, ¿cómo se califica?", "Calificación",
         opciones=(
-            Opcion("nota", "Con nota", "Eliges la nota mínima, la máxima y la exigencia."),
+            Opcion("nota", "Con nota", "Usted elige la nota mínima, la máxima y la exigencia."),
             Opcion("porcentaje", "Con porcentaje", "De 0 a 100, según el puntaje logrado."),
-            Opcion("puntaje", "Con puntaje", "De 0 al puntaje máximo que elijas, según lo logrado."),
+            Opcion("puntaje", "Con puntaje", "De 0 al puntaje máximo que elija, según lo logrado."),
         ),
         nota="La IA califica cada pregunta y el sistema calcula la calificación con esta escala.",
         defecto="nota", cuando=((es("con_nota", "si"),),),
@@ -224,16 +225,18 @@ PREGUNTAS: tuple[Pregunta, ...] = (
         nota="La calificación se calcula y se guarda igual: esto decide solo lo que dice el correo.",
         defecto="nota", cuando=((es("con_nota", "si"),),),
     ),
+    # Estos textos son los de Tests. Con Tareas cambian (_tutoria_segun_usos).
     Pregunta(
         "tutoria", UNA, "Si un alumno responde preguntando por su corrección, ¿qué hace la tutoría?", "Tutoría",
         opciones=(
-            Opcion("diaria", "Responde sola una vez al día, a la hora que elijas",
+            Opcion("diaria", "Responde sola una vez al día, a la hora que elija",
                    "Contesta con la pauta, la respuesta del alumno y la corrección a la vista."),
             Opcion("manual", "Responde cuando yo la lance", "Desde Tests › Responder dudas."),
-            Opcion("nunca", "No la voy a usar", "Las dudas quedan en el correo del curso para que las respondas tú."),
+            Opcion("nunca", "No la voy a usar",
+                   "Las dudas quedan en el correo del curso para que las responda usted."),
         ),
         nota="La tutoría nunca cambia una nota, y deja de responder a las 4 vueltas con un alumno en el mismo test.",
-        defecto="manual", cuando=((usa("tests"),),),
+        defecto="manual", cuando=((usa("tests"),), (usa("tareas"),)),
     ),
     Pregunta("tutoria_hora", HORA, "¿A qué hora responde? (hora de Chile)", "Hora de la tutoría",
              defecto="18:00", en_punto=True, cuando=((es("tutoria", "diaria"),),)),
@@ -298,10 +301,10 @@ def _revisar_usos(usos, respuestas) -> str | None:
     sueltos = [_titulo_uso(u) for u in SOBRE_TESTS if u in marcados]
     if sueltos and "tests" not in marcados:
         verbo = "trabaja" if len(sueltos) == 1 else "trabajan"
-        return (f"{_lista(sueltos)} {verbo} sobre las respuestas de los tests: marca también "
+        return (f"{_lista(sueltos)} {verbo} sobre las respuestas de los tests: marque también "
                 f"{_titulo_uso('tests')}.")
     if not marcados & set(BASE):
-        return f"Marca {_lista([_titulo_uso(u) for u in BASE], 'o')}: lo demás trabaja sobre sus respuestas."
+        return f"Marque {_lista([_titulo_uso(u) for u in BASE], 'o')}: lo demás trabaja sobre sus respuestas."
     return None
 
 
@@ -334,7 +337,46 @@ def _aprobacion_por_defecto(respuestas) -> str:
 # Valores por defecto que salen de otras respuestas.
 DEFECTOS = {"aprobacion": _aprobacion_por_defecto}
 
+
+def _tutoria_segun_usos(pregunta: Pregunta, respuestas: dict) -> Pregunta:
+    """La tutoría responde las dudas sobre la corrección de Tests y, si el curso
+    usa Tareas, también las del feedback de cada tarea: el mismo trabajo
+    (modulos/tests/tutoria.py), con el mismo tope de vueltas. Con Tests se
+    lanza desde Tests › Responder dudas; sin Tests, desde Tareas (web/public/
+    tareas.js). Las claves de las opciones no cambian: solo los textos."""
+    usos = respuestas.get("usos", ())
+    if "tareas" not in usos:
+        return pregunta
+    diaria, manual, nunca = pregunta.opciones
+    if "tests" in usos:
+        return replace(
+            pregunta,
+            texto="Si un alumno responde preguntando por su corrección en Tests o por el feedback de su tarea, "
+                  "¿qué hace la tutoría?",
+            opciones=(diaria, replace(manual, detalle="Desde Tests › Responder dudas, que atiende también "
+                                                      "las de Tareas."), nunca),
+            nota="La tutoría nunca cambia una nota, y deja de responder a las 4 vueltas con un alumno en el "
+                 "mismo test o la misma tarea.")
+    return replace(
+        pregunta,
+        texto="Si un alumno responde preguntando por el feedback de su tarea, ¿qué hace la tutoría?",
+        opciones=(replace(diaria, detalle="Contesta con la pregunta, su pauta, la respuesta del alumno y el "
+                                          "feedback a la vista."),
+                  replace(manual, detalle="Desde Tareas › Responder dudas."), nunca),
+        nota="La tutoría nunca cambia una nota, y deja de responder a las 4 vueltas con un alumno en la "
+             "misma tarea.")
+
+
+# Textos que dependen de otras respuestas.
+VARIANTES = {"tutoria": _tutoria_segun_usos}
+
 # ---------------------------------------------------------------- lo que usa una interfaz
+
+
+def vigente(pregunta: Pregunta, respuestas: dict) -> Pregunta:
+    """La pregunta con los textos que tocan según lo ya respondido."""
+    adaptar = VARIANTES.get(pregunta.clave)
+    return adaptar(pregunta, respuestas) if adaptar else pregunta
 
 
 def aplica(pregunta: Pregunta, respuestas: dict) -> bool:
@@ -368,6 +410,7 @@ def ficha(pregunta: Pregunta, respuestas: dict | None = None) -> dict:
     `defecto` va como se guarda («1.0») y `defecto_texto` como se escribe
     («1,0»); `validar` acepta los dos."""
     respuestas = respuestas or {}
+    pregunta = vigente(pregunta, respuestas)
     d = defecto(pregunta, respuestas)
     return {
         "clave": pregunta.clave, "tipo": pregunta.tipo, "texto": pregunta.texto, "corto": pregunta.corto,
@@ -403,8 +446,8 @@ def validar(pregunta: Pregunta, texto, respuestas: dict | None = None) -> tuple[
         texto = ",".join(texto)
     texto = str(texto or "").strip() or defecto(pregunta, respuestas)
     if not texto:
-        return None, ("Marca al menos una." if pregunta.tipo == VARIAS else
-                      "Elige una." if pregunta.tipo == UNA else "Falta este dato.")
+        return None, ("Marque al menos una." if pregunta.tipo == VARIAS else
+                      "Elija una." if pregunta.tipo == UNA else "Falta este dato.")
     valor, error = _VALIDAR[pregunta.tipo](pregunta, texto, respuestas)
     if error:
         return None, error
@@ -416,7 +459,7 @@ def validar(pregunta: Pregunta, texto, respuestas: dict | None = None) -> tuple[
 def _validar_una(p: Pregunta, texto: str, respuestas: dict):
     if p.opcion(texto):
         return texto, None
-    return None, f"Elige una de estas: {', '.join(o.clave for o in p.opciones)}."
+    return None, f"Elija una de estas: {', '.join(o.clave for o in p.opciones)}."
 
 
 def _validar_varias(p: Pregunta, texto: str, respuestas: dict):
@@ -432,7 +475,7 @@ def _validar_numero(p: Pregunta, texto: str, respuestas: dict):
     # isascii: «٣».isdigit() también es True.
     if not limpio.isascii() or not re.fullmatch(r"-?\d+(?:[.,]\d+)?", limpio):
         ejemplo = defecto(p, respuestas) or "4"
-        return None, f"Escribe un número, como {ejemplo.replace('.', ',')}."
+        return None, f"Escriba un número, como {ejemplo.replace('.', ',')}."
     x = Decimal(limpio.replace(",", "."))
     paso = Decimal(1).scaleb(-p.decimales)
     if x != x.quantize(paso):
@@ -461,7 +504,7 @@ def _validar_numero(p: Pregunta, texto: str, respuestas: dict):
 def _validar_hora(p: Pregunta, texto: str, respuestas: dict):
     m = re.fullmatch(r"(\d{1,2})(?:[:.](\d{2}))?\s*(?:h|hrs?\.?)?", texto.lower())
     if not m or not texto.isascii() or int(m.group(1)) > 23 or int(m.group(2) or 0) > 59:
-        return None, "Escribe una hora del día, como 18:00."
+        return None, "Escriba una hora del día, como 18:00."
     if p.en_punto and int(m.group(2) or 0):
         return None, "Solo horas en punto, como 18:00."
     return f"{int(m.group(1)):02d}:{int(m.group(2) or 0):02d}", None
@@ -633,7 +676,15 @@ class Perfil:
             pasos.append(f"La tutoría responde sola cada día a las {self.una('tutoria_hora')} (hora de Chile). "
                          f"La hora y el interruptor están en {PARAMETROS}.")
         elif tutoria == "manual":
-            pasos.append("Para responder las dudas de los alumnos: Tests › Responder dudas.")
+            # Sin Tests, el botón está en Tareas (web/public/tareas.js).
+            if not tests:
+                pasos.append("Para responder las dudas de los alumnos sobre el feedback de sus tareas: "
+                             "Tareas › Responder dudas.")
+            elif self.usa("tareas"):
+                pasos.append("Para responder las dudas de los alumnos: Tests › Responder dudas, que atiende "
+                             "también las de Tareas.")
+            else:
+                pasos.append("Para responder las dudas de los alumnos: Tests › Responder dudas.")
         ver = []
         if self.usa("seguimiento") or self.sin_nota():
             ver.append("Alumnos, Curso y Pendientes")
@@ -642,7 +693,7 @@ class Perfil:
         if self.usa("experimento"):
             ver.append("Grupos")
         if ver:
-            pasos.append(f"Lo que quieres seguir está en Resultados: {'; '.join(ver)}.")
+            pasos.append(f"Lo que quiere seguir está en Resultados: {'; '.join(ver)}.")
         if tests and self.correccion() == "pauta":
             pasos.append("Para probar una pauta nueva sobre respuestas ya corregidas: Configuración › La IA › "
                          "Probar criterio.")
@@ -654,7 +705,7 @@ class Perfil:
                          "Para corregir con pauta: Configuración › Tests › Corrección.")
         # Probar criterio y Rúbricas no tienen casilla: van con la corrección.
         if any(m not in self.modulos() for m in MODULOS if m not in MODULOS_DE_CORRECCION.values()):
-            pasos.append("Lo que no marcaste no aparece en el sitio. Se prende en Configuración › La IA › "
+            pasos.append("Lo que no marcó no aparece en el sitio. Se prende en Configuración › La IA › "
                          "Parámetros › Módulos activos.")
         return pasos
 
@@ -675,7 +726,7 @@ def preguntar(preg, env, escribir, de_nuevo: bool = False) -> Perfil:
         for linea in guardado.resumen():
             escribir(f"    {linea}")
         return guardado
-    escribir("Unas preguntas sobre qué quieres hacer. Enter acepta lo que está entre corchetes.")
+    escribir("Unas preguntas sobre qué quiere hacer. Enter acepta lo que está entre corchetes.")
     escribir("Todo se cambia después en la página.")
     respuestas: dict = {}
     for p in PREGUNTAS:

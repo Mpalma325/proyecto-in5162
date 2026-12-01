@@ -122,7 +122,7 @@ def preguntar_curso(ctx: Contexto) -> None:
 
 
 def preguntar_cuestionario(ctx: Contexto, de_nuevo: bool = False) -> cuestionario.Perfil:
-    paso("Qué quieres hacer con la plataforma", ctx.escribir)
+    paso("Qué quiere hacer con la plataforma", ctx.escribir)
     return cuestionario.preguntar(ctx.preg, ctx.env, ctx.escribir, de_nuevo=de_nuevo)
 
 
@@ -132,7 +132,7 @@ def preguntar_correo(ctx: Contexto, de_nuevo: bool = False) -> None:
     if de_nuevo or not ctx.env.get("CORREO_APP_PASSWORD"):
         ctx.escribir("  La contraseña de aplicación se crea en https://myaccount.google.com/apppasswords")
         ctx.escribir("  con la sesión del correo del curso (pide la verificación en dos pasos activada).")
-        ctx.escribir(f"  Ponle de nombre «Curso {ctx.env.get('CURSO').upper()}» y copia las 16 letras.")
+        ctx.escribir(f"  Póngale de nombre «Curso {ctx.env.get('CURSO').upper()}» y copie las 16 letras.")
 
     def preguntar(otra_vez):
         correo = _valor(ctx, "CORREO_REMITENTE", "Correo del curso (Gmail o Google Workspace)",
@@ -167,11 +167,11 @@ def preguntar_cloudflare(ctx: Contexto, de_nuevo: bool = False) -> None:
     otra_vez = False
     while True:
         if enlace:
-            ctx.escribir("  Abre este enlace con la sesión de Cloudflare del curso iniciada. Es el")
+            ctx.escribir("  Abra este enlace con la sesión de Cloudflare del curso iniciada. Es el")
             ctx.escribir("  formulario del token con los permisos ya marcados:")
             ctx.escribir(f"  {validar.enlace_token_cf(ctx.env.get('CURSO') or 'curso')}")
-            ctx.escribir("  Baja hasta el final, haz clic en «Continue to summary», luego en")
-            ctx.escribir("  «Create Token», y copia el token (Cloudflare lo muestra una sola vez).")
+            ctx.escribir("  Baje hasta el final, haga clic en «Continue to summary», luego en")
+            ctx.escribir("  «Create Token», y copie el token (Cloudflare lo muestra una sola vez).")
             enlace = False
         token = _valor(ctx, "CLOUDFLARE_API_TOKEN", "Token de la API de Cloudflare", secreto=True,
                        de_nuevo=otra_vez or de_nuevo)
@@ -245,14 +245,14 @@ def activar_en_cloudflare(ctx: Contexto, token: str, cuenta: str, detalle: dict)
             ctx.escribir(f"  + Zero Trust activado: el equipo inicia sesión en {dominio}")
         else:
             ctx.escribir(f"  ✗ No pude activar Zero Trust desde aquí ({motivo}).")
-            ctx.escribir(f"    Actívalo en {validar.enlace_zero_trust(cuenta)}: elige un nombre de equipo")
+            ctx.escribir(f"    Actívelo en {validar.enlace_zero_trust(cuenta)}: elija un nombre de equipo")
             ctx.escribir("    y el plan Free. Cloudflare puede pedir una tarjeta aunque no cobre.")
-            ctx.preg.esperar("Presiona Enter cuando esté activado")
+            ctx.preg.esperar("Presione Enter cuando esté activado")
     if detalle["r2"] is False:
-        ctx.escribir("  Falta activar R2, donde quedan los archivos de cada semestre. Actívalo")
+        ctx.escribir("  Falta activar R2, donde quedan los archivos de cada semestre. Actívelo")
         ctx.escribir(f"  con el plan gratuito en {validar.enlace_r2(cuenta)}")
-        ctx.escribir("  Cloudflare puede pedir una tarjeta aunque no cobre. No crees ningún bucket.")
-        ctx.preg.esperar("Presiona Enter cuando esté activado")
+        ctx.escribir("  Cloudflare puede pedir una tarjeta aunque no cobre. No cree ningún bucket.")
+        ctx.preg.esperar("Presione Enter cuando esté activado")
 
 
 def preguntar_google(ctx: Contexto) -> None:
@@ -272,12 +272,12 @@ def preguntar_google(ctx: Contexto) -> None:
             ctx.escribir(f"  + alerta de presupuesto {detalle}: avisa por correo, no corta el gasto")
         else:
             ctx.escribir(f"  ✗ No pude crear la alerta de presupuesto ({detalle}).")
-            ctx.escribir("    No es obligatoria. Si la quieres, créala en "
+            ctx.escribir("    No es obligatoria. Si la quiere, créela en "
                          "https://console.cloud.google.com/billing/budgets")
     if validar.error_region(ctx.env.get("GCP_REGION") or ""):
         ctx.env.set("GCP_REGION", DEFECTO_REGION)
     ctx.escribir(f"  Región: {ctx.env.get('GCP_REGION')} (entra en la capa gratuita; para usar otra, "
-                 "cambia GCP_REGION en el .env antes de instalar)")
+                 "cambie GCP_REGION en el .env antes de instalar)")
 
 
 def elegir_proyecto(ctx: Contexto) -> str:
@@ -290,7 +290,7 @@ def elegir_proyecto(ctx: Contexto) -> str:
     else:
         proyecto = ""
         ctx.escribir("  El motor va en un proyecto de Google Cloud solo para este curso. Si ya")
-        ctx.escribir("  creaste uno, escribe su id; si no, presiona Enter y lo creo.")
+        ctx.escribir("  creó uno, escriba su id; si no, presione Enter y lo creo.")
     sugerido = f"{c}-cursos"
     while True:
         if not proyecto:
@@ -333,9 +333,9 @@ def activar_facturacion(ctx: Contexto, proyecto: str) -> None:
             cuentas = [(r, "")]
         if not cuentas:
             ctx.escribir("  Google Cloud pide una cuenta de facturación con tarjeta, aunque el uso de un")
-            ctx.escribir("  curso quede dentro de la capa gratuita. Créala con la cuenta del curso en")
+            ctx.escribir("  curso quede dentro de la capa gratuita. Créela con la cuenta del curso en")
             ctx.escribir(f"  {gcp.ENLACE_CREAR_FACTURACION}")
-            ctx.preg.esperar("Presiona Enter cuando esté creada")
+            ctx.preg.esperar("Presione Enter cuando esté creada")
             continue
         if len(cuentas) == 1:
             cuenta, nombre = cuentas[0]
@@ -354,11 +354,11 @@ def activar_facturacion(ctx: Contexto, proyecto: str) -> None:
             if not ctx.ej.simular and not gcp.facturacion_activa(ctx.ej, proyecto):
                 # Sin esta salida, una consulta que falla volvería a vincular sin fin.
                 ctx.escribir("  No pude confirmar que la facturación quedó activa; sigo. Si el motor")
-                ctx.escribir("  no se puede construir, revísala en console.cloud.google.com/billing.")
+                ctx.escribir("  no se puede construir, revísela en console.cloud.google.com/billing.")
             return
-        ctx.escribir(f"  ✗ No pude vincular la facturación ({motivo or 'sin detalle'}). Vincúlala en")
+        ctx.escribir(f"  ✗ No pude vincular la facturación ({motivo or 'sin detalle'}). Vincúlela en")
         ctx.escribir(f"    https://console.cloud.google.com/billing/linkedaccount?project={proyecto}")
-        ctx.preg.esperar("Presiona Enter cuando esté vinculada")
+        ctx.preg.esperar("Presione Enter cuando esté vinculada")
     ctx.escribir(f"  ✓ {proyecto} tiene la facturación activada")
 
 
@@ -407,11 +407,11 @@ def revisar_programas(ctx: Contexto, git: bool = False) -> None:
         r = instalar_node_22(ctx)
         if _version_mayor(r.salida if r.ok else "") < 22:
             raise Falla("No pude instalar Node.js 22. En Cloud Shell: nvm install 22 && nvm use 22, "
-                        "y corre de nuevo.")
+                        "y corra de nuevo.")
         ctx.escribir(f"  + Node {r.salida.strip()}, instalado con nvm")
     for programa in (["npx", "--version"], ["gcloud", "--version"]) + ((["git", "--version"],) if git else ()):
         if not ctx.ej.correr(programa, lectura=True, puede_fallar=True, simulado="ok").ok:
-            raise Falla(f"Falta {programa[0]}. Cloud Shell lo trae; si corres en otro equipo, instálalo.")
+            raise Falla(f"Falta {programa[0]}. Cloud Shell lo trae; si corre en otro equipo, instálelo.")
     ctx.escribir(f"  ✓ Python {sys.version.split()[0]}, Node {r.salida.strip()}, npx y gcloud")
 
 
@@ -500,7 +500,7 @@ def preparar_cloudflare(ctx: Contexto, cf: Cloudflare) -> None:
         if ok:
             sub = pedido
             break
-        ctx.escribir(f"  ✗ Cloudflare no lo aceptó ({detalle}). Prueba con otro.")
+        ctx.escribir(f"  ✗ Cloudflare no lo aceptó ({detalle}). Pruebe con otro.")
     web_url = f"https://{c}.{sub}.workers.dev"
     ctx.env.set("WEB_URL", web_url)
     ctx.escribir(f"  ✓ el sitio quedará en {web_url}")
@@ -557,7 +557,7 @@ def aplicar_parametros(ctx: Contexto, cf: Cloudflare, perfil: cuestionario.Perfi
     for clave, valor in valores.items():
         ctx.escribir(f"  ✓ {_parametro_en_palabras(clave, valor)}")
     if not reemplazar:
-        ctx.escribir(f"  (si ya los habías cambiado en {validar.PARAMETROS}, quedan como los dejaste)")
+        ctx.escribir(f"  (si ya los había cambiado en {validar.PARAMETROS}, quedan como los dejó)")
 
 
 def remitente_por_defecto(curso: str | None) -> str:
@@ -630,7 +630,7 @@ def subir_plantilla(ctx: Contexto, perfil: cuestionario.Perfil | None = None,
     ctx.escribir(f"  ✓ {len(r['nuevos'])} archivos nuevos, {len(r['ya_estaban'])} ya estaban "
                  "(esos no se tocan)")
     if r["reemplazados"]:
-        ctx.escribir(f"  ✓ con tus respuestas: {', '.join(r['reemplazados'])} (la versión anterior "
+        ctx.escribir(f"  ✓ con sus respuestas: {', '.join(r['reemplazados'])} (la versión anterior "
                      "queda en el historial del sitio)")
     if r["fallidos"]:
         raise Falla("No pude subir: " + ", ".join(r["fallidos"]))
@@ -641,7 +641,7 @@ def subir_plantilla(ctx: Contexto, perfil: cuestionario.Perfil | None = None,
 
 def instalar(ctx: Contexto, args) -> int:
     ctx.escribir("Instalación del sistema de tests y tareas para un curso nuevo.")
-    ctx.escribir("Si algo falla, corrígelo y corre de nuevo: retoma donde quedó.")
+    ctx.escribir("Si algo falla, corríjalo y corra de nuevo: retoma donde quedó.")
     revisar_programas(ctx)
     preguntar_curso(ctx)
     perfil = preguntar_cuestionario(ctx)
@@ -721,7 +721,7 @@ def _exigir(ctx: Contexto, claves: tuple[str, ...]) -> None:
     faltan = [k for k in claves if not ctx.env.get(k)]
     if faltan:
         raise Falla("Al .env le falta " + ", ".join(faltan) +
-                    ". ¿Se terminó la instalación? Corre: python3 instalar.py")
+                    ". ¿Se terminó la instalación? Corra: python3 instalar.py")
 
 
 # Cada clave una vez: los tokens internos también están entre los secretos del motor.
@@ -740,7 +740,7 @@ def actualizar(ctx: Contexto, args) -> int:
         if cambios.salida.strip():
             raise Falla("Hay archivos del repositorio cambiados en este equipo; git no puede "
                         "traer la versión nueva encima:\n" + cambios.salida.rstrip() +
-                        "\nSi no son tuyos a propósito: git checkout -- . (los descarta)")
+                        "\nSi no los cambió a propósito: git checkout -- . (los descarta)")
         antes = ctx.ej.correr(["git", "rev-parse", "HEAD"], cwd=RAIZ, lectura=True, simulado="a").salida
         ctx.ej.correr(["git", "pull", "--ff-only"], cwd=RAIZ, mostrar=True)
         despues = ctx.ej.correr(["git", "rev-parse", "HEAD"], cwd=RAIZ, lectura=True, simulado="a").salida
@@ -812,9 +812,9 @@ def estado(ctx: Contexto, args) -> int:
             if config.exists() or ctx.ej.simular:
                 pendientes = cf.migraciones_pendientes(config)
                 filas.append(("migraciones de la base al día", None if pendientes is None else not pendientes,
-                              "" if pendientes is not True else "corre: python3 instalar.py actualizar"))
+                              "" if pendientes is not True else "corra: python3 instalar.py actualizar"))
             else:
-                filas.append((f"web/{config.name}", False, "corre: python3 instalar.py actualizar"))
+                filas.append((f"web/{config.name}", False, "corra: python3 instalar.py actualizar"))
     p, r = ctx.env.get("GCP_PROYECTO"), ctx.env.get("GCP_REGION")
     if c and p and r:
         m = _motor(ctx)
@@ -873,7 +873,7 @@ def credenciales(ctx: Contexto, args) -> int:
         ctx.escribir("  Guardado en el .env. Lo usan instalar y actualizar; el sitio no lo necesita.")
         return 0
     else:
-        raise Falla("Elige 1, 2 o 3.")
+        raise Falla("Elija 1, 2 o 3.")
     m = _motor(ctx)
     paso("Guardando en Secret Manager y reiniciando el motor", ctx.escribir)
     valores = ctx.env.valores()
@@ -911,7 +911,7 @@ def acceso(ctx: Contexto, args) -> int:
             # El .env ya tiene los datos nuevos de Access: repetir `acceso` no vería
             # la diferencia y no publicaría. `actualizar` publica con lo del .env.
             ctx.escribir("  ✗ Access ya cambió, pero el sitio no se publicó y sigue con los datos de antes.")
-            ctx.escribir("    Nadie va a poder entrar hasta publicarlo: corre  python3 instalar.py actualizar")
+            ctx.escribir("    Nadie va a poder entrar hasta publicarlo: corra  python3 instalar.py actualizar")
             raise
     else:
         ctx.escribir("  ✓ el sitio no necesita publicarse de nuevo: Access mantuvo la misma aplicación")
@@ -951,7 +951,7 @@ def main(argv: list[str] | None = None, ctx: Contexto | None = None) -> int:
         return COMANDOS[args.accion](ctx, args)
     except Falla as e:
         ctx.escribir(f"\n✗ {e}")
-        ctx.escribir("\nCuando esté corregido, corre de nuevo el mismo comando: retoma donde quedó.")
+        ctx.escribir("\nCuando esté corregido, corra de nuevo el mismo comando: retoma donde quedó.")
         return 1
     except KeyboardInterrupt:
         ctx.escribir("\nInterrumpido. Se puede correr de nuevo: retoma donde quedó.")

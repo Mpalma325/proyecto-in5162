@@ -44,16 +44,16 @@ Si la prueba no puede concluir (sin red, Cloudflare con un 5xx), pregunta si seg
 
 ## El cuestionario
 
-Después del código, el nombre y la firma, el instalador pregunta qué quiere hacer el profesor con la plataforma (`instalador/cuestionario.py`). Ninguna respuesta es texto libre que interprete la IA: donde hay pocas opciones se elige de una lista, y un número, un porcentaje o una hora se escriben en un campo que se valida ahí mismo. Cada alternativa dice qué hace la plataforma si se elige; la nota de la primera pregunta dice lo que no hace.
+Después del código, el nombre y la firma, el instalador pregunta qué quiere hacer el profesor con la plataforma (`instalador/cuestionario.py`). Ninguna respuesta es texto libre que interprete la IA: donde hay pocas opciones se elige de una lista, y un número, un porcentaje o una hora se escriben en un campo que se valida ahí mismo. Cada alternativa dice qué hace la plataforma si se elige; la nota de la primera pregunta dice lo que no hace. Todo lo que el instalador le muestra o le pregunta al profesor lo trata de usted, como el manual y esta guía; los correos de la plantilla, que leen los alumnos, siguen en tú (también las frases de `SIN_NOTA` y `SIN_NUMEROS`). La sección 17 de `pruebas/instalador.py` revisa que el cuestionario y «Lo que sigue» no tuteen.
 
-El cuestionario está escrito como datos. Cada `Pregunta` tiene un tipo (`una`, `varias`, `numero`, `porcentaje`, `hora` o `texto`), sus límites (mínimo, máximo, decimales, mayor o menor que otra respuesta, hora en punto) y cuándo se pregunta (`cuando`, según lo ya respondido). Las reglas que cruzan respuestas están en `REGLAS`, y los valores por defecto que salen de otras respuestas, en `DEFECTOS`. Una interfaz necesita cuatro funciones: `aplica`, `ficha` (la pregunta como diccionario que se pasa a JSON, con el valor por defecto ya calculado), `describir` (todas las fichas) y `validar` (el valor normalizado o el error). La terminal (`Preguntador.responder`, en `instalador/comun.py`) no usa nada más, así que una interfaz gráfica puede mostrar el mismo cuestionario sin repetir la lógica. El tipo `texto` está listo, pero hoy ninguna pregunta lo usa.
+El cuestionario está escrito como datos. Cada `Pregunta` tiene un tipo (`una`, `varias`, `numero`, `porcentaje`, `hora` o `texto`), sus límites (mínimo, máximo, decimales, mayor o menor que otra respuesta, hora en punto) y cuándo se pregunta (`cuando`, según lo ya respondido). Las reglas que cruzan respuestas están en `REGLAS`; los valores por defecto que salen de otras respuestas, en `DEFECTOS`, y los textos que cambian según otras respuestas, en `VARIANTES` (hoy solo la tutoría, que cambia con Tareas; las claves de las opciones no cambian). Una interfaz necesita cuatro funciones: `aplica`, `ficha` (la pregunta como diccionario que se pasa a JSON, con el valor por defecto ya calculado y los textos de `VARIANTES` ya elegidos), `describir` (todas las fichas) y `validar` (el valor normalizado o el error). La terminal (`Preguntador.responder`, en `instalador/comun.py`) no usa nada más, así que una interfaz gráfica puede mostrar el mismo cuestionario sin repetir la lógica. El tipo `texto` está listo, pero hoy ninguna pregunta lo usa.
 
 | Pregunta | Tipo (valor por defecto) | Se pregunta | Qué configura |
 |---|---|---|---|
-| Qué quieres hacer | varias: Tests por correo, Tareas grupales, Seguir el avance, Analizar las respuestas, Experimento con grupos | siempre | `MODULOS`, `GRUPO_CONTROL_TRATAMIENTO`, qué preguntas siguen, «Lo que sigue» |
+| Qué quiere hacer | varias: Tests por correo, Tareas grupales, Seguir el avance, Analizar las respuestas, Experimento con grupos | siempre | `MODULOS`, `GRUPO_CONTROL_TRATAMIENTO`, qué preguntas siguen, «Lo que sigue» |
 | ¿Llevan nota? | una: con nota, sin nota (con nota) | Tests | escala, `correo_muestra`, correos y `MODULOS` (ver abajo) |
 | ¿Cómo se corrigen? | una: con pauta, con rúbrica (con pauta) | Tests | `correccion` de `configuracion.json`; `criterio` o `rubricas` en `MODULOS` |
-| ¿Quién escribe la rúbrica? | una: la genera la IA y tú la revisas, la escribes tú (la IA) | con rúbrica | «Lo que sigue» |
+| ¿Quién escribe la rúbrica? | una: la genera la IA y usted la revisa, la escribe usted (la IA) | con rúbrica | «Lo que sigue» |
 | Quién decide cuándo sale la corrección | una: apruebo cada una, apruebo las primeras semanas, salen solas | Tests | `revision` de `configuracion.json` |
 | Cómo se califica | una: con nota, con porcentaje, con puntaje (nota) | con nota | `escala_notas.json`, con `calificacion` |
 | Nota mínima y máxima | número con un decimal (1,0 y 7,0) | con nota o con Tareas | `escala_notas.json`; `NOTA_MIN` y `NOTA_MAX` si hay Tareas |
@@ -61,11 +61,13 @@ El cuestionario está escrito como datos. Cada `Pregunta` tiene un tipo (`una`, 
 | Nota de aprobación | número entre la mínima y la máxima (la del medio) | con nota y exigencia mayor que 0 | `escala_notas.json` |
 | Puntaje máximo | número de 1 a 1000 (10) | con puntaje | `escala_notas.json` |
 | Qué números ve el alumno | una: todos, solo puntajes, ninguno (todos) | con nota | `correo_muestra` de `configuracion.json` y la encuesta del correo |
-| Tutoría | una: sola una vez al día, cuando la lance, no se usa (cuando la lance) | Tests | `TUTORIA_AUTOMATICA` |
+| Tutoría | una: sola una vez al día, cuando la lance, no se usa (cuando la lance) | Tests o Tareas | `TUTORIA_AUTOMATICA`, «Lo que sigue» |
 | Hora de la tutoría | hora en punto (18:00) | tutoría diaria | `TUTORIA_HORA` |
 | Cuántos grupos | número de 2 a 50 (2) | experimento | `grupos` de `configuracion.json`: «Grupo 1», «Grupo 2»… |
 
 Hay que marcar Tests o Tareas. Seguimiento, análisis y experimento trabajan sobre las respuestas de los tests, así que piden Tests. Con Tareas, la nota mínima y la máxima son también las de Tareas y se validan con los límites del Worker: mínima de 1,0 a 6,9 y máxima hasta 10,0.
+
+La tutoría se pregunta con Tests o con Tareas. Es un solo trabajo (`tests.tutoria`, en `modulos/tests/tutoria.py`): con Tests responde las dudas sobre la corrección y, si Tareas está encendido, también las del feedback de cada tarea; sin Tests responde solo las de Tareas, y el botón para lanzarla a mano está en Tareas › Responder dudas (`web/public/tareas.js`). Por eso la pregunta, el detalle de «Responde cuando yo la lance» y la nota del tope de vueltas cambian según lo marcado (`_tutoria_segun_usos`), igual que el paso de «Lo que sigue». `TUTORIA_AUTOMATICA` y `TUTORIA_HORA` salen igual en los tres casos: el cron del sitio corre la tutoría diaria con o sin Tests.
 
 Cada uso prende módulos del sitio (`MODULOS_DE_USO`). Con Tests se agrega la herramienta de la forma de corregir (`MODULOS_DE_CORRECCION`): `criterio` (Afinar la pauta) con pauta, `rubricas` con rúbrica. Nadie la marca, y en el sitio va con la corrección del semestre aunque `MODULOS` diga otra cosa. Sin nota se agregan `seguimiento` y `analisis`. `MODULOS` lleva los módulos separados por coma y en el orden del sitio (`tests,experimento,criterio`). El sitio muestra solo eso; lo demás se prende después en Configuración › La IA › Parámetros › Módulos activos. Qué oculta cada módulo está en `web/SITIO.md`.
 
@@ -75,7 +77,7 @@ La corrección queda en `configuracion.json` (`"correccion": "pauta"` o `"rubric
 
 `escala_notas.json` guarda en `calificacion` cómo se llama el número en el correo de corrección: «NOTA FINAL: 6,0», «LOGRO: 67 %» o «PUNTAJE: 6,5 / 10» (`modulos/escala.py`, `Escala.etiqueta`).
 
-Las respuestas de antes de este cambio con «Preguntas sin nota» o «Corrección con rúbrica» entre los usos ya no se entienden, y el instalador vuelve a preguntar todo.
+Las respuestas de antes de este cambio con «Preguntas sin nota» o «Corrección con rúbrica» entre los usos ya no se entienden, y el instalador vuelve a preguntar todo. Lo mismo pasa con un `.env` de solo Tareas de cuando la tutoría se preguntaba solo con Tests: le falta `CUESTIONARIO_TUTORIA`.
 
 Con esos módulos el instalador deja el manual del curso en `manual_<curso>.html`, al lado del `.env` (`guardar_manual` en `instalador/principal.py`; ignorado por git). Lo hace al instalar y al correr `cuestionario`, y no lo escribe con `--simular`. Es el mismo manual que muestra `/ayuda` en el sitio. Para otra combinación: `python -m modulos.manual --modulos tests,tareas --html manual.html` (o `--md`).
 

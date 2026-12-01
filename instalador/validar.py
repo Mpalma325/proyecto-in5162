@@ -67,7 +67,7 @@ def lista_correos(texto: str) -> tuple[list[str], str | None]:
     correos = [c.strip().lower() for c in re.split(r"[,;\s]+", texto or "") if c.strip()]
     malos = [c for c in correos if not CORREO.match(c)]
     if not correos:
-        return [], "Escribe al menos un correo."
+        return [], "Escriba al menos un correo."
     if malos:
         return [], f"No parecen correos: {', '.join(malos)}"
     return list(dict.fromkeys(correos)), None
@@ -127,7 +127,7 @@ def _probar_smtp(correo: str, clave: str, smtp) -> tuple[bool | None, str]:
         return True, ""
     except smtplib.SMTPAuthenticationError:
         return False, ("Gmail rechazó el correo o la contraseña de aplicación al iniciar sesión "
-                       f"para enviar (SMTP, {SMTP_HOST}). Revisa que la cuenta tenga verificación "
+                       f"para enviar (SMTP, {SMTP_HOST}). Revise que la cuenta tenga verificación "
                        "en dos pasos y que la contraseña sea una de aplicación "
                        "(myaccount.google.com/apppasswords), no la de siempre.")
     except (OSError, smtplib.SMTPException, socket.timeout) as e:
@@ -154,7 +154,7 @@ def _probar_imap(correo: str, clave: str, imap) -> tuple[bool | None, str]:
         return False, ("Gmail aceptó la contraseña para enviar (SMTP), pero rechazó el inicio de sesión "
                        f"para leer el buzón (IMAP, {IMAP_HOST}): {detalle}. El sistema lee por IMAP las "
                        "respuestas de los alumnos. Si el correo es de Google Workspace (por ejemplo, de "
-                       "una universidad), el administrador puede tener IMAP desactivado: usa una cuenta "
+                       "una universidad), el administrador puede tener IMAP desactivado: use una cuenta "
                        "@gmail.com.")
     except (OSError, socket.timeout) as e:
         return None, f"El servidor de lectura (IMAP, {IMAP_HOST}) cortó la conexión ({e})."
@@ -194,25 +194,25 @@ def probar_openai(clave: str, ej: Ejecutor, modelo: str = MODELO_POR_DEFECTO) ->
         return None, f"No pude conectarme a OpenAI ({cuerpo})."
     if codigo in SIN_SALDO:
         return False, ("La clave sirve, pero la cuenta de OpenAI no tiene saldo (insufficient_quota). "
-                       "Carga saldo en platform.openai.com/settings/organization/billing y presiona "
+                       "Cargue saldo en platform.openai.com/settings/organization/billing y presione "
                        "Enter para probar de nuevo; un pago recién hecho puede tardar unos minutos en "
                        "verse.")
     if estado in (401, 403) and re.search(r"scope|permission", mensaje, re.I):
-        return False, ("La clave no tiene permiso para usar los modelos (" + mensaje[:120] + "). Crea "
-                       "otra en platform.openai.com/api-keys con «Permissions» en «All» y pégala.")
+        return False, ("La clave no tiene permiso para usar los modelos (" + mensaje[:120] + "). Cree "
+                       "otra en platform.openai.com/api-keys con «Permissions» en «All» y péguela.")
     if estado == 401:
-        return False, ("OpenAI rechazó la clave (401). Se copió incompleta o se borró: crea otra en "
-                       "platform.openai.com/api-keys y pégala.")
+        return False, ("OpenAI rechazó la clave (401). Se copió incompleta o se borró: cree otra en "
+                       "platform.openai.com/api-keys y péguela.")
     if estado == 429:
-        return None, ("OpenAI respondió 429: demasiadas llamadas seguidas con esta clave. Espera un "
-                      "minuto y presiona Enter dos veces: la primera responde que no a seguir sin "
+        return None, ("OpenAI respondió 429: demasiadas llamadas seguidas con esta clave. Espere un "
+                      "minuto y presione Enter dos veces: la primera responde que no a seguir sin "
                       "comprobar y la segunda deja la misma clave, que se prueba de nuevo.")
     if estado == 404 and codigo == "model_not_found":
         return True, (f"La clave sirve, pero la cuenta no tiene el modelo {modelo}, que es el que se usa "
-                      "por defecto, así que no pude comprobar el saldo. Después de instalar, elige otro "
-                      f"modelo en {PARAMETROS} y revisa el saldo en platform.openai.com.")
+                      "por defecto, así que no pude comprobar el saldo. Después de instalar, elija otro "
+                      f"modelo en {PARAMETROS} y revise el saldo en platform.openai.com.")
     if estado == 403:
-        return False, (f"OpenAI no deja usar esta clave (403: {mensaje[:160]}). Revisa en "
+        return False, (f"OpenAI no deja usar esta clave (403: {mensaje[:160]}). Revise en "
                        "platform.openai.com que la cuenta y el proyecto de la clave estén activos.")
     return None, f"OpenAI respondió {estado}: {mensaje[:200]}"
 
@@ -298,8 +298,8 @@ def verificar_token_cf(token: str, cuenta: str, ej: Ejecutor) -> tuple[bool | No
     activo = isinstance(cuerpo, dict) and cuerpo.get("success") and \
         (cuerpo.get("result") or {}).get("status") == "active"
     if not activo:
-        return False, ("Cloudflare no reconoce el token o no está activo. Revisa que lo hayas "
-                       "copiado entero, o crea otro con el enlace.")
+        return False, ("Cloudflare no reconoce el token o no está activo. Revise que lo haya "
+                       "copiado entero, o cree otro con el enlace.")
     return True, ""
 
 
@@ -343,16 +343,16 @@ def probar_cloudflare(token: str, cuenta: str, ej: Ejecutor) -> tuple[bool | Non
             no_alcanza += 1
     if no_alcanza == len(PERMISOS_CF):
         return False, ("El token es válido pero no encuentro la cuenta "
-                       f"{cuenta}. Revisa el Account ID."), detalle
+                       f"{cuenta}. Revise el Account ID."), detalle
     if detalle["faltan"]:
         return False, ("Al token le faltan permisos: " + "; ".join(detalle["faltan"]) +
-                       ". Edítalo en My Profile → API Tokens y agrégalos (sobre esta cuenta)."), detalle
+                       ". Edítelo en My Profile → API Tokens y agréguelos (sobre esta cuenta)."), detalle
     avisos = []
     if detalle["r2"] is False:
-        avisos.append(f"R2 no está activado: actívalo en {enlace_r2(cuenta)} (plan gratuito) "
+        avisos.append(f"R2 no está activado: actívelo en {enlace_r2(cuenta)} (plan gratuito) "
                       "antes de seguir")
     if detalle["zero_trust"] is False:
-        avisos.append(f"Zero Trust no está activado: actívalo en {enlace_zero_trust(cuenta)} con el "
+        avisos.append(f"Zero Trust no está activado: actívelo en {enlace_zero_trust(cuenta)} con el "
                       "plan Free; sin él nadie podrá entrar al sitio")
     if avisos:
         return False, ". ".join(avisos) + ".", detalle
@@ -371,7 +371,7 @@ def probar_gcloud_sesion(ej: Ejecutor) -> tuple[bool | None, str]:
     cuenta = r.salida.strip().splitlines()[0] if r.ok and r.salida.strip() else ""
     if not cuenta:
         return False, ("gcloud no tiene una sesión iniciada. En Cloud Shell viene iniciada; "
-                       "si no, corre: gcloud auth login")
+                       "si no, corra: gcloud auth login")
     return True, cuenta
 
 
@@ -380,7 +380,7 @@ def probar_proyecto(proyecto: str, ej: Ejecutor) -> tuple[bool | None, str]:
     r = ej.correr(["gcloud", "projects", "describe", proyecto, "--format=value(projectNumber)"],
                   lectura=True, puede_fallar=True, simulado="000000000000")
     if not r.ok or not r.salida.strip():
-        return False, (f"No encuentro el proyecto {proyecto}, o tu cuenta no tiene acceso. Revisa "
+        return False, (f"No encuentro el proyecto {proyecto}, o su cuenta no tiene acceso. Revise "
                        "el id en console.cloud.google.com (arriba, al lado del logo).")
     r = ej.correr(["gcloud", "billing", "projects", "describe", proyecto,
                    "--format=value(billingEnabled)"], lectura=True, puede_fallar=True,
@@ -388,7 +388,7 @@ def probar_proyecto(proyecto: str, ej: Ejecutor) -> tuple[bool | None, str]:
     if r.ok and r.salida.strip() == "True":
         return True, f"El proyecto {proyecto} existe y tiene la facturación activada."
     if r.ok:
-        return False, (f"El proyecto {proyecto} no tiene la facturación activada. Actívala en "
+        return False, (f"El proyecto {proyecto} no tiene la facturación activada. Actívela en "
                        f"console.cloud.google.com/billing/linkedaccount?project={proyecto}.")
     return None, ("No pude revisar la facturación del proyecto "
                   f"({(r.error or r.salida).strip()[:200]}).")

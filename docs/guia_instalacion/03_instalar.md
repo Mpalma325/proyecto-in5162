@@ -73,7 +73,7 @@ Lo primero que muestra es:
 
 ```
 Instalación del sistema de tests y tareas para un curso nuevo.
-Si algo falla, corrígelo y corre de nuevo: retoma donde quedó.
+Si algo falla, corríjalo y corra de nuevo: retoma donde quedó.
 
 === Revisando los programas
   ✓ Python 3.12.3, Node v22.12.0, npx y gcloud
@@ -110,10 +110,10 @@ Enter deja la firma que aparece entre corchetes: «Equipo» y el código del cur
 
 El nombre y la firma no pueden llevar llaves `{ }`, y si parecen una clave o un token el instalador los rechaza: las claves se piden más adelante.
 
-### Qué quieres hacer con la plataforma
+### Qué quiere hacer con la plataforma
 
 ```
-=== Qué quieres hacer con la plataforma
+=== Qué quiere hacer con la plataforma
 ```
 
 Ninguna pregunta pide texto libre. Las de alternativas se responden con el número; debajo de cada alternativa aparece lo que hace la plataforma si la elige. Las notas, la exigencia y la hora se escriben en un campo, y si el valor no sirve el instalador dice por qué y lo pide de nuevo. En todas, Enter acepta lo que aparece entre corchetes. Solo se pregunta lo que corresponde a lo que marcó, así que no siempre son las mismas.
@@ -127,7 +127,7 @@ Ninguna pregunta pide texto libre. Las de alternativas se responden con el núme
 7. Si califica con nota: la nota mínima y la máxima (1,0 y 7,0), la exigencia (60 %, de 0 a 99) y la nota de aprobación, que parte en el punto medio entre la mínima y la máxima (4,0 con la escala de 1 a 7). Con exigencia 0 la nota sube pareja de la mínima a la máxima y no se pregunta la aprobación. Si marcó Tareas, la nota mínima y la máxima se preguntan aunque Tests no lleve nota, porque también son las de Tareas; ahí la mínima va de 1,0 a 6,9 y la máxima llega hasta 10,0.
 8. Si califica con puntaje: el puntaje máximo (10).
 9. Si llevan nota, qué números ve el alumno en el correo de su corrección: el puntaje de cada pregunta, el total y la calificación; solo el puntaje de cada pregunta; o ninguno. Con «Ningún número», la encuesta del final del correo tampoco pide uno.
-10. Con Tests, qué hace la tutoría con las dudas de los alumnos sobre su corrección: responde sola una vez al día, responde cuando usted la lance (Tests › Responder dudas), o no se usa. Si elige que responda sola, pregunta a qué hora de Chile, en punto (18:00). Sin Tests no se pregunta y la tutoría queda apagada.
+10. Con Tests o con Tareas, qué hace la tutoría con las dudas de los alumnos: responde sola una vez al día, responde cuando usted la lance, o no se usa. Con Tests atiende las dudas sobre la corrección y se lanza desde Tests › Responder dudas; si además marcó Tareas, ese mismo botón atiende las dudas sobre el feedback de las tareas. Con solo Tareas, la pregunta habla del feedback de las tareas y se lanza desde Tareas › Responder dudas. Si elige que responda sola, pregunta a qué hora de Chile, en punto (18:00).
 11. Con el experimento: en cuántos grupos se divide el curso, de 2 a 50 (2). Parten como «Grupo 1», «Grupo 2»… y en el sitio se les cambia el nombre y el número.
 
 Con las respuestas, el curso parte configurado. Qué partes del sitio se muestran, la tutoría diaria y su hora, el reparto en grupos y las notas de Tareas quedan en los parámetros del sitio. La forma de corregir, la revisión, la escala, cuántos grupos tiene un semestre nuevo, lo que muestra el correo y los textos de los correos de Tests quedan en la plantilla con que se crea cada semestre. Todo se cambia después en el sitio. Para responder de nuevo el cuestionario, corra `python3 instalar.py cuestionario` (página 5).
@@ -138,7 +138,7 @@ Con las respuestas, el curso parte configurado. Qué partes del sitio se muestra
 === El correo del curso (manda las preguntas y recibe las respuestas)
   La contraseña de aplicación se crea en https://myaccount.google.com/apppasswords
   con la sesión del correo del curso (pide la verificación en dos pasos activada).
-  Ponle de nombre «Curso ABC123» y copia las 16 letras.
+  Póngale de nombre «Curso ABC123» y copie las 16 letras.
 Correo del curso (Gmail o Google Workspace):
 Contraseña de aplicación de ese correo (las 16 letras; los espacios no importan):
 ```
@@ -174,11 +174,11 @@ También puede responder `✓ La clave sirve, pero la cuenta no tiene el modelo 
 
 ```
 === Cloudflare (el sitio, la base de datos y quién entra)
-  Abre este enlace con la sesión de Cloudflare del curso iniciada. Es el
+  Abra este enlace con la sesión de Cloudflare del curso iniciada. Es el
   formulario del token con los permisos ya marcados:
   https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=...
-  Baja hasta el final, haz clic en «Continue to summary», luego en
-  «Create Token», y copia el token (Cloudflare lo muestra una sola vez).
+  Baje hasta el final, haga clic en «Continue to summary», luego en
+  «Create Token», y copie el token (Cloudflare lo muestra una sola vez).
 Token de la API de Cloudflare:
 ```
 
@@ -215,7 +215,7 @@ Al llegar aquí, Cloud Shell puede abrir una ventana «Autorizar Cloud Shell» (
 
 ```
   El motor va en un proyecto de Google Cloud solo para este curso. Si ya
-  creaste uno, escribe su id; si no, presiona Enter y lo creo.
+  creó uno, escriba su id; si no, presione Enter y lo creo.
 Id del proyecto de Google Cloud [abc123-cursos]:
 ```
 
@@ -225,7 +225,7 @@ Presione Enter. El instalador crea el proyecto, lo vincula a la cuenta de factur
   + proyecto abc123-cursos
   + facturación: abc123-cursos quedó con la cuenta «Mi cuenta de facturación»
   + alerta de presupuesto «ABC123 motor», 1000 CLP: avisa por correo, no corta el gasto
-  Región: us-central1 (entra en la capa gratuita; para usar otra, cambia GCP_REGION en el .env antes de instalar)
+  Región: us-central1 (entra en la capa gratuita; para usar otra, cambie GCP_REGION en el .env antes de instalar)
 ```
 
 El monto de la alerta va en la moneda de la cuenta de facturación: 1000 si es CLP, 1 si es USD o EUR. Con otra moneda el instalador no la crea y lo dice; en ese caso, o si la creación falla, la instalación sigue y el aviso final recuerda crearla a mano.
@@ -279,7 +279,7 @@ Subdominio (minúsculas, números y guiones) [abc123-cursos-7f3a]:
 
 Presione Enter o escriba otro nombre.
 
-Según la documentación de Cloudflare, el permiso Workers Scripts del token alcanza para registrar el subdominio. Si aun así el instalador responde `✗ Cloudflare no lo aceptó (...). Prueba con otro.` con todos los nombres que prueba, presione Ctrl+C y créelo desde el panel: en `dash.cloudflare.com`, abre «Workers & Pages» y, en la columna derecha, la opción para elegir o cambiar el subdominio («Subdomain»). Después corra de nuevo `python3 instalar.py`: encuentra el subdominio y no vuelve a preguntar.
+Según la documentación de Cloudflare, el permiso Workers Scripts del token alcanza para registrar el subdominio. Si aun así el instalador responde `✗ Cloudflare no lo aceptó (...). Pruebe con otro.` con todos los nombres que prueba, presione Ctrl+C y créelo desde el panel: en `dash.cloudflare.com`, abra «Workers & Pages» y, en la columna derecha, la opción para elegir o cambiar el subdominio («Subdomain»). Después corra de nuevo `python3 instalar.py`: encuentra el subdominio y no vuelve a preguntar.
 
 ### Base de datos y parámetros
 
@@ -295,7 +295,7 @@ Crea las tablas del sitio y guarda los parámetros que salen del cuestionario, u
   ✓ tutoría automática apagada (se prende en Configuración › La IA › Parámetros)
   ✓ un solo grupo: todos reciben la misma pregunta
   ✓ los correos automáticos llegan a nombre de «Coordinación ABC123»
-  (si ya los habías cambiado en Configuración › La IA › Parámetros, quedan como los dejaste)
+  (si ya los había cambiado en Configuración › La IA › Parámetros, quedan como los dejó)
 ```
 
 La primera línea dice qué partes del sitio quedan a la vista; con rúbrica dice «Rúbricas por criterio» en lugar de «Afinar la pauta». Si eligió Tareas, aparecen también la nota mínima y la máxima. La tutoría automática queda apagada salvo que haya elegido que responda sola; en ese caso aparece también la hora. Si vuelve a correr el instalador, estos parámetros no cambian lo que haya cambiado en el sitio. Su lugar en el sitio es Configuración › La IA › Parámetros (la página 4 lo explica).

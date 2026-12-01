@@ -75,7 +75,7 @@ async function cuentaDelToken() {
   if (env.CLOUDFLARE_ACCOUNT_ID) return env.CLOUDFLARE_ACCOUNT_ID;
   const cuentas = await cf("GET", "/accounts");
   if (cuentas.length !== 1) {
-    throw new Error(`El token alcanza a ${cuentas.length} cuentas: pon la del curso en el .env, `
+    throw new Error(`El token alcanza a ${cuentas.length} cuentas: ponga la del curso en el .env, `
       + "CLOUDFLARE_ACCOUNT_ID=<id> (sale en `npx wrangler whoami`).");
   }
   console.log(`Cuenta de Cloudflare: ${cuentas[0].name} (${cuentas[0].id}). Para fijarla: CLOUDFLARE_ACCOUNT_ID en el .env.`);
@@ -87,7 +87,7 @@ const base = `/accounts/${cuenta}/access`;
 // El equipo de Zero Trust tiene que existir: se crea al activar Zero Trust en el panel.
 const organizacion = await cf("GET", `${base}/organizations`).catch(() => null);
 if (!organizacion?.auth_domain) {
-  throw new Error("Zero Trust no está activado en esta cuenta. Actívalo en one.dash.cloudflare.com (plan Free).");
+  throw new Error("Zero Trust no está activado en esta cuenta. Actívelo en one.dash.cloudflare.com (plan Free).");
 }
 const equipo = organizacion.auth_domain;
 console.log(`Equipo de Access: ${equipo}`);
