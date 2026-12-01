@@ -564,6 +564,41 @@ export function problemasAlumnos({ columnas, filas }) {
   ].filter(Boolean);
 }
 
+/** El grupo con que se le envía al alumno: vacío es control, como en modulos/tests/enviar.py. */
+const grupoEfectivo = (g) => String(g || "").trim().toLowerCase() || "control";
+const correoDe = (f) => String(f.Correo || "").trim().toLowerCase();
+
+/** Los correos que ya recibieron al menos un test (Enviado en notas.csv): su grupo no se cambia. */
+export function conTestEnviado(notas) {
+  return new Set(notas.filter((f) => f.Flujo === "test" && String(f.Enviado || "").trim()).map(correoDe));
+}
+
+/**
+ * Los cambios de grupo que no se permiten: los de quien ya recibió un test.
+ * Cambiarlo haría que Resultados lo cuente en el grupo nuevo también en los
+ * tests pasados, que recibió en la versión del otro. Antes del primer envío se
+ * cambia libremente. `antes`, `despues` y `notas` son filas como objetos
+ * ({ Nombre, Correo, Grupo }). Devuelve «Ana Pérez (ana@x.cl, control →
+ * tratamiento)» por cada uno. Gemela de grupos_cambiados (modulos/datos/alumnos.py).
+ */
+export function gruposCambiados(antes, despues, notas) {
+  const fijos = conTestEnviado(notas);
+  const previo = new Map(antes.filter((f) => correoDe(f)).map((f) => [correoDe(f), grupoEfectivo(f.Grupo)]));
+  const salida = [];
+  for (const f of despues) {
+    const correo = correoDe(f);
+    if (!fijos.has(correo) || !previo.has(correo)) continue;
+    const nuevo = grupoEfectivo(f.Grupo);
+    const texto = `${String(f.Nombre || "").trim() || correo} (${correo}, ${previo.get(correo)} → ${nuevo})`;
+    if (nuevo !== previo.get(correo) && !salida.includes(texto)) salida.push(texto);
+  }
+  return salida;
+}
+
+/** «No se guardó.» seguido de esto, si `gruposCambiados` encontró algo. */
+export const textoGruposCambiados = (lista) => `Ya ${lista.length === 1 ? "recibió" : "recibieron"} un test y su `
+  + `grupo no se cambia: ${enumerar(lista)}.`;
+
 // Los flujos cuyo modo prueba es una simulación: no mandan correos ni guardan
 // notas. Los demás (resumen, generar, recolectar, preparar...) quedan con
 // prueba = 1 porque nadie lo pide en falso, pero sí llaman al modelo o

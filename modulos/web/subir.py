@@ -6,6 +6,8 @@ mantiene al día los archivos y la reportería. Por eso esto solo agrega lo que
 allá no existe: un semestre nuevo, un archivo nuevo. Lo que ya está en la nube
 y es distinto acá no se toca (la copia de acá suele ser la vieja), salvo que se
 pida con --forzar; en ese caso la versión reemplazada queda en el historial.
+Ni con --forzar se sube un alumnos.csv que le cambie el grupo a quien ya
+recibió un test: es la regla de Configuración › Alumnos.
 
     python -m modulos.web.subir 2026-2 --archivos     # agrega lo que falta de 2026-2
     python -m modulos.web.subir --archivos            # todos los semestres y la plantilla
@@ -37,7 +39,8 @@ from urllib.parse import quote
 
 from modulos import config
 from modulos import semestre as _semestre
-from modulos.datos import TESTS, reportes
+from modulos.datos import TESTS, _csv, reportes
+from modulos.datos import alumnos as _alumnos
 
 # Cloudflare rechaza con 403 (error 1010) el agente por defecto de urllib.
 _AGENTE = "in5162-subir/1.0"
@@ -83,6 +86,26 @@ def _en_la_nube(semestre_id: str, token: str) -> dict[str, str]:
             for a in json.loads(_pedir("GET", f"motor/archivos/{semestre_id}", token))}
 
 
+def _grupos_cambiados(semestre_id: str, token: str, datos: bytes) -> list[str]:
+    """Los grupos que este alumnos.csv le cambiaría en la nube a quien ya recibió un test.
+
+    Es la misma regla de Configuración › Alumnos (datos.alumnos.grupos_cambiados):
+    después del primer test, el grupo de un alumno no cambia. Sin notas.csv en
+    la nube no se ha enviado nada y se puede cambiar todo.
+    """
+    def nube(ruta: str) -> bytes:
+        return _pedir("GET", f"motor/archivo/{semestre_id}/{ruta}", token)
+
+    try:
+        notas = nube("notas.csv")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return []
+        raise
+    filas = lambda b: list(_csv.lector_bytes(b))  # noqa: E731
+    return _alumnos.grupos_cambiados(filas(nube("alumnos.csv")), filas(datos), filas(notas))
+
+
 def _archivos_de(semestre_id: str) -> list:
     raiz = _semestre.raiz(semestre_id)
     return sorted(p for p in raiz.rglob("*")
@@ -126,6 +149,15 @@ def _subir_carpeta(semestre_id: str, token: str | None, nube: dict[str, str],
         if etag and not forzar:
             r["distintos"].append(ruta)
             continue
+        if ruta == "alumnos.csv" and etag and semestre_id != "_template":
+            try:
+                cambiados = _grupos_cambiados(semestre_id, token, datos)
+            except urllib.error.HTTPError as e:
+                r["fallidos"].append(f"{ruta} (no pude revisar los grupos en la nube: {e.code})")
+                continue
+            if cambiados:
+                r["fallidos"].append(f"{ruta} ({_alumnos.texto_grupos_cambiados(cambiados)})")
+                continue
         if not simular:
             try:
                 _subir_archivo(semestre_id, ruta, datos, token, etag)

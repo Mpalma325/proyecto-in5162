@@ -9,9 +9,11 @@
 // muestran; los módulos se prenden y apagan en Parámetros › Módulos activos.
 
 import {
-  api, avisoApagado, barraPestanas, caja, conDetalle, confirmar, el, fechaCorta, mostrarSegunModulos, navegacion,
-  pedirTrabajo, problemasAlumnos, resumenCsv, seguirTrabajo, tareasConocidas, textoEdicion,
+  api, avisoApagado, barraPestanas, caja, conDetalle, confirmar, conTestEnviado, el, fechaCorta, gruposCambiados,
+  mostrarSegunModulos, navegacion, pedirTrabajo, problemasAlumnos, resumenCsv, seguirTrabajo, tareasConocidas,
+  textoEdicion, textoGruposCambiados,
 } from "./comun.js";
+import { filasDe } from "./avisos.js";
 import {
   contarCambios, diffLineas, filasDelLog, huella, ordenarVersiones, textoUsos, usosPorHuella, versionesDe,
 } from "./historial-prompts.js";
@@ -166,9 +168,15 @@ async function recalcularReporteria(destino) {
  * Una grilla editable, como st.data_editor: se edita cada celda, se agregan y
  * quitan filas, y se guarda el archivo completo. Guardar sin tocar nada deja
  * el archivo igual, byte a byte (csv.js respeta su formato).
+ *
+ * `bloqueo()` dice qué celdas no se editan: { columna, correos, motivo, aviso }.
+ * La celda de esa columna en las filas cuyo Correo está en `correos` queda de
+ * solo lectura, con el `motivo` al pasar el mouse y el `aviso` sobre la tabla.
+ * Es solo la grilla: `revisar` es lo que de verdad impide guardar.
  */
-function editorCsv(ruta, { alGuardar, revisar } = {}) {
+function editorCsv(ruta, { alGuardar, revisar, bloqueo: pedirBloqueo } = {}) {
   const contenedor = el("div", {}, el("p", { class: "cargando" }, "Cargando…"));
+  let bloqueo = null;
 
   function montar(datos, desdeArchivo) {
     // Cómo estaba al cargarse: para anotar en el registro qué filas cambiaron.
@@ -188,10 +196,25 @@ function editorCsv(ruta, { alGuardar, revisar } = {}) {
       pie.textContent = `${datos.filas.length} filas · ${datos.columnas.length} columnas · ${nombre(ruta)}`;
     };
 
+    const limpia = (c) => String(c).replace(/﻿/g, "").trim();
+    const jBloqueada = bloqueo ? datos.columnas.findIndex((c) => limpia(c) === bloqueo.columna) : -1;
+    const jCorreo = datos.columnas.findIndex((c) => limpia(c) === "Correo");
+    const bloqueada = (fila, j) => j === jBloqueada && jCorreo >= 0
+      && bloqueo.correos.has(String(fila[jCorreo] ?? "").trim().toLowerCase());
+    const avisoBloqueo = el("p", { class: "nota-pie" });
+    const actualizarBloqueo = () => {
+      const n = jBloqueada < 0 ? 0 : datos.filas.filter((f) => bloqueada(f, jBloqueada)).length;
+      avisoBloqueo.textContent = n ? bloqueo.aviso(n) : "";
+      avisoBloqueo.hidden = !n;
+    };
+
     const dibujarFilas = () => {
       cuerpo.replaceChildren(...datos.filas.map((fila, i) => el("tr", {},
         el("td", { class: "num" }, i + 1),
         fila.map((valor, j) => {
+          if (bloqueada(fila, j)) {
+            return el("td", {}, el("div", { class: "celda celda-bloqueada", title: bloqueo.motivo }, valor));
+          }
           const celda = el("div", { class: "celda", contenteditable: "plaintext-only" }, valor);
           celda.addEventListener("input", () => {
             datos.filas[i][j] = celda.innerText.replace(/\n$/, "");
@@ -205,6 +228,7 @@ function editorCsv(ruta, { alGuardar, revisar } = {}) {
           onclick: () => { datos.filas.splice(i, 1); dibujarFilas(); marcarCambio(); },
         }, "×")))));
       actualizarPie();
+      actualizarBloqueo();
     };
 
     guardar.addEventListener("click", async () => {
@@ -233,6 +257,7 @@ function editorCsv(ruta, { alGuardar, revisar } = {}) {
     dibujarFilas();
     contenedor.replaceChildren(
       desdeArchivo ? caja("info", "Cargado desde tu archivo. Revísalo y guarda para aplicarlo.") : "",
+      avisoBloqueo,
       el("div", { class: "tabla-envoltura editor-envoltura" }, el("table", { class: "editor" },
         el("thead", {}, el("tr", {}, el("th", { class: "num" }, "#"),
           datos.columnas.map((c) => el("th", {}, c)), el("th", {}))),
@@ -257,6 +282,8 @@ function editorCsv(ruta, { alGuardar, revisar } = {}) {
   }
 
   (async () => {
+    // Sin poder leer lo que se bloquea, la grilla queda editable: igual lo frena `revisar` al guardar.
+    bloqueo = pedirBloqueo ? await pedirBloqueo().catch(() => null) : null;
     if (!existe(ruta)) {
       contenedor.replaceChildren(
         caja("aviso", `Archivo no encontrado: ${nombre(ruta)}`),
@@ -269,6 +296,41 @@ function editorCsv(ruta, { alGuardar, revisar } = {}) {
     montar(leerCsv(await leerTexto(ruta)), false);
   })().catch((e) => contenedor.replaceChildren(caja("aviso", `No pude leer ${nombre(ruta)}: ${e.message}`)));
   return contenedor;
+}
+
+// ---------------------------------------------------------------- el grupo de cada alumno
+
+const comoObjetos = (texto) => (texto.trim() ? filasDe(leerCsv(texto)) : []);
+
+/** Quiénes ya recibieron un test (notas.csv): su grupo queda fijo. */
+async function conTest() {
+  return conTestEnviado(existe("notas.csv") ? comoObjetos(await leerTexto("notas.csv")) : []);
+}
+
+/** En Alumnos, la columna Grupo de quien ya recibió un test es de solo lectura. Antes del primer envío, no. */
+async function bloqueoDeGrupos() {
+  return {
+    columna: "Grupo", correos: await conTest(),
+    motivo: "Ya recibió un test: su grupo no se cambia.",
+    aviso: (n) => (n === 1
+      ? "Grupo bloqueado en 1 alumno: ya recibió un test, y Resultados lo contaría en el grupo nuevo también "
+        + "en los tests pasados."
+      : `Grupo bloqueado en ${n} alumnos: ya recibieron un test, y Resultados los contaría en el grupo nuevo `
+        + "también en los tests pasados."),
+  };
+}
+
+/**
+ * Lo que impide guardar alumnos.csv: lo de problemasAlumnos y cambiar el grupo
+ * de quien ya recibió un test, comparado con lo que hay en la nube. Cubre
+ * también «Reemplazar con un CSV…», que no pasa por la grilla.
+ */
+async function revisarAlumnos(datos) {
+  const problemas = problemasAlumnos(datos);
+  if (!existe(RUTAS.alumnos)) return problemas;
+  const [antes, fijos] = await Promise.all([leerTexto(RUTAS.alumnos), existe("notas.csv") ? leerTexto("notas.csv") : ""]);
+  const cambiados = gruposCambiados(comoObjetos(antes), filasDe(datos), comoObjetos(fijos));
+  return cambiados.length ? [...problemas, textoGruposCambiados(cambiados)] : problemas;
 }
 
 /** Una tabla de solo lectura, para los CSV que escriben los scripts. */
@@ -1671,7 +1733,7 @@ function vistaSemestre() {
 const SECCIONES = [
   ["Tests", [
     ["alumnos", "Alumnos", () => [editorCsv(RUTAS.alumnos,
-      { alGuardar: recalcularReporteria, revisar: problemasAlumnos })]],
+      { alGuardar: recalcularReporteria, revisar: revisarAlumnos, bloqueo: bloqueoDeGrupos })]],
     ["preguntas", "Preguntas", vistaPreguntas],
     ["rubricas", "Rúbricas", () => vistaRubricas({ semestre, instancia: semanaPreguntas,
       alElegir: (n) => { semanaPreguntas = n; history.replaceState(null, "", `#datos/rubricas/${n}`); },

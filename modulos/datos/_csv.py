@@ -55,7 +55,12 @@ def lector(p: Path) -> csv.DictReader:
     Los encabezados se recortan: una planilla deja fácil un espacio antes o
     después del nombre de la columna, y sin esto « Correo» no sería «Correo».
     """
-    texto = _decodificar(Path(p).read_bytes())
+    return lector_bytes(Path(p).read_bytes())
+
+
+def lector_bytes(datos: bytes) -> csv.DictReader:
+    """Lo mismo que `lector`, sobre el contenido ya leído (un archivo bajado de la nube)."""
+    texto = _decodificar(datos)
     # splitlines corta también en "\r" solo (Excel para Mac antiguo).
     r = csv.DictReader(io.StringIO(texto, newline=""),
                        delimiter=separador((texto.splitlines() or [""])[0]))
