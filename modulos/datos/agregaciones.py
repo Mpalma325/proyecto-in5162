@@ -110,8 +110,9 @@ def filtrar(filas: list[dict], items=None, grupos=None, solo_roster=True) -> lis
         elegidos = {str(i) for i in items}
         salida = [f for f in salida if f["Item"] in elegidos]
     if grupos:
+        # Sin mayúsculas: en la página el grupo llega con su nombre («Azul»).
         elegidos = {str(g).lower() for g in grupos}
-        salida = [f for f in salida if f["Grupo"] in elegidos]
+        salida = [f for f in salida if str(f["Grupo"] or "").lower() in elegidos]
     return salida
 
 
@@ -191,6 +192,34 @@ def por_grupo(filas: list[dict]) -> list[dict]:
     return [{"Item": item, "Grupo": grupo, **_agregar(sub)}
             for (item, grupo), sub in sorted(
                 celdas.items(), key=lambda kv: (_orden_item(kv[0][0]), kv[0][1]))]
+
+
+def _desviacion(valores: list[float]) -> float | None:
+    """Desviación estándar muestral (n − 1); None con menos de dos valores."""
+    if len(valores) < 2:
+        return None
+    media = sum(valores) / len(valores)
+    return math.sqrt(sum((v - media) ** 2 for v in valores) / (len(valores) - 1))
+
+
+def resumen_por_grupo(filas: list[dict]) -> list[dict]:
+    """Una fila por grupo con todo el corte: cuántos alumnos tiene, cuántas
+    notas, su media y su desviación estándar, y la tasa de respuesta. Sirve
+    con cualquier número de grupos."""
+    celdas: dict[str, list] = {}
+    for f in filas:
+        celdas.setdefault(f["Grupo"] or "sin grupo", []).append(f)
+    salida = []
+    for grupo, sub in sorted(celdas.items()):
+        base = _agregar(sub)
+        notas = [f["Nota"] for f in sub if f["Nota"] is not None]
+        desviacion = _desviacion(notas)
+        salida.append({"Grupo": grupo, "Alumnos": len({f["Correo"] for f in sub}), "Evaluados": len(notas),
+                       "NotaMedia": base["NotaMedia"],
+                       "Desviacion": None if desviacion is None else round(desviacion, 2),
+                       "NotaMin": base["NotaMin"], "NotaMax": base["NotaMax"],
+                       "TasaRespuesta": base["TasaRespuesta"]})
+    return salida
 
 
 def por_alumno(filas: list[dict]) -> list[dict]:
@@ -467,7 +496,10 @@ def _mediana(valores: list[float]) -> float | None:
 
 # Lo que se puede correlacionar. "Tratamiento" vale 1 o 0, así que su
 # correlación con otra variable es la diferencia entre grupos en otra escala:
-# solo aparece si el corte tiene alumnos de los dos grupos.
+# solo aparece si el corte tiene alumnos de los dos grupos, y solo cuando los
+# grupos del corte son control y tratamiento. Con otros grupos (la lista de
+# grupos de configuracion.json) no hay variable de grupo: Resultados › Grupos
+# los compara.
 VARIABLES_ALUMNO = [
     ("NotaMedia", "Nota media"),
     ("TasaRespuesta", "Tasa de respuesta"),
@@ -489,9 +521,15 @@ def _tratamiento(grupo: str | None) -> int | None:
     return {"tratamiento": 1, "control": 0}.get((grupo or "").strip().lower())
 
 
+def _con_tratamiento(filas: list[dict]) -> bool:
+    """Si los grupos del corte son solo control y tratamiento (o uno de ellos)."""
+    return {(f["Grupo"] or "").strip().lower() for f in filas if f["Grupo"]} <= {"control", "tratamiento"}
+
+
 def variables_por_respuesta(filas: list[dict]) -> list[dict]:
     """Una fila por respuesta, con lo que se puede medir de ella."""
     salida = []
+    dos = _con_tratamiento(filas)
     for f in filas:
         if not f["Respondio"]:
             continue
@@ -501,7 +539,7 @@ def variables_por_respuesta(filas: list[dict]) -> list[dict]:
             "Originalidad": nivel_originalidad(f.get("Originalidad")),
             "Palabras": palabras(f.get("Respuesta")),
             "Horas": horas_en_responder(f.get("FechaEnvio"), f.get("FechaRespuesta")),
-            "Tratamiento": _tratamiento(f["Grupo"]),
+            "Tratamiento": _tratamiento(f["Grupo"]) if dos else None,
         })
     return salida
 
@@ -524,6 +562,7 @@ def variables_por_alumno(filas: list[dict]) -> list[dict]:
         return round(sum(v) / len(v), 2) if v else None
 
     salida = []
+    dos = _con_tratamiento(filas)
     for correo, sub in gente.items():
         suyas = respuestas.get(correo, [])
         horas = _mediana([r["Horas"] for r in suyas if r["Horas"] is not None])
@@ -534,7 +573,7 @@ def variables_por_alumno(filas: list[dict]) -> list[dict]:
             "OriginalidadMedia": media(r["Originalidad"] for r in suyas),
             "Palabras": media(r["Palabras"] for r in suyas),
             "Horas": None if horas is None else round(horas, 1),
-            "Tratamiento": _tratamiento(sub[0]["Grupo"]),
+            "Tratamiento": _tratamiento(sub[0]["Grupo"]) if dos else None,
         })
     salida.sort(key=lambda f: (f["Nombre"].lower(), f["Correo"]))
     return salida

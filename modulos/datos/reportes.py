@@ -51,6 +51,7 @@ from .agregaciones import (  # noqa: F401  (se reexportan)
     por_revisar,
     por_grupo,
     por_item,
+    resumen_por_grupo,
     resumen,
     sin_responder,
     variables_por_alumno,

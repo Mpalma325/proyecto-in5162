@@ -289,4 +289,38 @@ with semestre_desechable(sid="_tmp_grupos_antes") as (sid, tmp):
     check("el reparto de siempre: mitad y mitad, con tratamiento uno más si son impares",
           sorted(f["Grupo"] for f in filas) == ["control"] * 2 + ["tratamiento"] * 3)
 
+# ---------------------------------------------------- 8. resultados por grupo
+titulo("8. Resultados: el resumen por grupo y las correlaciones")
+from modulos.datos import agregaciones as G  # noqa: E402
+
+
+def casilla(correo, grupo, item, nota, respondio=True):
+    return {"Correo": correo, "Nombre": correo, "Grupo": grupo, "EnRoster": True, "Item": item, "Enviado": True,
+            "EnvioRegistrado": True, "Respondio": respondio, "Nota": nota, "Originalidad": "media",
+            "Respuesta": "una respuesta de varias palabras", "FechaEnvio": "", "FechaRespuesta": ""}
+
+
+filas = [casilla("a@x", "Azul", "1", 6.0), casilla("a@x", "Azul", "2", 5.0), casilla("b@x", "Azul", "1", 7.0),
+         casilla("c@x", "Rojo", "1", 4.0), casilla("c@x", "Rojo", "2", None, respondio=False),
+         casilla("d@x", "Verde", "1", 5.5)]
+resumen = {f["Grupo"]: f for f in G.resumen_por_grupo(filas)}
+check("una fila por grupo: alumnos, notas, media y desviación estándar",
+      (resumen["Azul"]["Alumnos"], resumen["Azul"]["Evaluados"], resumen["Azul"]["NotaMedia"],
+       resumen["Azul"]["Desviacion"]) == (2, 3, 6.0, 1.0), resumen["Azul"])
+check("con una sola nota no hay desviación; la tasa de respuesta, como en por_grupo",
+      resumen["Verde"]["Desviacion"] is None and resumen["Rojo"]["TasaRespuesta"] == 50.0, resumen)
+check("el filtro de grupos no distingue mayúsculas (en la página llega el nombre)",
+      len(G.filtrar(filas, grupos=["azul"])) == 3 and len(G.filtrar(filas, grupos=["Rojo"])) == 2)
+check("con N grupos no hay variable Tratamiento en las correlaciones",
+      all(p["Tratamiento"] is None for p in G.variables_por_alumno(filas))
+      and "Tratamiento" not in [v["Campo"] for v in G.correlaciones_por_alumno(filas)["Variables"]])
+dos = [casilla("a@x", "control", "1", 5.0), casilla("b@x", "tratamiento", "1", 6.0),
+       casilla("c@x", "control", "1", 4.0), casilla("d@x", "tratamiento", "1", 6.5)]
+check("con control y tratamiento, Tratamiento vale 0 o 1 como siempre",
+      sorted(p["Tratamiento"] for p in G.variables_por_alumno(dos)) == [0, 0, 1, 1]
+      and "Tratamiento" in [v["Campo"] for v in G.correlaciones_por_alumno(dos)["Variables"]])
+tres = dos + [casilla("e@x", "Otro", "1", 5.0)]
+check("y si en el corte hay otro grupo además de esos dos, no",
+      all(p["Tratamiento"] is None for p in G.variables_por_respuesta(tres)))
+
 sys.exit(resultado())
