@@ -732,11 +732,17 @@ check("generar rúbricas: la instancia y, sin pedir lo contrario, en prueba",
 check("con pregunta y forzar, de verdad",
       rub({"instancia": 3, "pregunta": 2, "forzar": True, "prueba": False})
       == ["-m", "modulos.tests.rubrica", "3", "--pregunta", "2", "--forzar"])
-try:
-    rub({"instancia": 3, "pregunta": 4})
-    check("una pregunta fuera de 1 a 3 se rechaza", False)
-except ValueError:
-    check("una pregunta fuera de 1 a 3 se rechaza", True)
+# Hasta 9 preguntas por test (configuracion.preguntas_por_test); cuántas usa el
+# semestre lo mira modulos.tests.rubrica, no el motor.
+check("una pregunta de 4 a 9 se acepta (el semestre puede tener hasta 9)",
+      rub({"instancia": 3, "pregunta": 9, "prueba": False})
+      == ["-m", "modulos.tests.rubrica", "3", "--pregunta", "9"])
+for malo in (0, 10, -1):
+    try:
+        rub({"instancia": 3, "pregunta": malo})
+        check(f"una pregunta fuera de 1 a 9 se rechaza: {malo!r}", False)
+    except ValueError:
+        check(f"una pregunta fuera de 1 a 9 se rechaza: {malo!r}", True)
 check("con grupo, solo la versión de ese grupo",
       rub({"instancia": 3, "pregunta": 1, "grupo": "Tratamiento", "prueba": False})
       == ["-m", "modulos.tests.rubrica", "3", "--pregunta", "1", "--grupo", "Tratamiento"])
