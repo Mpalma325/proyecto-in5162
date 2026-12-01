@@ -17,7 +17,7 @@ Los parámetros valen para todos los semestres. Conviene fijarlos antes del prim
 1. Abra «Configuración». Sin semestres, la página muestra «Todavía no hay ningún semestre: crea el primero.» y la sección «Nuevo semestre…» abierta.
 2. En «Identificador (ej. 2027-1)» escriba el semestre, por ejemplo `2027-1`. Admite letras, números, punto y guion.
 3. Haga clic en «Crear y activar». El sitio copia la plantilla y deja ese semestre activo para todo el equipo.
-4. Arriba aparece «Semestre activo» con `2027-1` y dos avisos: «⚠ falta la lista de alumnos» y «⚠ faltan las preguntas». Las dos secciones siguientes los resuelven.
+4. Arriba aparece «Semestre activo» con `2027-1` y el aviso «⚠ falta la lista de alumnos», que se resuelve en la sección siguiente. Las preguntas no tienen aviso: el semestre nuevo trae un `preguntas.csv` vacío, solo con los nombres de las columnas.
 
 Para probar el sistema sin tocar el semestre real, puede crear antes un semestre `prueba` con una lista de alumnos que tenga solo su correo, hacer en él las secciones 4.3 a 4.8, y después crear `2027-1` con «Nuevo semestre…» (como ya hay un semestre activo, el sitio pide confirmar el cambio). Cada semestre es independiente; el que está activo es el que usan los envíos.
 
@@ -65,9 +65,9 @@ Use una de estas dos vías:
 
 ### Subirlo
 
-1. En «Configuración», abra la pestaña «Preguntas». Sin archivo, dice «Este semestre todavía no tiene preguntas.csv. Súbelo desde «Tabla completa».»
-2. Haga clic en «Tabla completa». Aparece «Archivo no encontrado: preguntas.csv» y el botón «Subir preguntas.csv».
-3. Haga clic en «Subir preguntas.csv», elija el archivo de ejemplo y haga clic en «Guardar cambios».
+1. En «Configuración», abra la pestaña «Preguntas». En un semestre nuevo dice «Todavía no hay instancias. Crea la primera con «+ Nueva instancia».»
+2. Haga clic en «Tabla completa». Aparece la tabla vacía, solo con los nombres de las columnas, y el botón «Reemplazar con un CSV…».
+3. Haga clic en «Reemplazar con un CSV…», elija el archivo de ejemplo y haga clic en «Guardar cambios».
 
 ### Editar cada semana
 
