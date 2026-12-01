@@ -155,7 +155,46 @@ export function navegacion() {
     el("a", { href: "/cdn-cgi/access/logout", class: "salir" }, "Cerrar sesión"));
   modulosActivos().then((activos) => mostrarSegunModulos(activos, nav));
   centrarSeleccion(nav);
+  botonPrincipio();
   return nav;
+}
+
+/**
+ * «Ir al principio»: aparece abajo a la derecha cuando la página bajó más de
+ * una pantalla y media, y lleva al título. Si hay una barra de guardar pegada
+ * abajo, se ubica sobre ella para no taparla. Uno por página.
+ */
+function botonPrincipio() {
+  if (typeof document === "undefined" || document.getElementById("ir-al-principio")) return;
+  const b = el("button", { id: "ir-al-principio", class: "ir-al-principio", type: "button",
+    title: "Ir al principio de la página", "aria-label": "Ir al principio de la página" }, "↑ Ir al principio");
+  b.hidden = true;
+  b.addEventListener("click", () => {
+    const sinMovimiento = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: sinMovimiento ? "auto" : "smooth" });
+    // El foco va al título, para seguir con el teclado desde arriba.
+    const titulo = document.querySelector("h1");
+    if (titulo) {
+      titulo.tabIndex = -1;
+      titulo.focus({ preventScroll: true });
+    }
+  });
+  let pendiente = false;
+  const revisar = () => {
+    pendiente = false;
+    b.hidden = window.scrollY < window.innerHeight * 1.5;
+    const barra = [...document.querySelectorAll(".barra-guardar")]
+      .some((x) => x.offsetParent && x.getBoundingClientRect().bottom >= window.innerHeight - 2);
+    b.classList.toggle("sobre-barra", barra);
+  };
+  // Con un temporizador y no con requestAnimationFrame, que no corre si la
+  // pestaña no se está dibujando: el botón quedaría a la vista arriba.
+  const pedirRevision = () => {
+    if (!pendiente) { pendiente = true; setTimeout(revisar, 100); }
+  };
+  window.addEventListener("scroll", pedirRevision, { passive: true });
+  window.addEventListener("resize", pedirRevision);
+  document.body.append(b);
 }
 
 /** Oculta, dentro de `raiz`, lo marcado con data-modulo cuyo módulo está apagado. */

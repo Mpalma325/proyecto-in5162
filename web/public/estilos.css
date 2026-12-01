@@ -26,6 +26,16 @@ h1 { font-size: 26px; margin: 0 0 16px; }
 h4 { font-size: 16px; margin: 20px 0 8px; }
 .tenue, .nota-pie { color: var(--tenue); font-size: 13px; }
 .marca-tardia { color: var(--aviso); font-weight: 600; }
+/* «Ir al principio» (comun.js): sobre la barra de guardar y bajo el panel lateral. */
+.ir-al-principio {
+  position: fixed; right: 16px; bottom: 16px; z-index: 5; cursor: pointer;
+  font: inherit; font-size: 13px; padding: 8px 14px; border-radius: 999px;
+  background: var(--caja); color: var(--acento); border: 1px solid var(--linea);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+}
+.ir-al-principio:hover { border-color: var(--acento); }
+.ir-al-principio.sobre-barra { bottom: 76px; }
+h1[tabindex="-1"]:focus { outline: none; }
 .marca-ajuste { color: var(--aviso); font-weight: 600; }
 .nota-pie { margin: 6px 0; }
 
