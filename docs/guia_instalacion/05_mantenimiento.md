@@ -185,4 +185,4 @@ No toca la cuenta de facturación, el equipo de Zero Trust (que pueden usar otro
 
 Si algo no se pudo borrar, el comando lo dice. Córralo de nuevo: lo que ya no existe se salta.
 
-Para ver qué haría sin borrar nada: `python3 instalar.py desmontar --simular`.
+Para ver qué existe del curso sin borrar nada, use `python3 instalar.py estado` (sección 5.4).
