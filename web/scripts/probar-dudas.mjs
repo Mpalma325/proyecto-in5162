@@ -102,6 +102,31 @@ const casos = [
   ["un log vacío o sin columnas no tiene dudas", listaDeDudas("").length === 0 && listaDeDudas("a,b\n1,2\n").length === 0],
 ];
 
+// Las respuestas tardías de la ficha (public/llegadas.js): la misma marca que
+// lee datos.log.es_tardia ("tardia; atraso_min=N" en el Detalle de la respuesta).
+const { tardiasDelLog, textoTardia } = await import(new URL("../public/llegadas.js", import.meta.url));
+const LOG_TARDIAS = [
+  COLS.join(","),
+  fila({ Flujo: "test", Item: "4", Correo: "Ana@X.cl", Evento: "respuesta", Detalle: "tardia; atraso_min=95" }),
+  fila({ Flujo: "test", Item: "5", Correo: "ana@x.cl", Evento: "respuesta", Detalle: "tardia" }),
+  fila({ Flujo: "test", Item: "6", Correo: "ana@x.cl", Evento: "respuesta", Detalle: "duplicado" }),
+  fila({ Flujo: "test", Item: "7", Correo: "ana@x.cl", Evento: "respuesta", Detalle: "no tardia aun" }),
+  fila({ Flujo: "tarea", Item: "T1", Correo: "ana@x.cl", Evento: "respuesta", Detalle: "tardia; atraso_min=5" }),
+  fila({ Flujo: "test", Item: "4", Correo: "beto@x.cl", Evento: "evaluacion", Detalle: "tardia; atraso_min=5" }),
+].join("\n");
+const tardias = tardiasDelLog(LOG_TARDIAS);
+casos.push(
+  ["tardías: la de 95 minutos, con el correo en minúsculas", tardias.get("ana@x.cl|4") === 95, [...tardias]],
+  ["tardías: sin atraso_min queda sin minutos", tardias.has("ana@x.cl|5") && tardias.get("ana@x.cl|5") === null],
+  ["tardías: ni duplicados, ni «tardia» dentro de otra frase, ni Tareas, ni otros eventos", tardias.size === 2,
+    [...tardias]],
+  ["tardías: un log vacío no tiene", tardiasDelLog("").size === 0 && tardiasDelLog("a,b\n1,2\n").size === 0],
+  ["tardías: el texto en minutos, horas y días", textoTardia(95) === "llegó 1 h 35 min después del cierre"
+    && textoTardia(40) === "llegó 40 min después del cierre" && textoTardia(120) === "llegó 2 h después del cierre"
+    && textoTardia(3 * 24 * 60) === "llegó 3 días después del cierre" && textoTardia(null) === "llegó después del cierre",
+    [textoTardia(95), textoTardia(40), textoTardia(120), textoTardia(3 * 24 * 60), textoTardia(null)]],
+);
+
 let fallas = 0;
 for (const [nombre, ok, extra] of casos) {
   if (!ok) fallas++;

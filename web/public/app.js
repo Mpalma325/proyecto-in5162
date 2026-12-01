@@ -21,6 +21,7 @@ import {
 import { listaDeAjustes } from "./ajustes.js";
 import { descargar, exportarCsv, leerCsv } from "./csv.js";
 import { dudasDe, ESPERA, listaDeDudas, RESPONDIDA, textoFicha } from "./dudas.js";
+import { tardiasDelLog, textoTardia } from "./llegadas.js";
 import {
   ARCHIVO as ARCHIVO_ESCALA, dominioNotas as dominioEscala, leerEscala, limitesAjuste, POR_DEFECTO, problemaNota,
   texto as textoNota,
@@ -1172,6 +1173,7 @@ function fichaAlumno(correo) {
   const grupo = grupoEfectivo(f.Grupo, estado.listaGrupos).clave;
   // Sus dudas de cada instancia, cuando llega el log: un lugar por instancia.
   const lugaresDudas = [];
+  const lugaresTardias = [];
   for (const c of f.Casillas) {
     const nodoDudas = el("div", { class: "dudas-instancia" });
     lugaresDudas.push([nodoDudas, c.Item]);
@@ -1182,6 +1184,9 @@ function fichaAlumno(correo) {
     const enunciados = semana ? semana.preguntas.map((p) => ladoDe(p, grupo).texto).filter((x) => x.trim()) : [];
     // Las que abrió el docente siguen abiertas al redibujar (cambio de tema, girar el celular).
     const abiertas = estado.semanasAbiertas.get(correo);
+    // Si llegó después del cierre, se agrega al título cuando llega el log.
+    const titulo = el("summary", {}, `${rotuloItem(c.Item)} — ${est}`);
+    lugaresTardias.push([titulo, c.Item]);
     partes.push(el("details", {
       open: abiertas ? abiertas.has(String(c.Item)) : Boolean(elegidas && elegidas.has(c.Item)),
       ontoggle: (e) => {
@@ -1192,7 +1197,7 @@ function fichaAlumno(correo) {
       },
       "data-item": c.Item,
     },
-      el("summary", {}, `${rotuloItem(c.Item)} — ${est}`),
+      titulo,
       el("div", { class: "contenido" },
       enunciados.length
         ? [el("p", {}, el("strong", {}, "Lo que se le preguntó")),
@@ -1216,6 +1221,15 @@ function fichaAlumno(correo) {
         nodo.replaceChildren(el("p", {}, el("strong", {}, suyas.length === 1 ? "Su duda sobre esta corrección"
           : `Sus ${suyas.length} dudas sobre esta corrección`)), ...suyas.map((d) => tarjetaDuda(d, { enFicha: true })));
       }
+    }
+  }).catch(() => {});
+  // Las respuestas que llegaron después del cierre y se corrigieron aparte (llegadas.js).
+  logDelSemestre(estado.semestre).then((texto) => {
+    const tardias = tardiasDelLog(texto);
+    const suyo = String(correo).trim().toLowerCase();
+    for (const [nodo, item] of lugaresTardias) {
+      const clave = `${suyo}|${item}`;
+      if (tardias.has(clave)) nodo.append(el("span", { class: "marca-tardia" }, ` · ${textoTardia(tardias.get(clave))}`));
     }
   }).catch(() => {});
   return partes;
