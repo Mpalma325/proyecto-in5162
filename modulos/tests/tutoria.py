@@ -29,6 +29,7 @@ from collections import Counter
 
 from modulos import datos as _datos
 from modulos import ia
+from modulos import rebotes as _rebotes
 from modulos.datos import esquema as _esquema
 from modulos.mail import buscar_no_leidos, enviar_correo, marcar_leidos
 
@@ -225,6 +226,9 @@ def _atender(corr: dict, origen: dict, flujo: str, gente: dict, dry_run: bool,
 
 def main(semana: int | None = None, dry_run: bool = False) -> None:
     _anunciar_semestre()
+    # El sitio corre la tutoría todos los días: de paso se revisa si rebotó
+    # algún correo, para el aviso de Inicio. No marca nada en el buzón.
+    _rebotes.revisar("tests")
 
     pendientes = _pendientes()
     de_tests = [(c, o) for c, o in pendientes[TESTS]

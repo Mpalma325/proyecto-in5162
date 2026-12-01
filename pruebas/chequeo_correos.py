@@ -294,13 +294,46 @@ with semestre_desechable(base="_template", sid="_tmp_chequeo_correos") as (sid, 
     impreso = io.StringIO()
     with redirect_stdout(impreso):
         chequeo.imprimir(informe)
-    check("también en la pantalla", "Correo repetido en alumnos.csv, cuenta una vez (vale la última fila): nina@x.cl"
+    check("también en la pantalla", "nina@x.cl está repetido en la lista de alumnos: cuenta una vez, con la última fila."
           in impreso.getvalue(), impreso.getvalue()[:400])
     salida = io.StringIO()
     with patch.object(generar, "generar_preguntas", side_effect=_preguntas), redirect_stdout(salida):
         generar.main("T9", [carpeta / "T9-Pedro.html"], interactivo=False)
     check("generar también lo avisa, y cuenta los alumnos sin repetir",
-          "Correo repetido en alumnos.csv" in salida.getvalue() and "| 2 alumnos en CSV |" in salida.getvalue(),
+          "⚠ Ojo: nina@x.cl está repetido" in salida.getvalue() and "| 2 alumnos en CSV |" in salida.getvalue(),
           salida.getvalue()[:400])
+    check("el correo repetido sale como «Ojo» en el chequeo",
+          "⚠ Ojo: nina@x.cl está repetido" in impreso.getvalue(), impreso.getvalue()[:400])
+
+    titulo("9. un alumno con dos correos en una tarea: se avisa, no se bloquea")
+    # Pedro tiene su entrega, que calza con la lista (pedro@x.cl), y en
+    # feedback_T9.csv quedó una fila suya de otra entrega con otra dirección.
+    storage.escribir_csv("T9", [
+        {"tarea": "T9", "grupo_archivo": "T9-Pedro.html", "alumno_nombre": "Pedro Ulloa Vera",
+         "alumno_correo": "pedro@x.cl", "pregunta_tarea": "P1", "pregunta": "¿Por qué lm()?"},
+        {"tarea": "T9", "grupo_archivo": "T9-Viejo.html", "alumno_nombre": "pedro ulloa VERA",
+         "alumno_correo": "pedro.ulloa@otro.cl", "pregunta_tarea": "P2", "pregunta": "¿Y el error?"}])
+    informe = chequeo.revisar("T9")
+    check("el chequeo lo encuentra, con sus dos correos y las dos entregas",
+          informe["dos_correos"] == [{"nombre": "Pedro Ulloa Vera", "correos": ["pedro.ulloa@otro.cl", "pedro@x.cl"],
+                                      "archivos": ["T9-Pedro.html", "T9-Viejo.html"]}], informe["dos_correos"])
+    check("y no bloquea su entrega: sigue con su correo",
+          [(g["archivo"], g["bloqueo"], [i["correo"] for i in g["integrantes"]]) for g in informe["grupos"]]
+          == [("T9-Pedro.html", [], ["pedro@x.cl"])], informe["grupos"])
+    impreso = io.StringIO()
+    with redirect_stdout(impreso):
+        chequeo.imprimir(informe)
+    check("en la pantalla, como «Ojo»",
+          "⚠ Ojo: En T9, Pedro Ulloa Vera tiene dos correos: pedro.ulloa@otro.cl y pedro@x.cl "
+          "(T9-Pedro.html y T9-Viejo.html)." in impreso.getvalue(), impreso.getvalue()[:600])
+    storage.escribir_csv("T9", [])
+    check("sin la fila vieja no hay aviso", chequeo.revisar("T9")["dos_correos"] == [])
+    check("dos_correos junta por nombre sin tildes ni mayúsculas, y no cuenta filas sin correo",
+          alumnos_tareas.dos_correos([{"nombre": "José Peña", "correo": "a@x.cl", "archivo": "G1.html"},
+                                      {"nombre": "jose pena", "correo": "B@x.cl ", "archivo": "G2.html"},
+                                      {"nombre": "José Peña", "correo": "", "archivo": "G3.html"},
+                                      {"nombre": "Otra Persona", "correo": "o@x.cl", "archivo": "G1.html"},
+                                      {"nombre": "Otra Persona", "correo": "o@x.cl", "archivo": "G4.html"}])
+          == [{"nombre": "José Peña", "correos": ["a@x.cl", "b@x.cl"], "archivos": ["G1.html", "G2.html"]}])
 
 sys.exit(resultado())

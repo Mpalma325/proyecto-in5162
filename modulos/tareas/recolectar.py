@@ -28,6 +28,7 @@ import sys
 from datetime import datetime
 
 from modulos import datos as _datos
+from modulos import rebotes as _rebotes
 from modulos.datos import candidatos as _candidatos
 from modulos.mail.limpieza import es_solo_eco
 
@@ -131,6 +132,9 @@ def _anotar(tarea: str, fila: dict, avisos: list[str]) -> None:
 
 def main(tarea: str, solo: set[str] | None = None) -> None:
     """`solo`: si se pasa, busca solo las respuestas de esos correos."""
+    # Un correo que rebotó no es una respuesta (lectura.py lo salta): queda para
+    # el aviso de Inicio (modulos/rebotes.py).
+    _rebotes.revisar("tareas")
     filas = storage.leer_csv(tarea)
     if not filas:
         print(f"No hay CSV para tarea {tarea}.")

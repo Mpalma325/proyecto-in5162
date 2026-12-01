@@ -1,13 +1,17 @@
 // Inicio: en qué va el curso, qué requiere atención y cuánto se ha gastado en
 // la API. Los gráficos y las tablas del semestre están en Resultados. Lo de un
 // módulo apagado (modulos.js) no aparece: sin Tests, ni la instancia en curso
-// ni sus avisos.
+// ni sus avisos. Los avisos sobre los correos de los alumnos (rebotes y
+// repetidos) salen de avisos.js.
 
 import {
   api, caja, chipSemestre, el, fallidosSinResolver, fechaCorta, historialTrabajos, modulosActivos, navegacion,
   nombreFlujo, normalizar, preciosApi, seguirTrabajo, sobreQue,
 } from "./comun.js";
 import { flechasCiclo, leerCiclo, textoSinPaso } from "./ciclo.js";
+import {
+  correosRepetidos, filasDe, rebotesVigentes, textoDosCorreos, textoRepetidos, ultimoChequeo,
+} from "./avisos.js";
 import { AUTO } from "./configuracion.js";
 import { leerCsv } from "./csv.js";
 import { formatoUsd, leerConsumo, notaMezcla, sumarConsumo } from "./consumo.js";
@@ -48,13 +52,50 @@ export function textoModoInicio(modo) {
 
 // ---------------------------------------------------------------- requiere atención
 
+const enlaceAlumnos = (texto = "Alumnos") => el("a", { href: "/datos#datos/alumnos" }, texto);
+const ojo = (...texto) => el("li", { class: "ojo" }, el("strong", {}, "Ojo:"), " ", ...texto);
+
+/**
+ * Los avisos sobre los correos de los alumnos, como ítems de la lista: los que
+ * rebotan, los repetidos en alumnos.csv y, en el último chequeo de Tareas, un
+ * alumno con dos correos. Nada de esto bloquea: hay casos válidos.
+ */
+async function avisosAlumnos(semestre, activos) {
+  const base = `/api/archivo/${encodeURIComponent(semestre)}/`;
+  const leer = (ruta) => fetch(base + ruta, { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+  const json = (texto) => { try { return JSON.parse(texto); } catch { return null; } };
+  const conTareas = seMuestra(activos, "tareas");
+  const [textoAlumnos, rebotesTests, rebotesTareas, cache] = await Promise.all([
+    leer("alumnos.csv"), leer("tests_semanales/cache/rebotes.json"), leer("tareas/cache/rebotes.json"),
+    conTareas ? api(`/api/archivos/${encodeURIComponent(semestre)}?prefijo=tareas/cache/`).catch(() => []) : [],
+  ]);
+  const alumnos = textoAlumnos.trim() ? filasDe(leerCsv(textoAlumnos)) : [];
+  const items = [];
+  // Los dos flujos leen el mismo buzón: un rebote puede estar en los dos archivos.
+  const rebotes = rebotesVigentes([...(json(rebotesTests)?.rebotes || []), ...(json(rebotesTareas)?.rebotes || [])],
+    alumnos);
+  for (const r of rebotes) {
+    const detalle = [r.asunto && `«${r.asunto}»`, r.fecha && fechaCorta(new Date(r.fecha)), r.motivo].filter(Boolean);
+    items.push(el("li", { title: detalle.join(" · ") || null },
+      `El correo de ${r.nombre} (${r.correo}) rebota: corrígelo en `, enlaceAlumnos(), "."));
+  }
+  const repetidos = correosRepetidos(alumnos);
+  if (repetidos.length) items.push(ojo(textoRepetidos(repetidos), " ", enlaceAlumnos("Ver")));
+  const chequeo = ultimoChequeo(cache);
+  const informe = chequeo ? json(await leer(chequeo.ruta)) : null;
+  for (const d of informe?.dos_correos || []) {
+    items.push(ojo(textoDosCorreos(chequeo.tarea, d), " ", el("a", { href: "/tareas#generar" }, "Revisar")));
+  }
+  return items;
+}
+
 /**
  * Lo que alguien del equipo tiene que resolver, cada cosa con su enlace. Sin
  * Tests no hay ciclo (`c` es null), y los trabajos fallidos de un módulo
- * apagado no se cuentan.
+ * apagado no se cuentan. `deAlumnos` son los avisos de avisosAlumnos, que van primero.
  */
-function atencion(c, trabajos, consumo, precios, activos) {
-  const items = [];
+function atencion(c, trabajos, consumo, precios, activos, deAlumnos = []) {
+  const items = [...deAlumnos];
   const sinNota = c ? c.sinNota() : 0;
   if (sinNota) {
     items.push(el("li", {}, `${sinNota} ${sinNota === 1 ? "respuesta" : "respuestas"} sin nota. `,
@@ -217,18 +258,19 @@ async function iniciar() {
     const activos = await modulosActivos();
     // La instancia en curso y el buscador de alumnos son de Tests (Resultados lee sus notas).
     const conTests = seMuestra(activos, "tests");
-    const [c, trabajos, consumo, precios] = await Promise.all([
+    const [c, trabajos, consumo, precios, deAlumnos] = await Promise.all([
       conTests ? leerCiclo(semestre).catch(() => false) : null,
       api(`/api/trabajos?semestre=${encodeURIComponent(semestre)}`).catch(() => []),
       api(`/api/consumo/${encodeURIComponent(semestre)}`).catch(() => []),
       preciosApi(),
+      avisosAlumnos(semestre, activos).catch(() => []),
     ]);
     app.replaceChildren(...[
       el("div", { class: "cabeza-operacion cabeza-inicio" }, chipSemestre(semestre),
         conTests ? buscadorAlumno(semestre) : null),
       c ? tarjetaSemana(c)
         : c === false ? caja("aviso", "No pude leer en qué va el curso (notas.csv).") : null,
-      c === false ? null : atencion(c, trabajos, consumo, precios, activos),
+      c === false ? null : atencion(c, trabajos, consumo, precios, activos, deAlumnos),
       gasto(consumo, precios),
       historial.nodo,
       detalleTrabajo,

@@ -17,6 +17,7 @@ import {
   horaCorta, navegacion, parametrosSitio, pedirTrabajo, respuestaLegible, seguirTrabajo, tareasConocidas,
   textoProgramado, conDetalle,
 } from "./comun.js";
+import { textoDosCorreos, textoRepetidos } from "./avisos.js";
 import { descargar, escribirCsv, leerCsv } from "./csv.js";
 import { leerModulos, seMuestra } from "./modulos.js";
 import { csvDePuntajes, ESTADOS, puntajesDeTarea } from "./puntajes.js";
@@ -389,6 +390,8 @@ function selectorTarea() {
 
 const kpi = (etiqueta, valor) => el("div", { class: "kpi" },
   el("div", { class: "etiqueta" }, etiqueta), el("div", { class: "valor" }, valor));
+/** Un aviso importante, que también sale en Inicio. */
+const cajaOjo = (texto) => el("div", { class: "aviso ojo-aviso" }, el("strong", {}, "Ojo:"), " ", texto);
 
 /**
  * La lista de alumnos, [nombre, correo] por nombre, para elegir a mano un
@@ -574,8 +577,9 @@ function dibujarChequeo(informe, destino, cuando, roster = []) {
     lineaContexto(informe.contexto),
     informe.desempacados?.length ? caja("info", `Se abrieron los .rar: ${informe.desempacados.join(", ")}.`) : null,
     ...(informe.rar_omitidos || []).map((o) => caja("aviso", o)),
-    informe.repetidos_en_lista?.length ? caja("aviso", "Repetido en la lista de alumnos (vale la última fila): "
-      + `${informe.repetidos_en_lista.join(", ")}.`) : null,
+    // Lo que puede mandarle dos correos a un alumno, o contarlo mal. No bloquea: hay casos válidos.
+    informe.repetidos_en_lista?.length ? cajaOjo(textoRepetidos(informe.repetidos_en_lista)) : null,
+    ...(informe.dos_correos || []).map((d) => cajaOjo(textoDosCorreos(informe.tarea || tarea, d))),
     el("div", { class: "kpis", style: "grid-template-columns: repeat(3, 1fr)" },
       kpi("Preguntas que se generarían", aGenerar), kpi("Sin correo, a resolver", sinCorreo),
       kpi("Grupos que se saltarían", grupos.length - activos.length)),

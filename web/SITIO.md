@@ -84,6 +84,30 @@ su etag, releído justo antes para no pisar lo que otro asignó. Lo asignado
 entra en la evaluación siguiente. `scripts/probar-fuera.mjs` prueba el panel, y
 `pruebas/respuestas_fuera.py` el recorrido completo con un buzón falso.
 
+## Avisos sobre los alumnos en Inicio
+
+«Requiere atención» parte con lo que sale de los correos de los alumnos
+(`public/avisos.js`, que `inicio.js` llama en `avisosAlumnos`):
+
+- Un correo que rebota: «El correo de Ana Pérez (ana@x.cl) rebota: corrígelo
+  en Alumnos». Lo leen de `tests_semanales/cache/rebotes.json` y
+  `tareas/cache/rebotes.json`, que deja `modulos/rebotes.py` cuando corren
+  «Revisar el buzón», la respuesta a dudas de Tests y la recolección de
+  Tareas. Se filtra con alumnos.csv al dibujar (`rebotesVigentes`): al
+  corregir la dirección, el aviso se va.
+- «Ojo:» con un correo repetido en alumnos.csv, y con un alumno que en la
+  última tarea revisada (el `tareas/cache/chequeo_T<n>.json` más nuevo) quedó
+  con dos correos. El chequeo de Tareas muestra los mismos textos.
+
+Ninguno bloquea nada. En Configuración › Alumnos, la columna Grupo de quien
+ya recibió un test (Enviado en notas.csv) queda bloqueada, con el motivo a la
+vista, y guardar un cambio de grupo así se rechaza (`gruposCambiados` en
+`comun.js`; su gemela, `datos.alumnos.grupos_cambiados`, la usa también
+`modulos.web.subir`). En Configuración › Preguntas, un enunciado que ya está
+en otra instancia lleva la etiqueta «pregunta repetida» y el aviso «La
+pregunta N ya está en Control 5». `scripts/probar-avisos.mjs` compara las
+gemelas con el Python (`pruebas/avisos.py`).
+
 ## El horario de los Tests
 
 Se fija en Configuración › Semestre › Notas y correo: día y hora de

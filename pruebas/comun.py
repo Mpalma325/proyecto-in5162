@@ -101,11 +101,20 @@ def _smtp_falso(*a, **k):
     return m
 
 
+def _imap_vacio(*a, **k):
+    """Un buzón vacío: SEARCH no encuentra nada. Así la lectura que no se
+    reemplaza en la prueba (los rebotes, modulos/rebotes.py) no se cae al
+    desarmar la respuesta de un MagicMock."""
+    m = MagicMock()
+    m.__enter__.return_value.search.return_value = ("OK", [b""])
+    return m
+
+
 def sin_red():
     """Bloquea SMTP e IMAP. Si algo intenta salir a la red, falla en vez de salir."""
     return _DobleParche(
         patch("smtplib.SMTP", side_effect=_smtp_falso),
-        patch("imaplib.IMAP4_SSL"),
+        patch("imaplib.IMAP4_SSL", side_effect=_imap_vacio),
     )
 
 
