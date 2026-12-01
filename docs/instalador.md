@@ -220,7 +220,7 @@ Abre `http://127.0.0.1:8095`. «Entrar con una cuenta de prueba» da un permiso 
 
 La nube de prueba parte con el curso DEMO1 instalado (`NubeFalsa.sembrar`), en el proyecto `demo1-cursos`, con tres archivos en su bucket. Al entrar aparece en «Sus cursos» y «Mantener» abre sus operaciones. Cualquier token que empiece con `cf-` sirve para la cuenta del curso. Para los errores del mantenimiento: `cf-otra-cuenta-1` es un token de otra cuenta de Cloudflare (se rechaza) y `cf-no-borra-1` no puede borrar la base al desmontar (el proyecto queda para el próximo intento). Un archivo del bucket con `roto` en el nombre hace fallar el respaldo; ese caso está solo en `pruebas/mantener.py`. Un curso desmontado no vuelve hasta reiniciar el servicio. Con `--sin-ejemplo` la nube parte vacía, como la cuenta de un profesor nuevo: «Sus cursos» no muestra nada y la cuenta de Cloudflare no tiene Zero Trust, así que «Comprobar» en Cloudflare responde con un aviso («?»): la instalación lo activa.
 
-El video de demostración (instalar MKT301, mantenerlo y desmontarlo, con capítulos y subtítulos) se graba con `instalador/enlace/demo/video.js` sobre `--falso --sin-ejemplo --pausa 0.6`; los pasos están al comienzo de ese archivo. El del 01/12/2026 dura 3:45.
+El video de demostración parte desde un correo con el link, instala MKT301, vuelve días después a mantenerlo y lo desmonta, solo con subtítulos chicos abajo a la izquierda (se pensó para mostrarlo mientras alguien lo cuenta). Se graba con `instalador/enlace/demo/video.js` sobre `--falso --sin-ejemplo --pausa 0.6`; los pasos están al comienzo de ese archivo. El del 01/12/2026 dura 2:54.
 
 ### Recorrido
 
