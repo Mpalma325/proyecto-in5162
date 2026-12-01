@@ -763,9 +763,14 @@ export function interruptorDeInstancia({ semestre, numero, nombre, modo, esperan
 
 const deInstancia = (t, numero) => Number(idDe(t.argumentos || {})) === numero;
 
-/** Los trabajos reales de esa instancia que esperan su hora (o su turno en la cola). */
+/**
+ * Los trabajos reales de esa instancia que esperan su hora (o su turno en la
+ * cola). La corrección de respuestas tardías (tardias.js) no cuenta: la pidió
+ * el docente para después del cierre y un cambio de cierre no la mueve.
+ */
 export function programadosDe(trabajos, numero, flujos = FLUJOS_PROGRAMADOS) {
-  return trabajos.filter((t) => flujos.includes(t.flujo) && !t.prueba && t.estado === "pendiente" && deInstancia(t, numero));
+  return trabajos.filter((t) => flujos.includes(t.flujo) && !t.prueba && t.estado === "pendiente" && deInstancia(t, numero)
+    && t.argumentos?.tardias !== true);
 }
 
 /** Si un envío real de esa instancia ya empezó o terminó: entonces ya salieron correos. */

@@ -75,14 +75,38 @@ creada, y la primera del semestre parte revisando.
 
 Debajo del formulario de Tests › Evaluar, `public/fuera.js` muestra, para la
 instancia elegida, lo que llegó y no entró en la evaluación: las respuestas sin
-alumno y las que alguien abrió en Gmail antes de evaluar (remitente, asunto,
-fecha y el texto). Lo lee de `tests_semanales/cache/fuera_<id>.json`, que dejan
-evaluar, la simulación y «Revisar el buzón» (el trabajo `tests.chequeo`, que no
-manda nada). Cada una se asigna a un alumno o se marca «No es de un alumno»;
-«Guardar lo asignado» escribe `tests_semanales/data/correos_asignados.csv` con
-su etag, releído justo antes para no pisar lo que otro asignó. Lo asignado
-entra en la evaluación siguiente. `scripts/probar-fuera.mjs` prueba el panel, y
-`pruebas/respuestas_fuera.py` el recorrido completo con un buzón falso.
+alumno y las leídas en Gmail que no responden al hilo de la pregunta de su
+alumno (remitente, asunto, fecha y el texto). Las leídas que sí responden a ese
+hilo se evalúan solas y no aparecen. Lo lee de
+`tests_semanales/cache/fuera_<id>.json`, que dejan evaluar, la simulación y
+«Revisar el buzón» (el trabajo `tests.chequeo`, que no manda nada). Cada una se
+asigna a un alumno o se marca «No es de un alumno»; «Guardar lo asignado»
+escribe `tests_semanales/data/correos_asignados.csv` con su etag, releído justo
+antes para no pisar lo que otro asignó. Lo asignado entra en la evaluación
+siguiente.
+
+Asignar la respuesta de una dirección que no es de ningún alumno agrega, en el
+mismo guardado, una fila `semestre` sin Message-ID: esa dirección cuenta como
+del alumno en todas las instancias. La fila lo avisa antes de guardar, y el
+panel lista esas direcciones con «Deshacer», que borra la fila.
+`scripts/probar-fuera.mjs` prueba el panel, y `pruebas/respuestas_fuera.py` el
+recorrido completo con un buzón falso.
+
+## Respuestas tardías
+
+Debajo, `public/tardias.js` lista lo que llegó después del Cierre de la
+instancia (solo en el formato nuevo): alumno, hora de llegada y cuánto tarde.
+Lo lee de `tests_semanales/cache/tardias_<id>.json`, que dejan evaluar,
+«Revisar el buzón» y el trabajo `tests.tardias`; el cron lo pide una vez al
+día, a la hora de TUTORIA_HORA, si el curso usa Tests y preguntas.csv tiene la
+columna Cierre (`revisarTardias()` en `src/index.ts`). Se marcan filas y se
+elige: «Corregir ahora» pide un `tests.evaluar` real con `tardias: true` y
+`solo`; «Programar» pide el mismo trabajo con `a_las`, y la fila queda
+«programada» con «Cancelar»; «No corregir» escribe
+`tests_semanales/data/tardias.csv` (en `EDITABLES`) con su etag, y la fila
+ofrece «Deshacer». Un cambio de cierre (`reprogramarCierre` en
+`public/preguntas.js`) no cancela estas correcciones. `scripts/probar-tardias.mjs`
+prueba el panel, y `pruebas/tardias.py` el recorrido completo.
 
 ## El horario de los Tests
 

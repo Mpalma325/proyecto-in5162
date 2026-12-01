@@ -72,7 +72,7 @@ const BOOLEANAS = new Set([
 // Los flujos que se pueden pedir desde la página. Los argumentos los valida el
 // motor, que es quien arma el comando; acá solo se filtra el nombre.
 const FLUJOS = new Set([
-  "tests.enviar", "tests.evaluar", "tests.feedback", "tests.resumen", "tests.tutoria", "tests.chequeo",
+  "tests.enviar", "tests.evaluar", "tests.feedback", "tests.resumen", "tests.tutoria", "tests.chequeo", "tests.tardias",
   "tests.experimento", "tests.rubrica", "tests.probar_rubrica", "datos.panel", "datos.ajustar", "datos.sabana", "datos.escala",
   "tareas.chequeo", "tareas.generar", "tareas.enviar", "tareas.recolectar", "tareas.corregir",
   "tareas.feedback", "tareas.segunda",
@@ -147,8 +147,11 @@ const EDITABLES = [
   // aprueba o edita (Configuración › Tests › Rúbricas).
   /^tests_semanales\/rubricas\/[1-9][0-9]{0,2}\.json$/,
   // Tests: a qué alumno va una respuesta que quedó fuera de la evaluación (sin
-  // alumno, o leída en Gmail antes de evaluar). La lee la evaluación siguiente.
+  // alumno, o leída en Gmail antes de evaluar), y las direcciones que valen
+  // para todo el semestre. La lee la evaluación siguiente.
   /^tests_semanales\/data\/correos_asignados\.csv$/,
+  // Tests: las respuestas tardías que el docente decidió no corregir.
+  /^tests_semanales\/data\/tardias\.csv$/,
   // El contexto del curso para el modelo: clases renderizadas, apuntes, código.
   CONTEXTO,
 ];
@@ -602,7 +605,8 @@ async function avisarAlMotor(env: Env, id: string,
 // el parámetro TUTORIA_HORA; sin él, las 18:00. Así la hora se cambia desde la
 // página y el cambio de horario de Chile no la mueve (el día del cambio, una hora
 // de la noche pasa dos veces o ninguna). Se apaga con TUTORIA_AUTOMATICA =
-// "false"; sin el parámetro, corre.
+// "false"; sin el parámetro, corre. A la misma hora se buscan las respuestas
+// tardías de Tests (revisarTardias), con la tutoría prendida o apagada.
 const HORA_RESPONDER_DUDAS = "18:00";
 
 /** "18:00": una hora en punto, como la guarda la página. */
@@ -626,12 +630,35 @@ async function programado(env: Env, cuando: number): Promise<void> {
   // Un valor que no se entiende (nadie lo guarda: lo valida PARAMETROS) cuenta como las 18:00.
   const aLas = elegida && horaEnPunto(elegida.valor) ? elegida.valor : HORA_RESPONDER_DUDAS;
   if (hora !== Number(aLas.slice(0, 2))) return;
+  const activo = await env.DB.prepare("SELECT id FROM semestres WHERE activo = 1 LIMIT 1").first<{ id: string }>();
+  if (!activo) return;
+  // Si revisar las tardías falla, la tutoría igual corre.
+  try {
+    await revisarTardias(env, activo.id, aLas);
+  } catch (e) {
+    console.error("No se pudo pedir la revisión de las respuestas tardías:", e);
+  }
   const tutoria = await env.DB.prepare("SELECT valor FROM parametros WHERE clave = 'TUTORIA_AUTOMATICA'")
     .first<{ valor: string }>();
   if (tutoria?.valor === "false") return;
-  const activo = await env.DB.prepare("SELECT id FROM semestres WHERE activo = 1 LIMIT 1").first<{ id: string }>();
-  if (!activo) return;
   await crearTrabajo(env, activo.id, "tests.tutoria", { prueba: false }, `programado (${aLas})`);
+}
+
+/**
+ * Una vez al día, a la hora de la tutoría y aunque esté apagada: buscar las
+ * respuestas de Tests que llegaron después del cierre de su instancia
+ * (modulos/tests/tardias.py). Solo lee el buzón y deja la lista que se ve en
+ * Tests › Evaluar respuestas. No se pide si el curso no usa Tests (MODULOS) ni
+ * en un semestre del formato antiguo, sin la columna Cierre en preguntas.csv.
+ */
+async function revisarTardias(env: Env, semestre: string, aLas: string): Promise<void> {
+  const modulos = await env.DB.prepare("SELECT valor FROM parametros WHERE clave = 'MODULOS'").first<{ valor: string }>();
+  if (modulos?.valor && !modulos.valor.split(",").includes("tests")) return;
+  const preguntas = await env.ARCHIVOS.get(clave(semestre, "tests_semanales/data/preguntas.csv"));
+  if (!preguntas) return;
+  const cabecera = (await preguntas.text()).replace(/^﻿/, "").split(/\r?\n/, 1)[0];
+  if (!cabecera.split(/[,;]/).some((c) => c.trim().replace(/^"|"$/g, "") === "Cierre")) return;
+  await crearTrabajo(env, semestre, "tests.tardias", {}, `programado (${aLas})`);
 }
 
 // Detener un trabajo. Si no empezó, queda "cancelado" y el motor ya no lo toma
