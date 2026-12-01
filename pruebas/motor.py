@@ -44,7 +44,16 @@ class SitioFalso:
     def listar_archivos(self, semestre):
         return [{"ruta": r, "bytes": len(d), "etag": self._etag(d)} for r, d in self.archivos.items()]
 
+    # La plantilla de la nube (semestre "_template"): lo que el sitio copia al crear un semestre.
+    plantilla: dict[str, bytes] = {}
+    bajados_de_plantilla: list = []
+
     def bajar_archivo(self, semestre, ruta):
+        if semestre == "_template":
+            self.bajados_de_plantilla.append(ruta)
+            if ruta not in self.plantilla:
+                raise RuntimeError(f"GET _template/{ruta}: 404")
+            return self.plantilla[ruta]
         return self.archivos[ruta]
 
     def subir_archivo(self, semestre, ruta, datos, origen="motor", etag=None):
@@ -711,5 +720,53 @@ try:
 except ValueError:
     check("una cantidad fuera de rango se rechaza", True)
 check("las dos se pueden cortar en seco", {"tests.rubrica", "tests.probar_rubrica"} <= trabajo.CORTABLES)
+
+titulo("19. la tutoría también responde el feedback de Tareas")
+check("la tutoría tiene su propio perfil", trabajo.FLUJOS["tests.tutoria"][0] == "tutoria")
+check("baja lo de Tests", trabajo._en_perfil("tutoria", "tests_semanales/prompts/tutoria.md")
+      and trabajo._en_perfil("tutoria", "log_envios.csv"))
+check("de Tareas: sus prompts, los prompts usados y las preguntas por alumno",
+      trabajo._en_perfil("tutoria", "tareas/prompts/tutoria.md")
+      and trabajo._en_perfil("tutoria", "tareas/prompts_usados/tutoria_v1.md")
+      and trabajo._en_perfil("tutoria", "tareas/data/salidas/feedback_T2.csv"))
+check("pero no las entregas", not trabajo._en_perfil("tutoria", "tareas/data/entregas/T1/grupo.html"))
+check("y los demás perfiles no cambian", not trabajo._en_perfil("tests", "tareas/prompts/tutoria.md")
+      and trabajo._en_perfil("tareas", "tareas/prompts/tutoria.md"))
+
+# Un script que dice qué prompt de Tareas ve en la plantilla de su carpeta.
+MIRA = ("import pathlib; p = pathlib.Path('semestres', '_template', 'tareas', 'prompts', 'tutoria.md'); "
+        "print('plantilla:', p.read_text(encoding='utf-8') if p.is_file() else 'no está')")
+trabajo.FLUJOS["prueba.tutoria"] = ("tutoria", lambda a: ["-c", MIRA])
+usar(sitio)  # desde la 15, motor/sitio.py es el de verdad
+sitio.plantilla = {"tareas/prompts/tutoria.md": "Hola {NOMBRE}, del curso ZZ".encode()}
+sitio.bajados_de_plantilla = []
+sitio.subidos.clear()
+sitio.trabajos["t19"] = {"estado": "pendiente", "semestre": "zz-prueba", "flujo": "prueba.tutoria",
+                         "argumentos": {}}
+trabajo.ejecutar("t19")
+t = sitio.trabajos["t19"]
+check("sin el prompt en el semestre, el trabajo usa el de la plantilla de la nube",
+      t["estado"] == "terminado" and "plantilla: Hola {NOMBRE}, del curso ZZ" in t["salida"], t["salida"][-300:])
+check("y no lo sube al semestre", not any("tutoria.md" in r for r in sitio.subidos), list(sitio.subidos))
+
+sitio.plantilla = {}
+sitio.trabajos["t19b"] = {**sitio.trabajos["t19"], "estado": "pendiente"}
+trabajo.ejecutar("t19b")
+local = Path("semestres/_template/tareas/prompts/tutoria.md").read_text(encoding="utf-8")
+check("si la nube todavía no lo tiene, el del repositorio",
+      local.splitlines()[0] in sitio.trabajos["t19b"]["salida"], sitio.trabajos["t19b"]["salida"][-300:])
+
+sitio.archivos["tareas/prompts/tutoria.md"] = "El del semestre".encode()
+sitio.bajados_de_plantilla = []
+sitio.trabajos["t19c"] = {**sitio.trabajos["t19"], "estado": "pendiente"}
+trabajo.ejecutar("t19c")
+check("con el prompt en el semestre, no va a buscar la plantilla", sitio.bajados_de_plantilla == [],
+      sitio.bajados_de_plantilla)
+del sitio.archivos["tareas/prompts/tutoria.md"]
+
+sitio.bajados_de_plantilla = []
+sitio.trabajos["t19d"] = {**sitio.trabajos["t19"], "estado": "pendiente", "flujo": "prueba.eco"}
+trabajo.ejecutar("t19d")
+check("los demás trabajos no la piden", sitio.bajados_de_plantilla == [], sitio.bajados_de_plantilla)
 
 sys.exit(resultado())

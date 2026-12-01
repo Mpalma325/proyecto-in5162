@@ -1,8 +1,27 @@
 // Las notas cambiadas a mano (modulos/datos/ajustar.py), leídas de
 // log_envios.csv: a quién, en qué test o tarea, de qué nota a cuál, cuánto
 // cambió y por qué. Resultados › Ajustes las muestra por alumno, en orden
-// alfabético. La prueba es scripts/probar-ajustes.mjs.
+// alfabético. Del mismo log, las dudas que respondió la tutoría a un alumno,
+// para su ficha. La prueba es scripts/probar-ajustes.mjs.
 import { leerCsv } from "./csv.js";
+
+/**
+ * Cuántas dudas le respondió la tutoría a un alumno (eventos `tutoria`), por
+ * separado las de Tests y las de Tareas: { test, tarea }.
+ */
+export function dudasRespondidas(textoLog, correo) {
+  const { columnas, filas } = leerCsv(textoLog || "");
+  const [ev, co, fl] = ["Evento", "Correo", "Flujo"].map((c) => columnas.indexOf(c));
+  const cuenta = { test: 0, tarea: 0 };
+  if (ev < 0 || co < 0 || fl < 0) return cuenta;
+  const buscado = String(correo ?? "").trim().toLowerCase();
+  for (const f of filas) {
+    const flujo = String(f[fl] ?? "").trim();
+    if (String(f[ev] ?? "").trim() === "tutoria" && Object.hasOwn(cuenta, flujo)
+      && String(f[co] ?? "").trim().toLowerCase() === buscado) cuenta[flujo] += 1;
+  }
+  return cuenta;
+}
 
 // Los eventos que dejan una nota: sirven para saber la nota anterior de los
 // ajustes viejos, que no la anotaban en el detalle.

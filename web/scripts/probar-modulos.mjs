@@ -118,8 +118,10 @@ let s = m.seccionesParametros(soloTests, valores({ GRUPO_CONTROL_TRATAMIENTO: "f
 probar("Parámetros solo con Tests: sin la escala de Tareas ni los grupos apagados", !s.tareas && !s.grupos && s.tutoria,
   JSON.stringify(s));
 s = m.seccionesParametros(soloTareas, valores({ GRUPO_CONTROL_TRATAMIENTO: "false", TUTORIA_AUTOMATICA: "false" }));
-probar("Parámetros solo con Tareas: la escala de Tareas, sin tutoría ni grupos", s.tareas && !s.grupos && !s.tutoria,
-  JSON.stringify(s));
+probar("Parámetros solo con Tareas: la escala de Tareas y la tutoría (responde el feedback de Tareas), sin grupos",
+  s.tareas && !s.grupos && s.tutoria, JSON.stringify(s));
+s = m.seccionesParametros(m.leerModulos("seguimiento"), valores({ TUTORIA_AUTOMATICA: "false" }));
+probar("sin Tests ni Tareas, y apagada, la tutoría no se ve", !s.tutoria, JSON.stringify(s));
 s = m.seccionesParametros(soloTareas, valores({}));
 probar("un interruptor encendido se ve aunque su módulo esté apagado (para poder apagarlo)",
   s.grupos && s.tutoria, JSON.stringify(s));

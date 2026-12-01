@@ -398,7 +398,8 @@ def tutoria_sobre_el_feedback():
         check("y la nota nunca se movio",
               datos.notas.estado(alumno, datos.TESTS, "5", sid)["Nota"] == "6,0")
 
-        titulo("15b. una respuesta al feedback de una TAREA no la atiende la tutoria de tests")
+        titulo("15b. con Tareas apagado, una respuesta al feedback de una TAREA queda sin leer")
+        # Con Tareas encendido la responde la tutoría de Tareas (pruebas/tutoria_tareas.py).
         datos.log.registrar("evaluacion", datos.TAREAS, "T1", alumno, sid,
                             MessageId="<feedback-tarea-T1@correo.test>", Nota="6.0")
         duda_tarea = correo_entrante(alumno, 5, "Por que me bajaron en la tarea?",
@@ -407,24 +408,41 @@ def tutoria_sobre_el_feedback():
         tutorias_antes = len(datos.log.leer(sid, evento="tutoria"))
         enviados.clear()
         llamadas = []
+        marcados = []
         import io
         from contextlib import redirect_stdout
         salida = io.StringIO()
-        with patch("modulos.tests.tutoria.buscar_no_leidos", return_value=[duda_tarea]), \
+        with patch("modulos.config.MODULOS", "tests"), \
+             patch("modulos.tests.tutoria.buscar_no_leidos", return_value=[duda_tarea]), \
+             patch("modulos.tests.tutoria.marcar_leidos", side_effect=marcados.extend), \
              patch("modulos.tests.tutoria.responder_duda",
                    side_effect=lambda *a, **k: (llamadas.append(1), "<p>no</p>")[1]), \
              redirect_stdout(salida):
             tutoria.main(None, dry_run=False)
         check("no llama al modelo", llamadas == [], llamadas)
         check("no le responde", enviados == [], enviados)
+        check("no la marca leída", marcados == [], marcados)
         check("no registra un error con flujo test e item T1",
               len(datos.log.leer(sid, evento="error")) == errores_antes,
               datos.log.leer(sid, evento="error")[errores_antes:])
         check("ni una tutoria", len(datos.log.leer(sid, evento="tutoria")) == tutorias_antes)
-        check("la cuenta aparte en la salida",
-              "1 respuesta(s) a feedback de Tareas" in salida.getvalue(), salida.getvalue()[-300:])
+        check("la salida dice por qué queda sin leer",
+              "1 respuesta al feedback de Tareas queda sin leer: el módulo Tareas está apagado."
+              in salida.getvalue(), salida.getvalue()[-300:])
         check("y no crea una casilla de tests para T1",
               datos.notas.estado(alumno, datos.TESTS, "T1", sid) is None)
+
+        titulo("15c. con una semana elegida, la de Tareas también queda sin leer")
+        salida = io.StringIO()
+        with patch("modulos.config.MODULOS", ""), \
+             patch("modulos.tests.tutoria.buscar_no_leidos", return_value=[duda_tarea]), \
+             patch("modulos.tests.tutoria.marcar_leidos", side_effect=marcados.extend), \
+             redirect_stdout(salida):
+            tutoria.main(5, dry_run=False)
+        check("no le responde ni la marca", enviados == [] and marcados == [], (enviados, marcados))
+        check("y dice que se eligió una semana",
+              "queda sin leer: se eligió la semana 5." in salida.getvalue(), salida.getvalue()[-300:])
+        check("sin tutoría de Tareas en el log", datos.log.leer(sid, evento="tutoria", item="T1") == [])
 
 
 PROMPT_CANDIDATO = """Evalúa la respuesta.

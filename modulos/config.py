@@ -84,9 +84,18 @@ GRUPO_SEED = int(_env.get("GRUPO_SEED", "19"))
 TUTORIA_AUTOMATICA = _flag("TUTORIA_AUTOMATICA", "true")
 TUTORIA_HORA = _env.get("TUTORIA_HORA", "18:00")
 # Qué partes del sitio se muestran (web/public/modulos.js), separadas por coma.
-# Vacío, todas. Ningún script lo usa: está para que la lista de parámetros del
-# sitio y la de aquí coincidan.
+# Vacío, todas. Lo usa la tutoría: responde lo de Tareas solo con Tareas encendido.
 MODULOS = _env.get("MODULOS", "")
+
+
+def modulo_encendido(id_: str) -> bool:
+    """Si el módulo `id_` está encendido en MODULOS: vacío, todos.
+
+    Gemela de `leerModulos(valor).has(id)` (web/public/modulos.js) para los
+    módulos que no requieren otro, como "tests" y "tareas".
+    """
+    lista = [m.strip() for m in MODULOS.split(",") if m.strip()]
+    return not lista or id_ in lista
 
 # --- tareas ---
 TAREA_DEFAULT = _env.get("TAREA_DEFAULT", "T1")

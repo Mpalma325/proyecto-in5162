@@ -36,6 +36,8 @@ let semestre = null;
 // Los módulos encendidos (modulos.js); hasta leerlos, todos.
 let activos = null;
 const seVe = (id) => !activos || pestanaVisible(activos, "tests", id);
+// Si la tutoría responde también lo de Tareas (el mismo trabajo, tests.tutoria).
+const conTareas = () => !activos || seMuestra(activos, "tareas");
 // La semana del formulario de la pestaña abierta.
 let semanaElegida = 1;
 // Los últimos trabajos del semestre (los del historial). Solo dicen si esta
@@ -106,7 +108,12 @@ const PESTANAS = [
   },
   {
     id: "tutoria", titulo: "Responder dudas", flujo: "tests.tutoria", aparte: true,
-    texto: "Responde las dudas de los alumnos sobre su corrección. No cambia notas.",
+    // Con Tareas encendido responde también las dudas sobre el feedback de Tareas
+    // (modulos/tests/tutoria.py), salvo que se elija una instancia.
+    texto: () => (conTareas()
+      ? "Responde las dudas de los alumnos sobre su corrección en Tests y en Tareas. No cambia notas. "
+        + "Con una instancia elegida, solo las de esa instancia."
+      : "Responde las dudas de los alumnos sobre su corrección. No cambia notas."),
     prueba: "Solo simular",
     botonPrueba: "Simular respuestas",
     botonReal: "Responder dudas",
