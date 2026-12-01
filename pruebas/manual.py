@@ -98,7 +98,7 @@ check("solo Tests: todo lo de Tests y nada de Tareas ni de los módulos que se m
       sorted(solo_tests - siempre))
 solo_tareas = set(archivos("tareas"))
 check("solo Tareas: lo de Tareas, sin nada de Tests (tampoco «Inicio con Tests»)",
-      de("tareas") <= solo_tareas and not solo_tareas & de("tests") and "031_inicio_tests.md" not in solo_tareas,
+      de("tareas") <= solo_tareas and not solo_tareas & de("tests") and "053_inicio_tests.md" not in solo_tareas,
       sorted(solo_tareas - siempre))
 check("lo que trabaja sobre Tests no sale sin Tests, aunque esté marcado",
       not set(archivos("tareas,seguimiento,experimento,rubricas")) & sobre_tests)
@@ -111,8 +111,8 @@ check("MODULOS vacío (como IN5162): todas, salvo las de módulos que el sitio t
       archivos("") == sin_pendientes, sorted(set(sin_pendientes) ^ set(archivos(""))))
 check("un nombre que el sitio no conoce en MODULOS se ignora", archivos("tests,foros") == archivos("tests"))
 check("la sección de rúbricas sale con Tests y rúbricas, y no sin una de las dos",
-      "080_rubricas.md" in archivos("tests,rubricas") and "080_rubricas.md" not in archivos("tareas,rubricas")
-      and "080_rubricas.md" not in archivos("tests"))
+      "069_rubricas.md" in archivos("tests,rubricas") and "069_rubricas.md" not in archivos("tareas,rubricas")
+      and "069_rubricas.md" not in archivos("tests"))
 # Una sección de un módulo que modulos.js aún no tiene (como fue rúbricas mientras llegaba aparte).
 futura = M.Seccion("990_foros.md", "Foros", ("foros",), "Texto.")
 check("la sección de un módulo que el sitio no conoce no sale, ni con MODULOS vacío ni nombrándolo",
@@ -129,7 +129,7 @@ check("markdown: título con el curso y lo encendido", md.startswith("# Manual d
       and "Con lo que el curso tiene encendido: Tareas grupales." in md, md[:200])
 check("markdown: cada sección visible con su título, y ninguna de Tests",
       all(f"\n## {s.titulo}\n" in md for s in todas if s.archivo in solo_tareas)
-      and "## Enviar las preguntas" not in md and "## Escribir las preguntas" not in md)
+      and "## Enviar las preguntas" not in md and "## Pestaña Preguntas" not in md)
 check("markdown: los ## de una sección bajan a ###, bajo su título",
       "\n### Preparar la tarea\n" in md and "\n## Preparar la tarea\n" not in md)
 check("markdown: sin comentarios de mantención", "<!--" not in md)
@@ -141,7 +141,7 @@ check("HTML: una página suelta, con título, índice y una sección por cada vi
       and pagina.count('<section id="s-') == len(visibles)
       and all(f'<a href="#{M.ancla(s)}">' in pagina for s in visibles))
 check("HTML: dice qué está encendido y no trae lo apagado",
-      "Tests por correo, Seguir el avance" in pagina and "Cómo funciona una tarea" not in pagina
+      "Tests por correo, Seguir el avance" in pagina and "Los pasos de una tarea" not in pagina
       and "Grupos control y tratamiento" not in pagina)
 check("HTML: sin comentarios de mantención", "<!--" not in pagina)
 
