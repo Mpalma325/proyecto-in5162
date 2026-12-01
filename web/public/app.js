@@ -18,7 +18,7 @@ import {
   api, avisoApagado, caja, confirmar, el, esOscuro, evaluacionDeTexto, modulosActivos, navegacion, normalizar,
   pedirTrabajo, respuestaLegible, seguirTrabajo, textoHtml, vistaCorreo,
 } from "./comun.js";
-import { listaDeAjustes } from "./ajustes.js";
+import { ajustesDe, listaDeAjustes, textoAjuste } from "./ajustes.js";
 import { descargar, exportarCsv, leerCsv } from "./csv.js";
 import { dudasDe, ESPERA, listaDeDudas, RESPONDIDA, textoFicha } from "./dudas.js";
 import { tardiasDelLog, textoTardia } from "./llegadas.js";
@@ -1174,9 +1174,12 @@ function fichaAlumno(correo) {
   // Sus dudas de cada instancia, cuando llega el log: un lugar por instancia.
   const lugaresDudas = [];
   const lugaresTardias = [];
+  // Los ajustes manuales de la nota (Ajustar nota manualmente), cuando llega el log.
+  const lugaresAjustes = [];
   for (const c of f.Casillas) {
     const nodoDudas = el("div", { class: "dudas-instancia" });
     lugaresDudas.push([nodoDudas, c.Item]);
+    const nodoAjustes = el("div", { class: "ajustes-instancia" });
     const est = c.NotaTexto ? `nota ${c.NotaTexto}` : c.Descartada ? "descartada, sin feedback"
       : c.PorRevisar ? "corregida, esperando revisión" : c.Respondio ? "respondió, sin evaluar"
       : c.Item === itemEnCurso() ? "en curso, aún sin evaluar" : "sin responder";
@@ -1187,6 +1190,7 @@ function fichaAlumno(correo) {
     // Si llegó después del cierre, se agrega al título cuando llega el log.
     const titulo = el("summary", {}, `${rotuloItem(c.Item)} — ${est}`);
     lugaresTardias.push([titulo, c.Item]);
+    lugaresAjustes.push([nodoAjustes, titulo, c.Item]);
     partes.push(el("details", {
       open: abiertas ? abiertas.has(String(c.Item)) : Boolean(elegidas && elegidas.has(c.Item)),
       ontoggle: (e) => {
@@ -1210,6 +1214,7 @@ function fichaAlumno(correo) {
         ? [el("p", {}, el("strong", {}, "El correo que recibió")), correoEvaluacion({ ...c, Nombre: f.Nombre, Correo: f.Correo })]
         : null,
       c.Modelo ? el("p", { class: "tenue" }, `Modelo: ${c.Modelo}`) : null,
+      nodoAjustes,
       nodoDudas,
       c.Respondio || c.NotaTexto ? formularioAjuste(c) : null)));
   }
@@ -1230,6 +1235,19 @@ function fichaAlumno(correo) {
     for (const [nodo, item] of lugaresTardias) {
       const clave = `${suyo}|${item}`;
       if (tardias.has(clave)) nodo.append(el("span", { class: "marca-tardia" }, ` · ${textoTardia(tardias.get(clave))}`));
+    }
+    // La nota de arriba ya es la ajustada; el correo de la IA trae la de antes.
+    const ajustesLog = listaDeAjustes(texto);
+    for (const [nodo, titulo, item] of lugaresAjustes) {
+      const suyos = ajustesDe(ajustesLog, correo, "test", item);
+      if (!suyos.length) continue;
+      titulo.append(el("span", { class: "marca-ajuste" }, " · nota ajustada manualmente"));
+      nodo.replaceChildren(
+        el("p", {}, el("strong", {}, suyos.length === 1 ? "Ajuste manual de la nota" : `${suyos.length} ajustes manuales de la nota`)),
+        el("ul", { class: "ajustes-ficha" }, suyos.map((a) => {
+          const d = fechaValida(a.Cuando);
+          return el("li", {}, `${d ? `${fechaHora(d)}: ` : ""}${textoAjuste(a)}`);
+        })));
     }
   }).catch(() => {});
   return partes;

@@ -72,3 +72,19 @@ export function listaDeAjustes(textoLog, nombres = new Map()) {
   const orden = new Intl.Collator("es", { sensitivity: "base" });
   return lista.sort((a, b) => orden.compare(a.Nombre, b.Nombre) || a.Cuando.localeCompare(b.Cuando));
 }
+
+/** Los ajustes de un alumno en un test (flujo "test") o tarea, del más antiguo al más nuevo. */
+export function ajustesDe(lista, correo, flujo, item) {
+  const c = String(correo ?? "").trim().toLowerCase();
+  return lista.filter((a) => a.Correo === c && a.Flujo === flujo && a.Item === String(item).trim())
+    .sort((a, b) => a.Cuando.localeCompare(b.Cuando));
+}
+
+/** Un ajuste en una línea, para la ficha del alumno: «De 5,5 a 7,0 (+1,5), por p@x.cl. Motivo: … Se le avisó por correo.» */
+export function textoAjuste(a) {
+  const cambio = a.Cambio && a.Cambio !== "0" ? ` (${a.Cambio})` : "";
+  const por = a.Por ? `, por ${a.Por}` : "";
+  const motivo = a.Motivo ? ` Motivo: ${a.Motivo}${/[.!?…]$/.test(a.Motivo) ? "" : "."}` : "";
+  return `De ${a.Antes || "sin nota"} a ${a.Despues || "sin nota"}${cambio}${por}.${motivo}`
+    + (a.Avisado ? " Se le avisó por correo." : "");
+}

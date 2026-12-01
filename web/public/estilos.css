@@ -26,6 +26,7 @@ h1 { font-size: 26px; margin: 0 0 16px; }
 h4 { font-size: 16px; margin: 20px 0 8px; }
 .tenue, .nota-pie { color: var(--tenue); font-size: 13px; }
 .marca-tardia { color: var(--aviso); font-weight: 600; }
+.marca-ajuste { color: var(--aviso); font-weight: 600; }
 .nota-pie { margin: 6px 0; }
 
 .cabecera { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }

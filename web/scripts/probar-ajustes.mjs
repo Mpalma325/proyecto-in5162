@@ -1,7 +1,7 @@
 // Resultados › Ajustes (public/ajustes.js): los ajustes de nota que salen de
 // log_envios.csv, con la nota anterior y cuánto cambió. Nombres y correos
 // inventados. La corre pruebas/web.py.
-const { listaDeAjustes, leerDetalle, textoCambio } = await import(
+const { ajustesDe, listaDeAjustes, leerDetalle, textoAjuste, textoCambio } = await import(
   new URL("../public/ajustes.js", import.meta.url));
 
 const COLS = "Timestamp,Semestre,Flujo,Item,Correo,Evento,MessageId,RespondeA,Ronda,Modelo,Versiones,"
@@ -49,6 +49,16 @@ const casos = [
   ["el correo se compara sin mayúsculas", lista[2].Nombre === "Ébano Ruiz" && lista[2].Correo === "beto@x.cl"],
   ["quien no está en la nómina aparece con su correo", listaDeAjustes(LOG)[0].Nombre === "ana@x.cl"],
   ["un log vacío o sin columnas no tiene ajustes", listaDeAjustes("").length === 0 && listaDeAjustes("a,b\n1,2\n").length === 0],
+  // La ficha del alumno (app.js) muestra los ajustes de cada instancia.
+  ["ajustesDe: los de ese alumno e instancia, por fecha", ajustesDe(lista, " ANA@x.cl", "test", 3).map((a) => a.Despues).join("|")
+    === "6,5|6,0"],
+  ["ajustesDe: otra instancia, otro flujo u otro alumno no cuentan",
+    ajustesDe(lista, "ana@x.cl", "test", "4").length === 0 && ajustesDe(lista, "beto@x.cl", "test", "T2").length === 0
+    && ajustesDe(lista, "beto@x.cl", "tarea", "T2").length === 1],
+  ["textoAjuste: nota anterior, nueva, cambio, quién y motivo", textoAjuste(lista[0])
+    === "De 5,5 a 6,5 (+1,0), por profe@x.cl. Motivo: Se portó bien."],
+  ["textoAjuste: dice si se le avisó", textoAjuste(lista[1]).endsWith("Motivo: lo revisamos otra vez. Se le avisó por correo.")],
+  ["textoAjuste: sin nota anterior ni cambio", textoAjuste(lista[2]) === "De sin nota a 1.0, por profe@x.cl. Motivo: sin motivo indicado."],
 ];
 
 let fallas = 0;
