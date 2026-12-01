@@ -20,7 +20,8 @@ from . import asignacion as _asignacion
 from . import contexto as _contexto
 from . import config, storage
 from .desempacar import desempacar_rars
-from .alumnos import _normalizar, aviso_repetidos, cargar_alumnos, buscar_correo, una_por_correo
+from .alumnos import (_normalizar, aviso_dos_correos, aviso_repetidos, cargar_alumnos, buscar_correo, dos_correos,
+                      una_por_correo)
 from .generar import _leer_entrega, _asignar_preguntas, identicos
 from .limpieza_html import revisar_entrega, extraer_tabla_roles, nombres_de_tabla
 
@@ -157,6 +158,14 @@ def revisar(tarea: str) -> dict:
                   for g in grupos if not g["bloqueo"]
                   for i in g["integrantes"] if i["correo"]}
 
+    # Un alumno con dos correos en la tarea: el de su entrega y el de otra, o
+    # uno distinto en feedback_<T>.csv. Se avisa aquí y en Inicio.
+    dos = dos_correos(
+        [{"nombre": i["nombre"], "correo": i["correo"], "archivo": g["archivo"]}
+         for g in grupos if not g["bloqueo"] for i in g["integrantes"]]
+        + [{"nombre": f.get("alumno_nombre", ""), "correo": _correo_de(f), "archivo": f.get("grupo_archivo", "")}
+           for filas_ in feedback.values() for f in filas_])
+
     # Alguien que aparece en dos entregas recibiría dos preguntas. Pasó en T2 de
     # 2026-2: un alumno subió una versión propia además de la de su grupo.
     donde: dict[str, list[str]] = {}
@@ -184,6 +193,7 @@ def revisar(tarea: str) -> dict:
         "sin_entrega": sin_entrega,
         "duplicados": duplicados,
         "repetidos_en_lista": repetidos_en_lista,
+        "dos_correos": dos,
         "identicos": [{"archivo": r, "igual_a": q} for r, q in repetidos.items()],
         "desempacados": desempacados,
         "rar_omitidos": rar_omitidos,
@@ -201,8 +211,11 @@ def imprimir(informe: dict) -> int:
     print(f"Entregas en {informe['carpeta']}")
     print(_contexto.describir(informe["contexto"]) + "\n")
 
+    # Lo que puede mandarle dos correos a un alumno, o contarlo mal: va primero.
     if informe.get("repetidos_en_lista"):
-        print(f"⚠ {aviso_repetidos(informe['repetidos_en_lista'])}\n")
+        print(f"⚠ Ojo: {aviso_repetidos(informe['repetidos_en_lista'])}\n")
+    for d in informe.get("dos_correos", []):
+        print(f"⚠ Ojo: {aviso_dos_correos(informe['tarea'], d)}\n")
     if informe.get("desempacados"):
         print(f"Abrí los .rar: {', '.join(informe['desempacados'])}\n")
     for o in informe.get("rar_omitidos", []):
@@ -263,6 +276,7 @@ def imprimir(informe: dict) -> int:
         print(f"⚠ {d['nombre']} aparece en {len(d['archivos'])} entregas: "
               f"{', '.join(d['archivos'])}. Recibe una sola pregunta, la de la primera.")
         pendientes += 1
+    pendientes += len(informe.get("dos_correos", []))
 
     print("-" * 60)
     print(f"Preguntas que se generarían ahora: {a_generar}")

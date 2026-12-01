@@ -496,7 +496,7 @@ def main(tarea: str, archivos: list[Path], interactivo: bool = True) -> None:
     print(f"Tarea: {tarea} | {len(alumnos)} alumnos en CSV | {len(archivos)} HTMLs a procesar")
     en_la_lista = correos_repetidos()
     if en_la_lista:
-        print(f"⚠ {aviso_repetidos(en_la_lista)}")
+        print(f"⚠ Ojo: {aviso_repetidos(en_la_lista)}")
     print(_contexto.describir())
     if elegido:
         print(f"  {len(elegido)} asignación(es) elegidas a mano en asignacion_{tarea}.csv")

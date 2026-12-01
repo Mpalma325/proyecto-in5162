@@ -110,9 +110,55 @@ def correos_repetidos() -> list[str]:
     return una_por_correo(datos.alumnos.leer())[1]
 
 
+def _enumerar(xs: list[str]) -> str:
+    """"a", "a y b", "a, b y c"."""
+    return xs[0] if len(xs) == 1 else f"{', '.join(xs[:-1])} y {xs[-1]}" if xs else ""
+
+
 def aviso_repetidos(repetidos: list[str]) -> str:
-    return ("Correo repetido en alumnos.csv, cuenta una vez (vale la última fila): "
-            + ", ".join(repetidos))
+    """Lo que sigue a «Ojo:». Lo mismo que textoRepetidos (web/public/avisos.js)."""
+    if len(repetidos) == 1:
+        return f"{repetidos[0]} está repetido en la lista de alumnos: cuenta una vez, con la última fila."
+    return (f"{_enumerar(repetidos)} están repetidos en la lista de alumnos: "
+            "cada uno cuenta una vez, con la última fila.")
+
+
+def dos_correos(filas: list[dict]) -> list[dict]:
+    """Los alumnos que en una tarea quedaron con más de un correo.
+
+    `filas` son {nombre, correo, archivo}: una por integrante de cada entrega
+    con su correo, y una por fila de feedback_<T>.csv. Se juntan por nombre, sin
+    tildes, mayúsculas ni espacios de más. Suele ser un error (el alumno
+    recibiría la pregunta en los dos), pero dos alumnos con el mismo nombre
+    también salen: es un aviso, nunca un bloqueo.
+
+    Devuelve [{nombre, correos, archivos}], ordenado por nombre.
+    """
+    por_nombre: dict[str, dict] = {}
+    for f in filas:
+        nombre = (f.get("nombre") or "").strip()
+        correo = (f.get("correo") or "").strip().lower()
+        if not nombre or not correo:
+            continue
+        d = por_nombre.setdefault(_normalizar(nombre), {"nombre": nombre, "correos": [], "archivos": []})
+        if correo not in d["correos"]:
+            d["correos"].append(correo)
+        archivo = (f.get("archivo") or "").strip()
+        if archivo and archivo not in d["archivos"]:
+            d["archivos"].append(archivo)
+    salida = [{**d, "correos": sorted(d["correos"]), "archivos": sorted(d["archivos"])}
+              for d in por_nombre.values() if len(d["correos"]) > 1]
+    return sorted(salida, key=lambda d: _normalizar(d["nombre"]))
+
+
+def aviso_dos_correos(tarea: str, d: dict) -> str:
+    """«En T2, Ana Pérez tiene dos correos: a@x.cl y b@y.cl (G1.html y G3.html).»
+
+    Lo mismo que textoDosCorreos (web/public/avisos.js).
+    """
+    n = len(d["correos"])
+    archivos = f" ({_enumerar(d['archivos'])})" if d.get("archivos") else ""
+    return f"En {tarea}, {d['nombre']} tiene {'dos' if n == 2 else n} correos: {_enumerar(d['correos'])}{archivos}."
 
 
 def cargar_alumnos() -> list[dict]:
