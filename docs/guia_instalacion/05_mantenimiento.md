@@ -8,7 +8,7 @@ python3 instalar.py actualizar       # trae la versión nueva y vuelve a publica
 python3 instalar.py estado           # qué existe y qué falta, sin cambiar nada
 python3 instalar.py credenciales     # cambia la clave del correo, la de OpenAI o el token de Cloudflare
 python3 instalar.py acceso           # cambia los correos del equipo que entran al sitio
-python3 instalar.py cuestionario     # responde de nuevo qué quieres hacer con la plataforma
+python3 instalar.py cuestionario     # responde de nuevo qué quiere hacer con la plataforma
 ```
 
 ## 5.1 Volver a la carpeta del sistema

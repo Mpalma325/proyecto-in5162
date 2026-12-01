@@ -7,7 +7,7 @@ Cuando un paso no se puede completar, el instalador se detiene y muestra:
 ```
 ✗ <qué pasó y qué hacer>
 
-Cuando esté corregido, corre de nuevo el mismo comando: retoma donde quedó.
+Cuando esté corregido, corra de nuevo el mismo comando: retoma donde quedó.
 ```
 
 Siempre se resuelve igual: corrija lo que dice el mensaje y corra de nuevo el mismo comando. Las preguntas ya respondidas no se repiten y lo que ya se creó no se duplica. Si lo detiene con Ctrl+C, muestra `Interrumpido. Se puede correr de nuevo: retoma donde quedó.`
@@ -34,11 +34,11 @@ Esta página sigue el orden de la instalación. Busque el mensaje con Ctrl+F.
 
 ## Antes de las preguntas
 
-**`Este instalador necesita Python 3.11 o más nuevo (tienes ...).`** Cloud Shell trae una versión más nueva, así que este mensaje no debería aparecer ahí. Si aparece, escriba `python3 --version` y mande el resultado a quien mantiene el sistema.
+**`Este instalador necesita Python 3.11 o más nuevo (tiene ...).`** Cloud Shell trae una versión más nueva, así que este mensaje no debería aparecer ahí. Si aparece, escriba `python3 --version` y mande el resultado a quien mantiene el sistema.
 
-**`No pude instalar Node.js 22. En Cloud Shell: nvm install 22 && nvm use 22, y corre de nuevo.`** Cloud Shell trae una versión de Node más antigua y el instalador no logró instalar la 22 con nvm. Escriba `nvm install 22`, luego `nvm use 22`, y corra de nuevo el instalador. Ver página 3, sección 3.2.
+**`No pude instalar Node.js 22. En Cloud Shell: nvm install 22 && nvm use 22, y corra de nuevo.`** Cloud Shell trae una versión de Node más antigua y el instalador no logró instalar la 22 con nvm. Escriba `nvm install 22`, luego `nvm use 22`, y corra de nuevo el instalador. Ver página 3, sección 3.2.
 
-**`Falta npx. Cloud Shell lo trae; si corres en otro equipo, instálalo.`**, lo mismo con `gcloud`, o **`No encontré el programa «...». ¿Está instalado y en el PATH?`** Está corriendo el instalador fuera de Cloud Shell. Ábralo en Cloud Shell (página 3, sección 3.1).
+**`Falta npx. Cloud Shell lo trae; si corre en otro equipo, instálelo.`**, lo mismo con `gcloud`, o **`No encontré el programa «...». ¿Está instalado y en el PATH?`** Está corriendo el instalador fuera de Cloud Shell. Ábralo en Cloud Shell (página 3, sección 3.1).
 
 **`Se cortó la entrada antes de terminar las preguntas.`** Se presionó Ctrl+D o se cortó la conexión mientras el instalador esperaba una respuesta. Corra de nuevo.
 
@@ -54,13 +54,13 @@ Esta página sigue el orden de la instalación. Busque el mensaje con Ctrl+F.
 
 **`Parece una clave o un token, no un nombre: eso va más adelante, donde se pide.`** Pegó una clave donde iba el nombre del curso o la firma. Escriba el nombre; las claves se piden después, cada una en su pregunta.
 
-## Qué quieres hacer con la plataforma
+## Qué quiere hacer con la plataforma
 
 Si una respuesta no sirve, el instalador dice por qué con `✗` y repite la pregunta.
 
-**`Marca Tests por correo o Tareas grupales: lo demás trabaja sobre sus respuestas.`** Marcó solo Seguir el avance, Analizar las respuestas o el experimento. Agregue Tests, Tareas o ambos.
+**`Marque Tests por correo o Tareas grupales: lo demás trabaja sobre sus respuestas.`** Marcó solo Seguir el avance, Analizar las respuestas o el experimento. Agregue Tests, Tareas o ambos.
 
-**`... trabaja sobre las respuestas de los tests: marca también Tests por correo.`** (o `trabajan`, si son varios). Seguir el avance, Analizar las respuestas y Experimento con grupos necesitan Tests. Márquelo, o quite esas alternativas.
+**`... trabaja sobre las respuestas de los tests: marque también Tests por correo.`** (o `trabajan`, si son varios). Seguir el avance, Analizar las respuestas y Experimento con grupos necesitan Tests. Márquelo, o quite esas alternativas.
 
 **`En Tareas la nota mínima va de 1,0 a 6,9.`** o **`En Tareas la nota máxima llega hasta 10,0.`** Con Tareas, la nota mínima y la máxima también son las de Tareas, que tienen esos límites. Escriba un valor dentro del rango.
 
@@ -74,7 +74,7 @@ Si una respuesta no sirve, el instalador dice por qué con `✗` y repite la pre
 
 El instalador inicia sesión primero en el servidor de envío (SMTP, `smtp.gmail.com`) y después en el de lectura del buzón (IMAP, `imap.gmail.com`). Cada mensaje dice cuál de los dos falló.
 
-**`Gmail rechazó el correo o la contraseña de aplicación al iniciar sesión para enviar (SMTP, smtp.gmail.com). Revisa que la cuenta tenga verificación en dos pasos y que la contraseña sea una de aplicación (myaccount.google.com/apppasswords), no la de siempre.`** Las causas posibles son cuatro: pegó la contraseña normal de la cuenta, la verificación en dos pasos no está activa, la contraseña de aplicación se borró o se anuló (Google las anula al cambiar la contraseña de la cuenta), o el correo tiene un error. Cree una contraseña de aplicación nueva (página 2, sección 2.1) y péguela cuando el instalador la pida de nuevo.
+**`Gmail rechazó el correo o la contraseña de aplicación al iniciar sesión para enviar (SMTP, smtp.gmail.com). Revise que la cuenta tenga verificación en dos pasos y que la contraseña sea una de aplicación (myaccount.google.com/apppasswords), no la de siempre.`** Las causas posibles son cuatro: pegó la contraseña normal de la cuenta, la verificación en dos pasos no está activa, la contraseña de aplicación se borró o se anuló (Google las anula al cambiar la contraseña de la cuenta), o el correo tiene un error. Cree una contraseña de aplicación nueva (página 2, sección 2.1) y péguela cuando el instalador la pida de nuevo.
 
 **`Gmail aceptó la contraseña para enviar (SMTP), pero rechazó el inicio de sesión para leer el buzón (IMAP, imap.gmail.com): ...`** El correo y la contraseña están bien, pero la cuenta no deja leer el buzón por IMAP, que es como el sistema recibe las respuestas de los alumnos. Después de los dos puntos viene el motivo que dio Gmail.
 
@@ -87,15 +87,15 @@ El instalador inicia sesión primero en el servidor de envío (SMTP, `smtp.gmail
 
 El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sabe si la clave sirve y si la cuenta tiene saldo.
 
-**`La clave sirve, pero la cuenta de OpenAI no tiene saldo (insufficient_quota). Carga saldo en platform.openai.com/settings/organization/billing y presiona Enter para probar de nuevo; ...`** La cuenta no tiene saldo o no tiene un medio de pago registrado. Cargue saldo como dice la página 2, sección 2.2, vuelva a la terminal y presione Enter: el instalador deja la misma clave y la prueba de nuevo. Un pago recién hecho puede tardar unos minutos en verse; si el mensaje se repite, espere y presione Enter otra vez.
+**`La clave sirve, pero la cuenta de OpenAI no tiene saldo (insufficient_quota). Cargue saldo en platform.openai.com/settings/organization/billing y presione Enter para probar de nuevo; ...`** La cuenta no tiene saldo o no tiene un medio de pago registrado. Cargue saldo como dice la página 2, sección 2.2, vuelva a la terminal y presione Enter: el instalador deja la misma clave y la prueba de nuevo. Un pago recién hecho puede tardar unos minutos en verse; si el mensaje se repite, espere y presione Enter otra vez.
 
-**`OpenAI rechazó la clave (401). Se copió incompleta o se borró: crea otra en platform.openai.com/api-keys y pégala.`** Como OpenAI no vuelve a mostrar una clave, cree otra (página 2, sección 2.2) y péguela.
+**`OpenAI rechazó la clave (401). Se copió incompleta o se borró: cree otra en platform.openai.com/api-keys y péguela.`** Como OpenAI no vuelve a mostrar una clave, cree otra (página 2, sección 2.2) y péguela.
 
-**`La clave no tiene permiso para usar los modelos (...). Crea otra en platform.openai.com/api-keys con «Permissions» en «All» y pégala.`** La clave se creó con permisos restringidos. Cree otra como dice la página 2, sección 2.2, con «Permissions» en «All», y péguela. La clave anterior se puede borrar en la misma página.
+**`La clave no tiene permiso para usar los modelos (...). Cree otra en platform.openai.com/api-keys con «Permissions» en «All» y péguela.`** La clave se creó con permisos restringidos. Cree otra como dice la página 2, sección 2.2, con «Permissions» en «All», y péguela. La clave anterior se puede borrar en la misma página.
 
-**`OpenAI respondió 429: demasiadas llamadas seguidas con esta clave. Espera un minuto y presiona Enter dos veces: ...`** OpenAI limita cuántas llamadas por minuto acepta de cada cuenta. Espere un minuto y presione Enter dos veces: la primera responde que no a `¿Sigo de todos modos?` y la segunda deja la misma clave, que se prueba de nuevo.
+**`OpenAI respondió 429: demasiadas llamadas seguidas con esta clave. Espere un minuto y presione Enter dos veces: ...`** OpenAI limita cuántas llamadas por minuto acepta de cada cuenta. Espere un minuto y presione Enter dos veces: la primera responde que no a `¿Sigo de todos modos?` y la segunda deja la misma clave, que se prueba de nuevo.
 
-**`OpenAI no deja usar esta clave (403: ...). Revisa en platform.openai.com que la cuenta y el proyecto de la clave estén activos.`** Después de «403:» viene el motivo que dio OpenAI. Entre a `platform.openai.com` con la cuenta del curso y resuelva el aviso que muestre sobre la cuenta. Si el proyecto de la clave fue archivado, cree una clave nueva en el proyecto por defecto (página 2, sección 2.2) y péguela.
+**`OpenAI no deja usar esta clave (403: ...). Revise en platform.openai.com que la cuenta y el proyecto de la clave estén activos.`** Después de «403:» viene el motivo que dio OpenAI. Entre a `platform.openai.com` con la cuenta del curso y resuelva el aviso que muestre sobre la cuenta. Si el proyecto de la clave fue archivado, cree una clave nueva en el proyecto por defecto (página 2, sección 2.2) y péguela.
 
 **`La clave sirve, pero la cuenta no tiene el modelo gpt-5.4-mini, que es el que se usa por defecto, así que no pude comprobar el saldo. ...`** No detiene la instalación. Después de instalar, en el sitio, abra Configuración › La IA › Parámetros y cambie el modelo por uno que su cuenta de OpenAI tenga disponible (página 4, sección 4.1). Revise también el saldo en `platform.openai.com/settings/organization/billing`: esta prueba no alcanzó a comprobarlo.
 
@@ -103,13 +103,13 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 
 ## Cloudflare: token, cuenta, Zero Trust y R2
 
-**`Cloudflare no reconoce el token o no está activo. Revisa que lo hayas copiado entero, o crea otro con el enlace.`** El token se copió incompleto, venció o se borró. El instalador muestra de nuevo el enlace: cree otro token (página 2, sección 2.3) y péguelo. Cloudflare no vuelve a mostrar un token, así que el anterior no se puede recuperar.
+**`Cloudflare no reconoce el token o no está activo. Revise que lo haya copiado entero, o cree otro con el enlace.`** El token se copió incompleto, venció o se borró. El instalador muestra de nuevo el enlace: cree otro token (página 2, sección 2.3) y péguelo. Cloudflare no vuelve a mostrar un token, así que el anterior no se puede recuperar.
 
 **`El Account ID son 32 letras y números. Está en la barra de direcciones de dash.cloudflare.com, justo después de dash.cloudflare.com/.`** El instalador pregunta el Account ID solo si no pudo listar las cuentas con el token. Lo que pegó no tiene el formato: abra `dash.cloudflare.com` con la cuenta del curso y copie de la barra de direcciones las 32 letras y números que siguen a `dash.cloudflare.com/`.
 
-**`El token es válido pero no encuentro la cuenta .... Revisa el Account ID.`** La cuenta guardada no es la que alcanza el token, o el token se creó apuntando a otra cuenta en «Account Resources». El instalador vuelve a pedir el token: presione Enter para dejar el mismo, y busca de nuevo la cuenta con él. Si el mensaje se repite, cree un token nuevo con el enlace.
+**`El token es válido pero no encuentro la cuenta .... Revise el Account ID.`** La cuenta guardada no es la que alcanza el token, o el token se creó apuntando a otra cuenta en «Account Resources». El instalador vuelve a pedir el token: presione Enter para dejar el mismo, y busca de nuevo la cuenta con él. Si el mensaje se repite, cree un token nuevo con el enlace.
 
-**`Al token le faltan permisos: ... Edítalo en My Profile → API Tokens y agrégalos (sobre esta cuenta).`** El mensaje nombra los permisos que faltan, y el instalador muestra de nuevo el enlace del token. Lo más simple es crear un token nuevo con ese enlace, que trae los cinco permisos marcados, y pegarlo. También puede agregar los permisos al token que ya tiene:
+**`Al token le faltan permisos: ... Edítelo en My Profile → API Tokens y agréguelos (sobre esta cuenta).`** El mensaje nombra los permisos que faltan, y el instalador muestra de nuevo el enlace del token. Lo más simple es crear un token nuevo con ese enlace, que trae los cinco permisos marcados, y pegarlo. También puede agregar los permisos al token que ya tiene:
 
 1. Entre a `dash.cloudflare.com/profile/api-tokens`.
 2. En la fila del token, abra el menú «...» y elija «Edit».
@@ -117,9 +117,9 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 4. Haga clic en «Continue to summary» y luego en «Update token». El token sigue siendo el mismo.
 5. Vuelva a la terminal y presione Enter: el instalador deja el mismo token y lo revisa de nuevo.
 
-**`Falta activar R2, donde quedan los archivos de cada semestre. Actívalo con el plan gratuito en ...`** Abra el enlace, active R2 (página 2, sección 2.3), vuelva a la terminal y presione Enter. Si R2 todavía no aparece activado, el instalador muestra el mismo mensaje y espera otra vez.
+**`Falta activar R2, donde quedan los archivos de cada semestre. Actívelo con el plan gratuito en ...`** Abra el enlace, active R2 (página 2, sección 2.3), vuelva a la terminal y presione Enter. Si R2 todavía no aparece activado, el instalador muestra el mismo mensaje y espera otra vez.
 
-**`✗ No pude activar Zero Trust desde aquí (...). Actívalo en ...: elige un nombre de equipo y el plan Free.`** El instalador intentó activar Zero Trust con tres nombres de equipo y Cloudflare no lo aceptó; entre paréntesis viene el motivo. Abra el enlace, actívelo (página 2, sección 2.3), vuelva a la terminal y presione Enter.
+**`✗ No pude activar Zero Trust desde aquí (...). Actívelo en ...: elija un nombre de equipo y el plan Free.`** El instalador intentó activar Zero Trust con tres nombres de equipo y Cloudflare no lo aceptó; entre paréntesis viene el motivo. Abra el enlace, actívelo (página 2, sección 2.3), vuelva a la terminal y presione Enter.
 
 **`Cloudflare no respondió al revisar: ... No pude comprobar esos permisos.`** Presione Enter para reintentar.
 
@@ -127,7 +127,7 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 
 ## Google Cloud: proyecto y facturación
 
-**`gcloud no tiene una sesión iniciada. En Cloud Shell viene iniciada; si no, corre: gcloud auth login`** Cierre Cloud Shell y vuelva a abrirlo. Si sigue igual, escriba `gcloud auth login`, abra el enlace que muestra, elija la cuenta del curso, copie el código que da Google, péguelo en la terminal y corra de nuevo el instalador.
+**`gcloud no tiene una sesión iniciada. En Cloud Shell viene iniciada; si no, corra: gcloud auth login`** Cierre Cloud Shell y vuelva a abrirlo. Si sigue igual, escriba `gcloud auth login`, abra el enlace que muestra, elija la cuenta del curso, copie el código que da Google, péguelo en la terminal y corra de nuevo el instalador.
 
 **`✓ gcloud con la sesión de ...` muestra otra cuenta.** Presione Ctrl+C y abra Cloud Shell con la cuenta del curso (ver «Al abrir Cloud Shell»).
 
@@ -139,11 +139,11 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 - Si habla de las condiciones del servicio (Terms of Service), la cuenta del curso nunca entró a la consola. Entre a `console.cloud.google.com` con esa cuenta, acepte las condiciones (página 2, sección 2.4), vuelva a la terminal y presione Enter.
 - Si habla de una cuota de proyectos («quota»), la cuenta llegó al máximo de proyectos que Google le permite. Borre un proyecto que no use en `console.cloud.google.com` o escriba el id de uno que ya exista.
 
-**`Google Cloud pide una cuenta de facturación con tarjeta, aunque el uso de un curso quede dentro de la capa gratuita. Créala con la cuenta del curso en ...`** La cuenta del curso no tiene ninguna cuenta de facturación abierta. Créela como dice la página 2, sección 2.4, vuelva a la terminal y presione Enter.
+**`Google Cloud pide una cuenta de facturación con tarjeta, aunque el uso de un curso quede dentro de la capa gratuita. Créela con la cuenta del curso en ...`** La cuenta del curso no tiene ninguna cuenta de facturación abierta. Créela como dice la página 2, sección 2.4, vuelva a la terminal y presione Enter.
 
 **`✗ No pude listar las cuentas de facturación (...).`** Google no respondió a la consulta. Presione Enter para reintentar, o escriba el id de la cuenta de facturación: está en `console.cloud.google.com/billing`, en la columna «ID de la cuenta de facturación», y tiene la forma `XXXXXX-XXXXXX-XXXXXX`. Si lo escribe con otra forma, el instalador responde `✗ El id tiene tres grupos de 6 letras o números separados por guiones.` y pregunta de nuevo.
 
-**`✗ No pude vincular la facturación (...). Vincúlala en ...`** Abra el enlace, elija la cuenta de facturación del curso, vuelva a la terminal y presione Enter. Entre paréntesis viene el motivo que dio Google; si habla de permisos, Cloud Shell está abierto con una cuenta que no administra esa cuenta de facturación.
+**`✗ No pude vincular la facturación (...). Vincúlela en ...`** Abra el enlace, elija la cuenta de facturación del curso, vuelva a la terminal y presione Enter. Entre paréntesis viene el motivo que dio Google; si habla de permisos, Cloud Shell está abierto con una cuenta que no administra esa cuenta de facturación.
 
 **`Google respondió con un error pasajero (una cuota por minuto, o un permiso recién creado que todavía no rige); reintento en ... s...`** Es normal justo después de crear el proyecto. El instalador reintenta tres veces, esperando cada vez un poco más. Si después de eso el paso falla, corra de nuevo el instalador en unos minutos.
 
@@ -155,7 +155,7 @@ La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. P
 
 ## Quién entra
 
-**`Escribe al menos un correo.`** o **`No parecen correos: ...`** Revise los correos que nombra el mensaje. Se separan con coma. Los mismos mensajes aparecen en `python3 instalar.py acceso`, que vuelve a preguntar la lista.
+**`Escriba al menos un correo.`** o **`No parecen correos: ...`** Revise los correos que nombra el mensaje. Se separan con coma. Los mismos mensajes aparecen en `python3 instalar.py acceso`, que vuelve a preguntar la lista.
 
 ## Cloudflare: sitio, base y archivos
 
@@ -163,7 +163,7 @@ La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. P
 
 **`✗ Solo minúsculas, números y guiones.`** El subdominio tiene un carácter no permitido. Escriba otro.
 
-**`✗ Cloudflare no lo aceptó (...). Prueba con otro.`** El subdominio ya es de otra cuenta. Pruebe con otro nombre. Si Cloudflare rechaza todos los nombres, revise que el token tenga Workers Scripts con «Edit» o créelo en el panel como dice la página 3, sección 3.5, y corra de nuevo el instalador.
+**`✗ Cloudflare no lo aceptó (...). Pruebe con otro.`** El subdominio ya es de otra cuenta. Pruebe con otro nombre. Si Cloudflare rechaza todos los nombres, revise que el token tenga Workers Scripts con «Edit» o créelo en el panel como dice la página 3, sección 3.5, y corra de nuevo el instalador.
 
 **`No pude leer el subdominio de workers.dev: ...`**, **`No pude listar las bases D1: ...`**, **`No pude crear la base D1 ...: ...`**, **`No pude consultar el bucket ...: ...`**, **`No pude crear el bucket ...: ...`** o **`La consulta a D1 falló: ...`** Después de los dos puntos viene el código y el mensaje de Cloudflare. Si el mensaje habla de autenticación o permisos (por ejemplo, el código 10000), revise que el token tenga las cinco filas con «Edit» (página 2, sección 2.3). Si habla de un error interno o de un servicio no disponible, espere unos minutos y corra de nuevo.
 
@@ -185,15 +185,15 @@ La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. P
 
 ## Access, publicación y plantilla
 
-**`Falló: node scripts/acceso.mjs ...`** con `Zero Trust no está activado en esta cuenta. Actívalo en one.dash.cloudflare.com (plan Free).` Active Zero Trust (página 2, sección 2.3) y corra de nuevo. Si las últimas líneas muestran un error de Cloudflare con el código 10000, al token le faltan los permisos de Access: revise las dos filas «Access: ...» del token.
+**`Falló: node scripts/acceso.mjs ...`** con `Zero Trust no está activado en esta cuenta. Actívelo en one.dash.cloudflare.com (plan Free).` Active Zero Trust (página 2, sección 2.3) y corra de nuevo. Si las últimas líneas muestran un error de Cloudflare con el código 10000, al token le faltan los permisos de Access: revise las dos filas «Access: ...» del token.
 
 **`acceso.mjs terminó sin dejar ACCESO_EQUIPO y ACCESO_AUD.`** Corra de nuevo. Si se repite, avise a quien mantiene el sistema.
 
 **`El sitio todavía no responde (...); reintento en 20 s...`** Es normal en un sitio recién publicado. El instalador reintenta hasta seis veces.
 
-**`El sitio ... no responde. Si se acaba de crear, espera unos minutos y corre de nuevo el instalador: retoma desde aquí.`** Espere diez minutos y corra de nuevo.
+**`El sitio ... no responde. Si se acaba de crear, espere unos minutos y corra de nuevo el instalador: retoma desde aquí.`** Espere diez minutos y corra de nuevo.
 
-**`El sitio rechazó el token del motor (...). ¿Se publicó con los secretos? Corre de nuevo el instalador.`** Corra de nuevo: vuelve a publicar el sitio con sus tokens.
+**`El sitio rechazó el token del motor (...). ¿Se publicó con los secretos? Corra de nuevo el instalador.`** Corra de nuevo: vuelve a publicar el sitio con sus tokens.
 
 **`No pude subir: ...`** Corra de nuevo. Solo sube los archivos que faltan.
 
@@ -215,7 +215,7 @@ En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve
 
 ## Actualizar, credenciales, estado y acceso
 
-**`Al .env le falta ... ¿Se terminó la instalación? Corre: python3 instalar.py`** Está en otra carpeta o la instalación no terminó. Revise la carpeta (página 5, sección 5.1). Si está en la correcta, corra `python3 instalar.py` para completarla.
+**`Al .env le falta ... ¿Se terminó la instalación? Corra: python3 instalar.py`** Está en otra carpeta o la instalación no terminó. Revise la carpeta (página 5, sección 5.1). Si está en la correcta, corra `python3 instalar.py` para completarla.
 
 **`python3 instalar.py estado` muestra `✗ plantilla de semestre en el sitio`.** Con `HTTP 200, 0 archivos`, la plantilla no se subió. Con `HTTP 401` o `HTTP 403`, el sitio no aceptó el token del motor. En los dos casos corra `python3 instalar.py`: sube los archivos que faltan y vuelve a publicar el sitio con sus tokens.
 
@@ -225,11 +225,11 @@ En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve
 
 **`Hay archivos del repositorio cambiados en este equipo; git no puede traer la versión nueva encima:`** seguido de una lista de archivos. Alguien editó archivos del sistema en Cloud Shell. Si no fue a propósito, descarte esos cambios con `git checkout -- .` y corra de nuevo `python3 instalar.py actualizar`. Esto no toca el `.env`.
 
-**`Elige 1, 2 o 3.`** En `credenciales`, escriba solo el número.
+**`Elija 1, 2 o 3.`** En `credenciales`, escriba solo el número.
 
-**`estado` muestra `✗ proyecto de Google Cloud` con `No encuentro el proyecto ..., o tu cuenta no tiene acceso.`** Cloud Shell está abierto con una cuenta que no es la dueña del proyecto, o el proyecto se borró. Abra Cloud Shell con la cuenta del curso y vuelva a consultar. Si el proyecto ya no aparece en `console.cloud.google.com`, siga los pasos de «El motor no responde» para usar uno nuevo.
+**`estado` muestra `✗ proyecto de Google Cloud` con `No encuentro el proyecto ..., o su cuenta no tiene acceso.`** Cloud Shell está abierto con una cuenta que no es la dueña del proyecto, o el proyecto se borró. Abra Cloud Shell con la cuenta del curso y vuelva a consultar. Si el proyecto ya no aparece en `console.cloud.google.com`, siga los pasos de «El motor no responde» para usar uno nuevo.
 
-**`estado` muestra `✗ proyecto de Google Cloud` con `El proyecto ... no tiene la facturación activada. Actívala en ...`.** La facturación se desvinculó, por ejemplo porque se cerró la cuenta de facturación o terminó la prueba gratuita sin pasar a cuenta pagada (página 2, sección 2.4). Abra el enlace, vincule una cuenta de facturación abierta y vuelva a consultar. Mientras tanto, el motor no funciona.
+**`estado` muestra `✗ proyecto de Google Cloud` con `El proyecto ... no tiene la facturación activada. Actívela en ...`.** La facturación se desvinculó, por ejemplo porque se cerró la cuenta de facturación o terminó la prueba gratuita sin pasar a cuenta pagada (página 2, sección 2.4). Abra el enlace, vincule una cuenta de facturación abierta y vuelva a consultar. Mientras tanto, el motor no funciona.
 
 **`estado` muestra `? proyecto de Google Cloud` con `No pude revisar la facturación del proyecto (...).`** La cuenta de Cloud Shell no puede leer la facturación. Si la página «Facturación» del proyecto la muestra vinculada, no hay nada que hacer.
 

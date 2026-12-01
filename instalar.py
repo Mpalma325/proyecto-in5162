@@ -9,7 +9,7 @@ Python y git.
     python3 instalar.py estado          # qué existe y qué falta, sin cambiar nada
     python3 instalar.py credenciales    # cambiar la clave de OpenAI, la del correo o el token
     python3 instalar.py acceso          # cambiar los correos del equipo que entran al sitio
-    python3 instalar.py cuestionario    # responder de nuevo qué quieres hacer con la plataforma
+    python3 instalar.py cuestionario    # responder de nuevo qué quiere hacer con la plataforma
     python3 instalar.py desmontar       # respalda y borra todo lo de este curso (pide confirmación)
     python3 instalar.py --simular       # muestra cada comando en vez de correrlo
 
@@ -20,7 +20,7 @@ Detalle técnico: docs/instalador.md.
 import sys
 
 if sys.version_info < (3, 11):
-    print(f"Este instalador necesita Python 3.11 o más nuevo (tienes {sys.version.split()[0]}).")
+    print(f"Este instalador necesita Python 3.11 o más nuevo (tiene {sys.version.split()[0]}).")
     sys.exit(1)
 
 from instalador.principal import main  # noqa: E402

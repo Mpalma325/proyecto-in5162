@@ -94,7 +94,7 @@ def fusionar_config(existente: str, valores: dict[str, str],
             continue
         raise Falla(f'web/{nombre} tiene {clave} = "{antes}", y en el .env {clave_env} es "{ahora}". '
                     "No lo piso: el sitio quedaría apuntando a otra cosa. Si el .env está bien, "
-                    f"borra web/{nombre} y corre de nuevo; si el archivo está bien, copia ese "
+                    f"borre web/{nombre} y corra de nuevo; si el archivo está bien, copie ese "
                     f"valor a {clave_env} en el .env.")
     return finales, conservados
 
@@ -323,13 +323,13 @@ def subir_plantilla(ej: Ejecutor, web_url: str, token: str, valores: dict[str, s
             break
         if estado in (401, 403):
             raise Falla(f"El sitio rechazó el token del motor ({estado}). ¿Se publicó con los "
-                        "secretos? Corre de nuevo el instalador.")
+                        "secretos? Corra de nuevo el instalador.")
         if intento < intentos - 1:
             ej.escribir(f"  El sitio todavía no responde ({estado}); reintento en {int(espera)} s...")
             time.sleep(espera)
     else:
-        raise Falla(f"El sitio {base} no responde. Si se acaba de crear, espera unos minutos y "
-                    "corre de nuevo el instalador: retoma desde aquí.")
+        raise Falla(f"El sitio {base} no responde. Si se acaba de crear, espere unos minutos y "
+                    "corra de nuevo el instalador: retoma desde aquí.")
     hay = {a.get("ruta") for a in lista if isinstance(a, dict)}
     r = {"nuevos": [], "ya_estaban": [], "fallidos": []}
     r["reemplazados"] = []
