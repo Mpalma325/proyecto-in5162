@@ -952,8 +952,9 @@ reg = "\n".join(ctx.ej.registro)
 check("--simular: muestra acceso.mjs con la lista nueva, en minúsculas",
       codigo == 0 and "node scripts/acceso.mjs --config wrangler.zz9999.toml profe@ejemplo.cl nuevo@ejemplo.cl"
       in reg, reg[-600:])
+# El único secreto que toca es la configuración guardada (zz9999-config), con la lista nueva.
 check("--simular: no corre nada (ni motor, ni secretos, ni publicación) y no escribe el .env",
-      not re.search(r"run deploy|secrets|wrangler deploy|/query", reg)
+      not re.search(r"run deploy|secrets (?!.*zz9999-config)|wrangler deploy|/query", reg)
       and Entorno(ctx.env.ruta).get("ACCESO_CORREOS") == EQUIPO["ACCESO_CORREOS"], reg)
 check("muestra quiénes entran hoy", any("Hoy entran: profe@ejemplo.cl, ayudante@ejemplo.cl" in str(s) for s in salida))
 
@@ -995,8 +996,12 @@ check("corre acceso.mjs con la lista nueva y la guarda en el .env",
                              r"nuevo@ejemplo\.cl$")
       and env.get("ACCESO_CORREOS") == "profe@ejemplo.cl,nuevo@ejemplo.cl", (codigo, p.llamadas, lineas[-5:]))
 check("Access mantuvo la aplicación: no vuelve a publicar el sitio ni toca el motor",
-      not p.hubo(r"wrangler deploy|npm run preparar|gcloud run|gcloud secrets")
+      not p.hubo(r"wrangler deploy|npm run preparar|gcloud run|gcloud secrets (?!.*zz9999-config)")
       and any("no necesita publicarse" in s for s in lineas), p.llamadas)
+check("deja la lista nueva en la configuración guardada del curso",
+      any(c.startswith("gcloud secrets versions add zz9999-config") and e and
+          '"ACCESO_CORREOS": "profe@ejemplo.cl,nuevo@ejemplo.cl"' in e and "OPENAI" not in e
+          for c, e in p.llamadas), p.llamadas)
 
 
 carpeta_aud = Path(tempfile.mkdtemp())

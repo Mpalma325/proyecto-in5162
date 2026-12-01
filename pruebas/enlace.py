@@ -405,7 +405,7 @@ check("GET /salud responde ok", json.loads(pedir("GET", "/salud")[2]).get("ok") 
 conf = json.loads(pedir("GET", "/api/config")[2])
 check("/api/config dice que es la prueba, los alcances y los dominios",
       conf["prueba"] is True and "cloud-platform" in conf["alcances"] and conf["dominios"] == [])
-check("/api/ayudas trae los doce pasos", set(json.loads(pedir("GET", "/api/ayudas")[2])) == set(guia.PASOS))
+check("/api/ayudas trae los pasos de la instalación y del mantenimiento", set(json.loads(pedir("GET", "/api/ayudas")[2])) == set(guia.PASOS))
 check("sin sesión, /api/sesion da 401", pedir("GET", "/api/sesion")[0] == 401)
 check("sin sesión, un trabajo da 401", pedir("GET", "/api/trabajos/abcdefghijkl?desde=0")[0] == 401)
 token = json.loads(pedir("GET", "/api/prueba/token?minutos=60")[2])["token"]
