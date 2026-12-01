@@ -165,3 +165,24 @@ Si la carpeta se perdió, los datos del curso no se pierden: están en Cloudflar
 ## 5.8 Cada semestre nuevo
 
 No hace falta Cloud Shell. En el sitio, «Configuración», «Nuevo semestre…», escriba el identificador (por ejemplo `2027-2`), haga clic en «Crear y activar» y confirme. El semestre anterior queda guardado y se puede volver a mirar en «Resultados». Después cargue la lista de alumnos y las preguntas como en la página 4.
+
+## 5.9 Desmontar el curso
+
+```
+python3 instalar.py desmontar
+```
+
+Borra en Cloudflare y en Google Cloud lo que el instalador creó para este curso. Sirve cuando el curso deja de usar la plataforma o cuando se instaló uno de prueba. Antes de borrar hace cuatro cosas, en este orden:
+
+1. Muestra la lista de lo que existe del curso: el sitio, sus aplicaciones de Access, la base de datos, el almacenamiento de los semestres, la alerta de presupuesto y el proyecto de Google Cloud. Busca solo por el código del curso, así que lo de otro curso en la misma cuenta no aparece en la lista ni se toca.
+2. Guarda un respaldo en la carpeta `respaldos/desmontar/` del sistema: todos los archivos de los semestres y una copia de la base de datos. Si el respaldo falla, se detiene sin borrar nada. Esa carpeta tiene datos de alumnos y se pierde junto con la carpeta de Cloud Shell: si quiere conservarla, descárguela antes (en el editor de Cloud Shell, clic derecho sobre la carpeta y «Download»).
+3. Pide escribir el código del curso tal como está en el `.env`, con mayúsculas. Si no coincide, no borra nada.
+4. Si el proyecto de Google Cloud no tiene el nombre que le pone el instalador (`<curso>-cursos`), puede tener otras cosas además del motor. En ese caso lo pregunta aparte y hay que escribir su id; con Enter, el proyecto queda como está.
+
+Después borra, en orden: el sitio primero, para que deje de responder; luego Access, la base y el almacenamiento, y al final la alerta y el proyecto. Lo de Cloudflare no se puede recuperar. El proyecto de Google queda apagado 30 días y en ese plazo se recupera con `gcloud projects undelete <id del proyecto>`; después Google lo borra solo.
+
+No toca la cuenta de facturación, el equipo de Zero Trust (que pueden usar otros cursos), el token de Cloudflare ni la clave de OpenAI. Si ya no sirven, bórrelos a mano: el token en Cloudflare, en My Profile › API Tokens, y la clave en la página de claves de OpenAI. El archivo `.env` queda en la carpeta.
+
+Si algo no se pudo borrar, el comando lo dice. Córralo de nuevo: lo que ya no existe se salta.
+
+Para ver qué haría sin borrar nada: `python3 instalar.py desmontar --simular`.
