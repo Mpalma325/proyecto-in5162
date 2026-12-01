@@ -63,17 +63,41 @@ class Ejecutor:
     En simulación nada sale del equipo. Una consulta (`lectura=True`) responde
     como si el recurso no existiera, salvo que se le dé un valor `simulado`; así
     la simulación muestra todo lo que haría una instalación desde cero.
+
+    Lo que usa el enlace de instalación (instalador/enlace/), y la terminal no:
+    - `entorno`: variables que se agregan a cada programa (la sesión de gcloud
+      de quien instala, en una carpeta propia de esa instalación);
+    - `antes(cmd)`: se llama antes de cada programa y cada pedido, y puede
+      lanzar una Falla (instalación detenida, permiso de Google vencido);
+    - `despues(cmd, resultado)`: se llama con el resultado de cada programa,
+      antes de decidir si falló, y también puede lanzar una Falla (gcloud
+      respondió que el permiso ya no sirve);
+    - `transmitir(linea)`: recibe lo que escriben los programas que en la
+      terminal se ven en pantalla (`mostrar`), línea a línea, mientras corren.
     """
 
     def __init__(self, simular: bool = False, escribir=print,
-                 correr_proceso=subprocess.run, abrir=urllib.request.urlopen):
+                 correr_proceso=subprocess.run, abrir=urllib.request.urlopen, *,
+                 entorno: dict | None = None, antes=None, despues=None, transmitir=None):
         self.simular = simular
         self.escribir = escribir
         self._correr = correr_proceso
         self._abrir = abrir
         self.dormir = time.sleep
+        self.entorno = dict(entorno or {})
+        self.antes = antes
+        self.despues = despues
+        self.transmitir = transmitir
+        # El programa que se está transmitiendo, para poder detenerlo.
+        self._proceso = None
         # Cada comando y cada pedido, en orden. Lo leen las pruebas.
         self.registro: list[str] = []
+
+    def detener(self) -> None:
+        """Termina el programa que se está transmitiendo, si hay uno."""
+        proceso = self._proceso
+        if proceso is not None and proceso.poll() is None:
+            proceso.terminate()
 
     # ------------------------------------------------------------ programas
 
@@ -91,6 +115,8 @@ class Ejecutor:
         linea = texto_comando(cmd)
         if cwd and Path(cwd).resolve() != RAIZ:
             linea = f"(en {Path(cwd).resolve().relative_to(RAIZ).as_posix()}/) {linea}"
+        if self.antes:
+            self.antes(cmd)
         self.registro.append(linea)
         if self.simular:
             self.escribir(f"  [simular] $ {linea}")
@@ -100,10 +126,12 @@ class Ejecutor:
         # En Windows gcloud y npx son .cmd: subprocess no los encuentra por nombre.
         programa = shutil.which(cmd[0]) or cmd[0]
         # gcloud está escrito en Python: en Windows, sin esto, escribe los acentos como «?».
-        entorno = {"PYTHONIOENCODING": "utf-8", **os.environ, **(env or {})}
+        entorno = {"PYTHONIOENCODING": "utf-8", **os.environ, **self.entorno, **(env or {})}
         for intento in range(1, REINTENTOS_PASAJEROS + 1):
             try:
-                if mostrar:
+                if mostrar and self.transmitir:
+                    resultado = self._transmitiendo([programa, *cmd[1:]], cwd, entorno, entrada)
+                elif mostrar:
                     r = self._correr([programa, *cmd[1:]], cwd=cwd, env=entorno,
                                      input=entrada, text=True, encoding="utf-8", errors="replace",
                                      **({} if entrada is not None else {"stdin": subprocess.DEVNULL}))
@@ -116,6 +144,8 @@ class Ejecutor:
                     resultado = Resultado(r.returncode, r.stdout or "", r.stderr or "")
             except FileNotFoundError:
                 raise Falla(f"No encontré el programa «{cmd[0]}». ¿Está instalado y en el PATH?")
+            if self.despues:
+                self.despues(cmd, resultado)
             if resultado.ok or intento == REINTENTOS_PASAJEROS or \
                     not any(m in resultado.error for m in MARCAS_PASAJERAS):
                 break
@@ -126,6 +156,42 @@ class Ejecutor:
             detalle = (resultado.error or resultado.salida).strip()[-1500:]
             raise Falla(f"Falló: {linea}" + (f"\n{detalle}" if detalle else ""))
         return resultado
+
+    def _transmitiendo(self, cmd: list[str], cwd, entorno: dict, entrada: str | None) -> Resultado:
+        """Un programa de los que se muestran, con su salida pasada línea a línea
+        a `transmitir` mientras corre. Las últimas líneas quedan como `error`, para
+        que una Falla diga por qué terminó mal.
+
+        Con un `correr_proceso` de prueba (no subprocess.run) no hay proceso que
+        leer en vivo: se corre capturando y las líneas se pasan al final."""
+        ultimas: list[str] = []
+
+        def pasar(texto: str) -> None:
+            for parte in texto.splitlines():
+                ultimas.append(parte)
+                del ultimas[:-60]
+                self.transmitir(parte)
+
+        if self._correr is not subprocess.run:
+            r = self._correr(cmd, cwd=cwd, env=entorno, input=entrada, capture_output=True, text=True,
+                             encoding="utf-8", errors="replace",
+                             **({} if entrada is not None else {"stdin": subprocess.DEVNULL}))
+            pasar((r.stdout or "") + ("\n" if r.stdout and r.stderr else "") + (r.stderr or ""))
+            return Resultado(r.returncode, "", "\n".join(ultimas))
+        proceso = subprocess.Popen(cmd, cwd=cwd, env=entorno, text=True, encoding="utf-8", errors="replace",
+                                   stdin=subprocess.PIPE if entrada is not None else subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self._proceso = proceso
+        try:
+            if entrada is not None:
+                proceso.stdin.write(entrada)
+                proceso.stdin.close()
+            for linea in proceso.stdout:
+                pasar(linea.rstrip("\r\n"))
+            codigo = proceso.wait()
+        finally:
+            self._proceso = None
+        return Resultado(codigo, "", "\n".join(ultimas))
 
     def existe(self, cmd: list[str], **kw) -> bool:
         """Si una consulta (un `describe`) termina bien. No muestra nada."""
@@ -143,6 +209,8 @@ class Ejecutor:
         o 5xx no es excepción: se devuelve con su estado. Si no hubo conexión,
         el estado es 0 y el cuerpo, el motivo.
         """
+        if self.antes:
+            self.antes(["http", metodo, url])
         self.registro.append(f"{metodo} {url}")
         if self.simular:
             self.escribir(f"  [simular] {metodo} {url}")
@@ -257,14 +325,20 @@ def sin_repetir(valor: str) -> str:
 
 
 class Preguntador:
-    """Hace las preguntas. Las pruebas le pasan una lista de respuestas."""
+    """Hace las preguntas en la terminal. Las pruebas le pasan una lista de respuestas.
+
+    `clave` y `opciones` no se usan aquí: nombran el dato y sus alternativas
+    para el enlace de instalación (instalador/remoto.py, PreguntadorRemoto),
+    que muestra la pregunta en la página en vez de leerla de la terminal. La
+    terminal ya escribió las alternativas antes de preguntar."""
 
     def __init__(self, leer=input, leer_secreto=getpass.getpass, escribir=print):
         self._leer = leer
         self._leer_secreto = leer_secreto
         self.escribir = escribir
 
-    def pedir(self, texto: str, *, defecto: str = "", secreto: bool = False) -> str:
+    def pedir(self, texto: str, *, defecto: str = "", secreto: bool = False, clave: str = "",
+              opciones: list[tuple[str, str]] | None = None) -> str:
         sufijo = f" [{defecto}]" if defecto and not secreto else ""
         while True:
             try:
@@ -280,14 +354,14 @@ class Preguntador:
                 return valor
             self.escribir("  Falta este dato.")
 
-    def esperar(self, texto: str = "Presione Enter cuando esté listo") -> None:
+    def esperar(self, texto: str = "Presione Enter cuando esté listo", *, clave: str = "") -> None:
         """Una pausa mientras la persona hace algo en el navegador."""
         try:
             self._leer(f"{texto}: ")
         except EOFError:
             raise Falla("Se cortó la entrada antes de terminar las preguntas.")
 
-    def si_no(self, texto: str, defecto: bool = False) -> bool:
+    def si_no(self, texto: str, defecto: bool = False, *, clave: str = "") -> bool:
         try:
             r = (self._leer(f"{texto} ({'S/n' if defecto else 's/N'}): ") or "").strip().lower()
         except EOFError:
