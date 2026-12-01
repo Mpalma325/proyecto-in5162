@@ -135,10 +135,11 @@ class Ejecutor:
 
     def pedir(self, metodo: str, url: str, *, token: str | None = None, datos=None,
               cabeceras: dict | None = None, lectura: bool = True, simulado=None,
-              tiempo: float = 30) -> tuple[int, object]:
+              tiempo: float = 30, crudo: bool = False) -> tuple[int, object]:
         """Hace un pedido HTTP y devuelve (estado, cuerpo).
 
-        El cuerpo viene como JSON si se puede leer así, si no como bytes. Un 4xx
+        El cuerpo viene como JSON si se puede leer así, si no como bytes; con
+        `crudo`, siempre como bytes (un archivo que se respalda tal cual). Un 4xx
         o 5xx no es excepción: se devuelve con su estado. Si no hubo conexión,
         el estado es 0 y el cuerpo, el motivo.
         """
@@ -161,7 +162,8 @@ class Ejecutor:
         req = urllib.request.Request(url, data=cuerpo, method=metodo, headers=h)
         try:
             with self._abrir(req, timeout=tiempo) as r:
-                return r.status, _cuerpo(r.read())
+                datos = r.read()
+                return r.status, datos if crudo else _cuerpo(datos)
         except urllib.error.HTTPError as e:
             return e.code, _cuerpo(e.read())
         except (urllib.error.URLError, TimeoutError, OSError) as e:

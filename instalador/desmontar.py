@@ -1,0 +1,329 @@
+"""
+Desmontar un curso: borra en Cloudflare y en Google Cloud lo que el instalador
+creó para él, y nada más.
+
+    python3 instalar.py desmontar             # respalda, muestra la lista y pide el nombre del curso
+    python3 instalar.py desmontar --simular   # solo muestra qué haría
+
+1. Respaldo. Baja todos los archivos del bucket del curso y exporta la base D1
+   a respaldos/desmontar/<CURSO>-<fecha>/ (git ignora esa carpeta: tiene datos
+   de alumnos). Si el respaldo falla, no se borra nada.
+2. Lista. Lo que existe y es de este curso, según los nombres que deja el
+   instalador: el Worker <curso>, las aplicaciones de Access del dominio del
+   sitio, la base D1 <curso>, el bucket <curso>-semestres, la alerta de
+   presupuesto «<CURSO> motor» y el proyecto de Google Cloud. Lo de otro curso
+   en la misma cuenta no aparece: varios cursos pueden compartir la cuenta de
+   Cloudflare y el equipo de Access.
+3. Confirmación. Hay que escribir el nombre del curso. Si el proyecto de Google
+   no tiene el nombre que le pone el instalador (<curso>-cursos…), puede tener
+   otras cosas: se pregunta aparte y hay que escribir su id.
+4. Borrado, en orden: el Worker primero (el sitio deja de responder), después
+   Access, la base y el bucket, y al final la alerta y el proyecto. Un proyecto
+   borrado queda apagado 30 días y se recupera con `gcloud projects undelete`;
+   lo de Cloudflare no se recupera.
+
+No toca el equipo de Zero Trust, la cuenta de facturación, el token de
+Cloudflare ni la clave de OpenAI: si ya no sirven, se borran a mano. El .env
+queda donde está. Se puede correr de nuevo: lo que ya no existe se salta.
+El curso base del repositorio (el `name` de web/wrangler.toml) no se desmonta
+con esto.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
+
+from .cloudflare import BASE_WRANGLER, host, leer_vars, nombre_config
+from .comun import RAIZ, WEB, Falla, paso
+from .validar import CF_API
+
+CARPETA_RESPALDOS = RAIZ / "respaldos" / "desmontar"
+
+
+@dataclass
+class Recurso:
+    """Una cosa que se va a borrar: qué es (para la lista) y cómo se borra."""
+    tipo: str
+    nombre: str
+    borrar: object  # () -> (ok, detalle)
+    aparte: bool = False  # el proyecto de Google con otro nombre: se confirma por separado
+
+
+@dataclass
+class Plan:
+    recursos: list[Recurso] = field(default_factory=list)
+    avisos: list[str] = field(default_factory=list)
+
+
+# ---------------------------------------------------------------- Cloudflare
+
+
+class Cuenta:
+    """Pedidos a la API de Cloudflare de la cuenta del curso."""
+
+    def __init__(self, ej, token: str, cuenta: str):
+        self.ej, self.token, self.cuenta = ej, token, cuenta
+
+    def pedir(self, metodo: str, ruta: str, *, lectura: bool = True, crudo: bool = False):
+        return self.ej.pedir(metodo, f"{CF_API}/accounts/{self.cuenta}{ruta}", token=self.token,
+                             lectura=lectura, crudo=crudo,
+                             simulado=None if lectura or metodo != "DELETE" else (200, {"success": True}))
+
+    def lista(self, ruta: str, que: str) -> list:
+        estado, cuerpo = self.pedir("GET", ruta)
+        if not (isinstance(cuerpo, dict) and cuerpo.get("success")):
+            if self.ej.simular:
+                return []
+            raise Falla(f"No pude listar {que} en Cloudflare (respondió {estado}).")
+        r = cuerpo.get("result") or []
+        return r.get("buckets", []) if isinstance(r, dict) else r
+
+    def borrar(self, ruta: str) -> tuple[bool, str]:
+        estado, cuerpo = self.pedir("DELETE", ruta, lectura=False)
+        if isinstance(cuerpo, dict) and cuerpo.get("success"):
+            return True, ""
+        if estado == 404:
+            return True, "ya no estaba"
+        errores = cuerpo.get("errors") if isinstance(cuerpo, dict) else None
+        return False, "; ".join(f"{e.get('code')}: {e.get('message')}" for e in errores or []) or f"HTTP {estado}"
+
+    def objetos(self, bucket: str) -> list[str]:
+        claves, cursor = [], ""
+        while True:
+            q = "?per_page=1000" + (f"&cursor={quote(cursor)}" if cursor else "")
+            estado, cuerpo = self.pedir("GET", f"/r2/buckets/{bucket}/objects{q}")
+            if not (isinstance(cuerpo, dict) and cuerpo.get("success")):
+                if self.ej.simular:
+                    return claves
+                raise Falla(f"No pude listar los archivos del bucket {bucket} (respondió {estado}).")
+            claves += [o["key"] for o in cuerpo.get("result") or []]
+            info = cuerpo.get("result_info") or {}
+            cursor = info.get("cursor") or ""
+            if not info.get("is_truncated") or not cursor:
+                return claves
+
+    def vaciar_y_borrar_bucket(self, bucket: str) -> tuple[bool, str]:
+        malos = [k for k in self.objetos(bucket)
+                 if not self.borrar(f"/r2/buckets/{bucket}/objects/{quote(k, safe='')}")[0]]
+        if malos:
+            return False, f"no pude borrar {len(malos)} archivo(s), por ejemplo {malos[0]}"
+        return self.borrar(f"/r2/buckets/{bucket}")
+
+
+def _mostrar(ruta: Path) -> str:
+    """La ruta como se le muestra a la persona: relativa a la carpeta del sistema si se puede."""
+    try:
+        return ruta.relative_to(RAIZ).as_posix()
+    except ValueError:
+        return str(ruta)
+
+
+def _ruta_segura(clave: str) -> bool:
+    partes = clave.split("/")
+    return not clave.startswith("/") and all(p not in ("", ".", "..") and ":" not in p and "\\" not in p
+                                             for p in partes)
+
+
+# ---------------------------------------------------------------- Google
+
+
+def _g(*args: str) -> list[str]:
+    return ["gcloud", *args]
+
+
+def _presupuestos(ej, proyecto: str, curso: str) -> tuple[str, list[str]]:
+    """(cuenta de facturación, nombres de las alertas «<CURSO> motor» de este proyecto)."""
+    r = ej.correr(_g("billing", "projects", "describe", proyecto, "--format=value(billingAccountName)"),
+                  lectura=True, puede_fallar=True, simulado="billingAccounts/000000-AAAAAA-BBBBBB")
+    cuenta = r.salida.strip().rsplit("/", 1)[-1] if r.ok else ""
+    if not cuenta:
+        return "", []
+    numero = ej.correr(_g("projects", "describe", proyecto, "--format=value(projectNumber)"),
+                       lectura=True, puede_fallar=True, simulado="123456789").salida.strip()
+    r = ej.correr(_g("billing", "budgets", "list", f"--billing-account={cuenta}", "--format=json"),
+                  lectura=True, puede_fallar=True, simulado="[]")
+    try:
+        lista = json.loads(r.salida or "[]") if r.ok else []
+    except ValueError:
+        lista = []
+    nombre = f"{curso.upper()} motor"
+    return cuenta, [b["name"] for b in lista
+                    if b.get("displayName") == nombre
+                    and f"projects/{numero}" in ((b.get("budgetFilter") or {}).get("projects") or [])]
+
+
+def _proyecto_vivo(ej, proyecto: str) -> bool:
+    r = ej.correr(_g("projects", "describe", proyecto, "--format=value(lifecycleState)"),
+                  lectura=True, puede_fallar=True, simulado="ACTIVE")
+    return r.ok and r.salida.strip() == "ACTIVE"
+
+
+def _hecho(r) -> tuple[bool, str]:
+    return r.ok, "" if r.ok else (r.error or r.salida).strip()[-300:]
+
+
+# ---------------------------------------------------------------- el plan
+
+
+def curso_base() -> str:
+    """El curso que publica el repositorio con web/wrangler.toml (IN5162): ese no se desmonta."""
+    try:
+        return leer_vars(BASE_WRANGLER.read_text(encoding="utf-8")).get("name", "").lower()
+    except OSError:
+        return ""
+
+
+def armar_plan(ctx, cf: Cuenta) -> Plan:
+    env, ej = ctx.env, ctx.ej
+    curso = env.get("CURSO")
+    c = curso.lower()
+    plan = Plan()
+
+    if any(s.get("id") == c for s in cf.lista("/workers/scripts", "los Workers")):
+        plan.recursos.append(Recurso("Worker (el sitio)", c, lambda: cf.borrar(f"/workers/scripts/{c}")))
+
+    sitio = host(env.get("WEB_URL"))
+    if sitio:
+        for app in cf.lista("/access/apps", "las aplicaciones de Access"):
+            dominio = app.get("domain") or ""
+            if dominio == sitio or dominio.startswith(sitio + "/"):
+                plan.recursos.append(Recurso("aplicación de Access", f"{app.get('name')} ({dominio})",
+                                             lambda i=app["id"]: cf.borrar(f"/access/apps/{i}")))
+    else:
+        plan.avisos.append("El .env no tiene WEB_URL: no busco aplicaciones de Access.")
+
+    for base in cf.lista("/d1/database", "las bases D1"):
+        if base.get("name") == c:
+            plan.recursos.append(Recurso("base D1", c, lambda i=base["uuid"]: cf.borrar(f"/d1/database/{i}")))
+
+    bucket = f"{c}-semestres"
+    if any(b.get("name") == bucket for b in cf.lista("/r2/buckets", "los buckets R2")):
+        plan.recursos.append(Recurso("bucket R2 (los semestres)", bucket,
+                                     lambda: cf.vaciar_y_borrar_bucket(bucket)))
+
+    proyecto = env.get("GCP_PROYECTO")
+    if proyecto and _proyecto_vivo(ej, proyecto):
+        cuenta, alertas = _presupuestos(ej, proyecto, curso)
+        for nombre in alertas:
+            plan.recursos.append(Recurso("alerta de presupuesto", f"{curso.upper()} motor", lambda n=nombre: _hecho(
+                ej.correr(_g("billing", "budgets", "delete", n, f"--billing-account={cuenta}", "--quiet"),
+                          puede_fallar=True))))
+        propio = proyecto.startswith(f"{c[:15]}-cursos")
+        plan.recursos.append(Recurso(
+            "proyecto de Google Cloud (el motor)" if propio else "proyecto de Google Cloud, con todo lo que tenga",
+            proyecto, lambda: _hecho(ej.correr(_g("projects", "delete", proyecto, "--quiet"), puede_fallar=True)),
+            aparte=not propio))
+    elif proyecto:
+        plan.avisos.append(f"El proyecto {proyecto} ya no está activo en Google Cloud.")
+    return plan
+
+
+# ---------------------------------------------------------------- respaldo
+
+
+def respaldar(ctx, cf: Cuenta) -> Path:
+    """Baja el bucket y exporta la base. Si algo falla, levanta Falla: no se borra nada."""
+    env, ej = ctx.env, ctx.ej
+    c = env.get("CURSO").lower()
+    destino = CARPETA_RESPALDOS / f"{env.get('CURSO')}-{datetime.now():%Y%m%d-%H%M}"
+    bucket = f"{c}-semestres"
+    claves = cf.objetos(bucket) if any(b.get("name") == bucket
+                                        for b in cf.lista("/r2/buckets", "los buckets R2")) else []
+    for i, clave in enumerate(claves, 1):
+        if not _ruta_segura(clave):
+            ctx.escribir(f"  ⊘ se salta una ruta rara: {clave!r}")
+            continue
+        estado, datos = cf.pedir("GET", f"/r2/buckets/{bucket}/objects/{quote(clave, safe='')}", crudo=True)
+        if estado != 200 or not isinstance(datos, (bytes, bytearray)):
+            raise Falla(f"No pude bajar {clave} (respondió {estado}). No se borró nada.")
+        if not ej.simular:
+            archivo = destino / "semestres" / clave
+            archivo.parent.mkdir(parents=True, exist_ok=True)
+            archivo.write_bytes(bytes(datos))
+    ctx.escribir(f"  ✓ {len(claves)} archivo(s) del bucket {bucket}")
+
+    if any(b.get("name") == c for b in cf.lista("/d1/database", "las bases D1")):
+        config = WEB / nombre_config(env.get("CURSO"))
+        if not config.exists() and not ej.simular:
+            raise Falla(f"Falta {_mostrar(config)}, que wrangler necesita para exportar la "
+                        "base. Corra primero  python3 instalar.py actualizar  (lo vuelve a generar). "
+                        "No se borró nada.")
+        if not ej.simular:
+            destino.mkdir(parents=True, exist_ok=True)
+        salida = destino / f"{c}.sql"
+        ej.correr(["npx", "wrangler", "d1", "export", c, "--remote", f"--output={salida}",
+                   "--config", config.name], cwd=WEB,
+                  env={"CLOUDFLARE_API_TOKEN": cf.token, "CLOUDFLARE_ACCOUNT_ID": cf.cuenta,
+                       "WRANGLER_SEND_METRICS": "false"})
+        ctx.escribir(f"  ✓ base {c} exportada")
+    return destino
+
+
+# ---------------------------------------------------------------- el comando
+
+
+def desmontar(ctx, args=None) -> int:
+    env = ctx.env
+    faltan = [k for k in ("CURSO", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID") if not env.get(k)]
+    if faltan:
+        raise Falla("Al .env le falta " + ", ".join(faltan) + ": no sé qué curso desmontar.")
+    curso = env.get("CURSO")
+    if curso.lower() == curso_base():
+        raise Falla(f"{curso} es el curso base de este repositorio (web/wrangler.toml): no se desmonta "
+                    "con este comando.")
+    cf = Cuenta(ctx.ej, env.get("CLOUDFLARE_API_TOKEN"), env.get("CLOUDFLARE_ACCOUNT_ID"))
+
+    paso(f"Lo que existe del curso {curso}", ctx.escribir)
+    plan = armar_plan(ctx, cf)
+    for aviso in plan.avisos:
+        ctx.escribir(f"  · {aviso}")
+    if not plan.recursos:
+        ctx.escribir("  No queda nada de este curso en Cloudflare ni en Google Cloud.")
+        return 0
+    for r in plan.recursos:
+        ctx.escribir(f"  - {r.tipo}: {r.nombre}")
+
+    paso("Respaldo", ctx.escribir)
+    destino = respaldar(ctx, cf)
+    if not ctx.ej.simular:
+        ctx.escribir(f"  Quedó en {_mostrar(destino)}/")
+
+    if ctx.ej.simular:
+        paso("Simulación: aquí se pide escribir el nombre del curso y se borra lo de la lista", ctx.escribir)
+        return 0
+    paso("Confirmación", ctx.escribir)
+    ctx.escribir("  Lo de Cloudflare se borra para siempre; el proyecto de Google queda apagado")
+    ctx.escribir("  30 días y después se borra solo.")
+    escrito = ctx.preg.pedir(f"Para borrar todo lo de la lista, escriba {curso}").strip()
+    if escrito != curso:
+        ctx.escribir("  No coincide: no se borró nada.")
+        return 1
+    borrar = [r for r in plan.recursos if not r.aparte]
+    for r in plan.recursos:
+        if r.aparte:
+            ctx.escribir(f"  El proyecto {r.nombre} no lo creó el instalador con su nombre de siempre: puede")
+            ctx.escribir("  tener otras cosas además del motor, y se borraría todo.")
+            # Enter devuelve «dejarlo»: pedir() no acepta una respuesta vacía.
+            if ctx.preg.pedir(f"Para borrarlo igual, escriba {r.nombre}", defecto="dejarlo").strip() == r.nombre:
+                borrar.append(r)
+            else:
+                ctx.escribir(f"  · {r.nombre} queda como está.")
+
+    paso("Borrando", ctx.escribir)
+    fallas = 0
+    for r in borrar:
+        ok, detalle = r.borrar()
+        fallas += not ok
+        ctx.escribir(f"  {'✓' if ok else '✗'} {r.tipo}: {r.nombre}" + (f" ({detalle})" if detalle else ""))
+    if fallas:
+        ctx.escribir(f"\n{fallas} cosa(s) no se pudieron borrar. Corra de nuevo el mismo comando: lo que ya")
+        ctx.escribir("no existe se salta.")
+        return 1
+    paso("Listo", ctx.escribir)
+    ctx.escribir("Queda por borrar a mano, si ya no sirven: el token de Cloudflare (My Profile › API")
+    ctx.escribir("Tokens), la clave de OpenAI y el archivo .env de esta carpeta.")
+    return 0

@@ -38,6 +38,7 @@ from modulos.semestre.gestion import firma_por_defecto
 
 from . import cloudflare as cfl
 from . import cuestionario, gcp, validar
+from .desmontar import desmontar
 from .cloudflare import Cloudflare
 from .comun import ANCHO, RAIZ, WEB, Ejecutor, Entorno, Falla, Preguntador, paso
 
@@ -921,7 +922,8 @@ def acceso(ctx: Contexto, args) -> int:
 
 
 COMANDOS = {"instalar": instalar, "actualizar": actualizar, "estado": estado,
-            "credenciales": credenciales, "acceso": acceso, "cuestionario": cuestionario_de_nuevo}
+            "credenciales": credenciales, "acceso": acceso, "cuestionario": cuestionario_de_nuevo,
+            "desmontar": desmontar}
 
 
 def leer_argumentos(argv: list[str] | None):
@@ -929,8 +931,8 @@ def leer_argumentos(argv: list[str] | None):
         prog="instalar.py",
         description="Instala, actualiza o revisa el sistema del curso en Cloudflare y Google Cloud.")
     p.add_argument("accion", nargs="?", default="instalar", choices=list(COMANDOS),
-                   help="instalar (por defecto), actualizar, estado, credenciales, acceso o "
-                        "cuestionario")
+                   help="instalar (por defecto), actualizar, estado, credenciales, acceso, "
+                        "cuestionario o desmontar")
     p.add_argument("--simular", action="store_true",
                    help="muestra cada comando y cada pedido en vez de hacerlo; no cambia nada")
     p.add_argument("--sin-git", action="store_true", help=argparse.SUPPRESS)
