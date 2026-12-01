@@ -256,7 +256,10 @@ se escribe `g3` en la columna Grupo de `alumnos.csv` y sus preguntas van en
 las columnas `G3 P1`, `G3 Pauta P1`… de `preguntas.csv`. Un grupo sin esas
 columnas, o con ellas vacías en una instancia, recibe la versión del primero
 (`SemanaInfo.para_grupo`). Sin la clave rigen los dos de antes, `control` y
-`tratamiento`, con sus columnas `Control P1` y `Tratamiento P1`.
+`tratamiento`, con sus columnas `Control P1` y `Tratamiento P1`. Con la
+clave, un archivo con esas columnas y sin las de `G1` (el ejemplo de la
+plantilla) se lee con Control como `G1` y Tratamiento como `G2`
+(`configuracion.cabecera_con_grupos`); la página lo guarda así.
 
 ## Cuidado
 

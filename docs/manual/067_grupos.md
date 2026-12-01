@@ -28,6 +28,8 @@ El reparto se enciende o se apaga en la misma pestaña, en la sección «Grupos�
 
 En Configuración › Tests › Preguntas, «Distinta por grupo» permite que una pregunta tenga otra versión, con su pauta, para algunos grupos. Con dos grupos se abre de inmediato la versión del segundo. Con más, se elige el grupo y se pulsa «Darle su versión», que parte de la del primero. «Quitar su versión» devuelve ese grupo a la del primero.
 
+Un preguntas.csv armado con las columnas de Control y Tratamiento, como el archivo de ejemplo, también sirve: Control se lee como el grupo 1 y Tratamiento como el grupo 2. La próxima vez que guarde una instancia, esas columnas quedan con los nombres nuevos (`G1 P1`, `G2 P1`…).
+
 Un grupo sin versión propia recibe la del primer grupo, y la tarjeta de la pregunta lo dice, por ejemplo: «Rojo y Gris sin versión propia: reciben la de Azul». La tarjeta de la instancia en Tests muestra una columna por cada versión distinta.
 
 ## Comparar

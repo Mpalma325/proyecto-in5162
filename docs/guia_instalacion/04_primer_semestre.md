@@ -81,7 +81,7 @@ Use una de estas dos vías:
 
 Las semanas del ejemplo que no use se quitan desde «Tabla completa», con la × de su fila y «Guardar cambios».
 
-Si prefiere armar el archivo completo en una planilla, estas son sus 15 columnas, en este orden: `Semana`, `Tema`, `Fecha de Entrega`, `Control P1`, `Control P2`, `Control P3`, `Control Pauta P1`, `Control Pauta P2`, `Control Pauta P3`, `Tratamiento P1`, `Tratamiento P2`, `Tratamiento P3`, `Tratamiento Pauta P1`, `Tratamiento Pauta P2`, `Tratamiento Pauta P3`. Puede ir separado por coma o por punto y coma, igual que la lista de alumnos.
+Si prefiere armar el archivo completo en una planilla, estas son sus 15 columnas, en este orden: `Semana`, `Tema`, `Fecha de Entrega`, `Control P1`, `Control P2`, `Control P3`, `Control Pauta P1`, `Control Pauta P2`, `Control Pauta P3`, `Tratamiento P1`, `Tratamiento P2`, `Tratamiento P3`, `Tratamiento Pauta P1`, `Tratamiento Pauta P2`, `Tratamiento Pauta P3`. Puede ir separado por coma o por punto y coma, igual que la lista de alumnos. Con grupos, las columnas de Control son las del grupo 1 y las de Tratamiento, las del grupo 2; al guardar desde el sitio pasan a llamarse `G1 P1`, `G2 P1`… y un tercer grupo usa `G3 P1` a `G3 Pauta P3`.
 
 Con alumnos y preguntas cargados, el aviso de arriba cambia a «✓ Alumnos y preguntas cargados».
 

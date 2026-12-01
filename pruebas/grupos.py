@@ -153,12 +153,22 @@ with semestre_desechable(sid="_tmp_grupos") as (sid, tmp):
     check("la pregunta repetida en otro grupo y otra instancia se avisa",
           any("Repetida" in p for p in archivo.problemas), archivo.problemas)
 
-    # Un preguntas.csv con las columnas de antes en un semestre con grupos.
+    # Un preguntas.csv con las columnas de antes (el ejemplo de la plantilla) en un semestre con grupos.
     escribir_csv(ruta, COLUMNAS_INSTANCIA + columnas_grupo("Control") + columnas_grupo("Tratamiento"),
-                 [{**base, "Instancia": "1", "Numero": "1", "Control P1": "Vieja"}])
+                 [{**base, "Instancia": "1", "Numero": "1", "Control P1": "Vieja", "Tratamiento P1": "Otra"}])
     archivo = P.leer_archivo(ruta)
-    check("las columnas de antes en un semestre con grupos se avisan, con qué cambiar",
-          any("G1 P1" in p and "Control" in p for p in archivo.problemas), archivo.problemas)
+    vieja = P.cargar_semana(1)
+    check("las columnas de antes en un semestre con grupos se leen: Control es g1 y Tratamiento g2",
+          archivo.problemas == [] and vieja.para_grupo("g1").preguntas == ["Vieja"]
+          and vieja.para_grupo("Rojo").preguntas == ["Otra"] and vieja.para_grupo("g3").preguntas == ["Vieja"],
+          (archivo.problemas, vieja.versiones))
+    con_lista = (tmp / "configuracion.json").read_text(encoding="utf-8")
+    (tmp / "configuracion.json").write_text(
+        json.dumps({k: v for k, v in json.loads(con_lista).items() if k != "grupos"}), encoding="utf-8")
+    vieja = P.cargar_semana(1)
+    check("y en un semestre sin la lista, como siempre",
+          vieja.para_grupo("tratamiento").preguntas == ["Otra"] and vieja.grupos == C.LEGADO, vieja.versiones)
+    (tmp / "configuracion.json").write_text(con_lista, encoding="utf-8")
 
     # ------------------------------------------------------------ 3b. rúbricas
     titulo("3b. las rúbricas: una por pregunta distinta, con los grupos que la reciben")
@@ -368,8 +378,29 @@ if shutil.which("node"):
         ]
         al_crear = [{"nombre": n, "ruta": r, "texto": t, "python": con_grupos_al_crear(r, t.lstrip("﻿"))}
                     for n, r, t in casos]
+        # El ejemplo de la plantilla, con las columnas de antes, subido a un semestre con grupos.
+        de_antes = []
+        antes = columnas_grupo("Control") + columnas_grupo("Tratamiento")
+        for formato, ids, fila in (
+                ("Instancia", ["Instancia", "Tipo", "Numero", "Estado", "Envio", "Cierre", "Tema", "Fecha de Entrega"],
+                 ["1", "Test", "1", "confirmada", "", "", "Tema", ""]),
+                ("Semana", ["Semana", "Tema", "Fecha de Entrega"], ["1", "Tema", "lunes 16/03/2027, 10:15"])):
+            celdas = {"Control P1": "¿Control?", "Control Pauta P1": "Pauta c", "Control P2": "¿Igual?",
+                      "Tratamiento P1": "¿Tratamiento?", "Tratamiento Pauta P1": "Pauta t", "Tratamiento P2": "¿Igual?"}
+            buf = io.StringIO()
+            csv.writer(buf, lineterminator="\n").writerows([ids + antes, fila + [celdas.get(c, "") for c in antes]])
+            p = Path(carpeta) / f"de_antes_{formato}.csv"
+            p.write_text(buf.getvalue(), encoding="utf-8")
+            a = P.leer_archivo(p, grupos)
+            de_antes.append({"nombre": formato, "texto": buf.getvalue(), "problemas": a.problemas, "recibe": {
+                n: {g.clave: P._parsear_fila(f, n, legado=a.legado, grupos=grupos).para_grupo(g.clave).preguntas
+                    for g in grupos} for n, f in a.filas.items()}})
+            check(f"el ejemplo de antes ({formato}) en un semestre con grupos: Tratamiento es g2, sin avisos",
+                  de_antes[-1]["recibe"].get(1, {}).get("g2") == ["¿Tratamiento?", "¿Igual?"] and not a.problemas,
+                  de_antes[-1])
         (Path(carpeta) / "esperado.json").write_text(
-            json.dumps({"texto": texto, "conf": conf, "recibe": recibe, "alCrear": al_crear}, ensure_ascii=False),
+            json.dumps({"texto": texto, "conf": conf, "recibe": recibe, "alCrear": al_crear, "deAntes": de_antes},
+                       ensure_ascii=False),
             encoding="utf-8")
         salida = Path(carpeta) / "salida.csv"
         r = subprocess.run(["node", "web/scripts/probar-grupos.mjs", str(Path(carpeta) / "esperado.json"), str(salida)],

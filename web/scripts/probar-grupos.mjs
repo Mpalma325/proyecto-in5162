@@ -10,6 +10,7 @@ import fs from "node:fs";
 
 const P = await import(new URL("../public/preguntas.js", import.meta.url));
 const G = await import(new URL("../public/grupos.js", import.meta.url));
+const W = await import(new URL("../src/grupos.ts", import.meta.url));
 const { escribirCsv, leerCsv } = await import(new URL("../public/csv.js", import.meta.url));
 
 const esperado = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
@@ -84,8 +85,33 @@ const [d4, id] = P.agregarInstancia(null, { tipo: "Test" });
 check("sin archivo y sin grupos, la cabecera de siempre", d4.columnas.includes("Control P1") && id === 1);
 const [d5] = P.agregarInstancia(P.conGrupos(vacio, grupos), { tipo: "Test" });
 check("con grupos, la instancia nueva usa sus columnas", d5.columnas.includes("G1 P1") && !d5.columnas.includes("Control P1"));
-check("las columnas de antes en un semestre con grupos: faltan las de G1",
-  P.columnasFaltantes(P.conGrupos(leerCsv(`${P.CABECERA_NUEVA.join(",")}\n`), grupos)).includes("G1 P1"));
+check("las columnas de antes en un semestre con grupos pasan a ser las de G1 y G2",
+  P.columnasFaltantes(P.conGrupos(leerCsv(`${P.CABECERA_NUEVA.join(",")}\n`), grupos)).length === 0
+  && P.conGrupos(leerCsv(`${P.CABECERA_NUEVA.join(",")}\n`), grupos).columnas.includes("G2 Pauta P3"));
+check("y en un semestre sin la lista quedan como están",
+  j(P.conGrupos(leerCsv(`${P.CABECERA_NUEVA.join(",")}\n`), G.LEGADO).columnas) === j(P.CABECERA_NUEVA));
+check("la cabecera, igual que cabecera_con_grupos y que el Worker",
+  ["Instancia,Control P1,Tratamiento Pauta P2", "G1 P1,Control P1", "Semana, Control P3 ,Otra"].every((t) => {
+    const c = t.split(",");
+    return j(G.cabeceraConGrupos(c)) === j(W.cabeceraConGrupos(c));
+  }));
+// El ejemplo de la plantilla (columnas de antes) subido a un semestre con grupos, en los dos formatos.
+for (const { nombre, texto, recibe: porInstancia } of esperado.deAntes ?? []) {
+  const d = P.conGrupos(leerCsv(texto), grupos);
+  check(`el ejemplo de antes (${nombre}) en un semestre con grupos: no le faltan columnas`,
+    P.columnasFaltantes(d).length === 0, j(P.columnasFaltantes(d)));
+  for (const [n, porGrupo] of Object.entries(porInstancia)) {
+    for (const [clave, preguntas] of Object.entries(porGrupo)) {
+      const js = recibe(d, Number(n), clave);
+      check(`el ejemplo de antes (${nombre}), ${clave}: lo mismo que el Python`, j(js) === j(preguntas),
+        `${j(js)} ≠ ${j(preguntas)}`);
+    }
+  }
+  const guardado = leerCsv(escribirCsv(P.escribirSemana(d, 1, P.leerSemana(d, 1))));
+  check(`y al guardarlo (${nombre}) queda con las columnas de G1 y G2`,
+    guardado.columnas.includes("G2 P1") && !guardado.columnas.some((c) => c.startsWith("Control"))
+    && j(recibe(P.conGrupos(guardado, grupos), 1, "g2")) === j(recibe(d, 1, "g2")), j(guardado.columnas));
+}
 check("sin la lista, los grupos salen de las columnas del archivo",
   j(P.gruposDelArchivo(leerCsv(esperado.texto)).map((g) => g.clave)) === j(["g1", "g2", "g3"]));
 
@@ -109,7 +135,6 @@ check("agregar un grupo se puede; uno repetido o llamado g7, no",
   && G.problemasCambioGrupos(cuatro, ["Azul", "Rojo", "Verde", "Gris", "g7"], alumnos, tabla).length === 1);
 
 // ---------------------------------------------------------------- el Worker al crear un semestre
-const W = await import(new URL("../src/grupos.ts", import.meta.url));
 const comoJson = (t) => { try { return j(JSON.parse(t)); } catch { return null; } };
 for (const { nombre, ruta, texto, python } of esperado.alCrear ?? []) {
   const js = W.conGruposAlCrear(ruta, texto).replace(/^﻿/, "");

@@ -21,6 +21,8 @@ prefijo: `G1 P1`, `G1 Pauta P1`… hasta `G1 Pauta P3`, y lo mismo con `G2`,
 `G3`… En un semestre sin la lista de grupos son `Control P1` y
 `Tratamiento P1`, como siempre. Un grupo sin ninguna pregunta en sus
 columnas no tiene versión propia en esa instancia: recibe la del primero.
+En un semestre con la lista, un archivo con las columnas de antes y sin las
+de `G1` se lee con Control como `G1` y Tratamiento como `G2`.
 """
 
 import re
@@ -172,6 +174,17 @@ def leer_archivo(ruta: Path | None = None, grupos: tuple | None = None) -> Archi
     lector = lector_csv(ruta)
     columnas = [(c or "").strip() for c in (lector.fieldnames or [])]
     filas = [_limpia(x) for x in lector]
+    # Las columnas de antes (Control y Tratamiento, sin las del grupo 1) en un
+    # semestre con la lista de grupos, como el archivo de ejemplo de la
+    # plantilla: se leen como al crear el semestre, Control es el grupo 1 y
+    # Tratamiento el 2 (configuracion.cabecera_con_grupos). La página las
+    # guarda con ese nombre la próxima vez que escribe el archivo.
+    if not _configuracion.es_legado(grupos):
+        nuevas = _configuracion.cabecera_con_grupos(columnas)
+        if nuevas != columnas:
+            nombre = dict(zip(columnas, nuevas))
+            columnas = nuevas
+            filas = [{nombre.get(k, k): v for k, v in f.items()} for f in filas]
     if "Semana" in columnas and "Instancia" in columnas:
         raise PreguntasError("preguntas.csv tiene las columnas Semana e Instancia a la vez: "
                              "deja solo una (Instancia en los semestres nuevos).")
@@ -200,28 +213,8 @@ def leer_archivo(ruta: Path | None = None, grupos: tuple | None = None) -> Archi
         por_id[i] = fila
     if columna == "Instancia":
         problemas.extend(_nombres_repetidos(por_id))
-    problemas.extend(_columnas_de_antes(columnas, grupos))
     problemas.extend(preguntas_repetidas(por_id, legado=columna == "Semana", grupos=grupos))
     return ArchivoPreguntas(columna, por_id, problemas, repetidos, grupos)
-
-
-def columnas_de(grupo: "_configuracion.Grupo") -> list[str]:
-    """Las seis columnas de un grupo, en el orden de la plantilla: «G2 P1», «G2 P2», «G2 P3», «G2 Pauta P1»…"""
-    return ([f"{grupo.prefijo} P{i}" for i in (1, 2, 3)]
-            + [f"{grupo.prefijo} Pauta P{i}" for i in (1, 2, 3)])
-
-
-def _columnas_de_antes(columnas: list[str], grupos: tuple) -> list[str]:
-    """Un semestre con la lista de grupos y un preguntas.csv con las columnas
-    de antes (Control y Tratamiento) y sin las del primer grupo: no se lee
-    ninguna pregunta. Se avisa con lo que hay que hacer."""
-    if _configuracion.es_legado(grupos) or any(c in columnas for c in columnas_de(grupos[0])):
-        return []
-    if not any(c in columnas for g in _configuracion.LEGADO for c in columnas_de(g)):
-        return []
-    return [f"tiene las columnas de antes (Control P1, Tratamiento P1…) y el semestre usa grupos con nombre: "
-            f"cámbiales el nombre a {grupos[0].prefijo} P1, {grupos[0].prefijo} Pauta P1… "
-            "(Control es el grupo 1 y Tratamiento, el 2)"]
 
 
 def _comparable(texto: str) -> str:

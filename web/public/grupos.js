@@ -45,6 +45,22 @@ export function gruposDe(datos) {
 export const esLegado = (grupos) => grupos.length === 2 && grupos[0].clave === "control"
   && grupos[1].clave === "tratamiento";
 
+const DE_ANTES = /^(Control|Tratamiento)( Pauta)? P([1-3])$/;
+
+/**
+ * La cabecera de preguntas.csv con las columnas de antes renombradas:
+ * «Control P1» → «G1 P1», «Tratamiento Pauta P2» → «G2 Pauta P2». Si ya tiene
+ * las del grupo 1, igual. Gemela de cabecera_con_grupos (configuracion.py) y
+ * de cabeceraConGrupos del Worker (src/grupos.ts).
+ */
+export function cabeceraConGrupos(columnas) {
+  if (columnas.some((c) => ["G1 P1", "G1 Pauta P1"].includes(String(c).trim()))) return [...columnas];
+  return columnas.map((c) => {
+    const m = String(c).trim().match(DE_ANTES);
+    return m ? `G${m[1] === "Control" ? 1 : 2}${m[2] ?? ""} P${m[3]}` : c;
+  });
+}
+
 const comparable = (t) => espacios(t).toLowerCase();
 
 /**

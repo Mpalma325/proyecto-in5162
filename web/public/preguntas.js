@@ -30,7 +30,7 @@
 import { api, caja, centrarSeleccion, conDetalle, confirmar, el, idDe, normalizar, pedirTrabajo, textoHtml,
   textoProgramado, urlTrabajos } from "./comun.js";
 import { escribirCsv, leerCsv } from "./csv.js";
-import { esLegado as sonLosDeAntes, gruposDe, LEGADO, nombresDe } from "./grupos.js";
+import { cabeceraConGrupos, esLegado as sonLosDeAntes, gruposDe, LEGADO, nombresDe } from "./grupos.js";
 import {
   AUTO, AYUDA_REVISION, cargarConfiguracion, modoInstancia, REVISAR, ROTULO_REVISION,
 } from "./configuracion.js";
@@ -95,8 +95,18 @@ export function gruposDelArchivo(datos) {
   return n ? gruposDe({ grupos: Array.from({ length: n }, (_, k) => `Grupo ${k + 1}`) }) : LEGADO;
 }
 
-/** El archivo con los grupos del semestre (los de configuracion.json, grupos.js), para leerlo y escribirlo. */
-export const conGrupos = (datos, grupos) => (datos ? { ...datos, grupos } : datos);
+/**
+ * El archivo con los grupos del semestre (los de configuracion.json, grupos.js),
+ * para leerlo y escribirlo. Con la lista de grupos, un archivo con las columnas
+ * de antes y sin las de G1 (el ejemplo de la plantilla) se lee con Control como
+ * G1 y Tratamiento como G2, igual que leer_archivo en Python; al guardar quedan
+ * con esos nombres.
+ */
+export function conGrupos(datos, grupos) {
+  if (!datos) return datos;
+  const columnas = grupos && !sonLosDeAntes(grupos) ? cabeceraConGrupos(datos.columnas) : datos.columnas;
+  return { ...datos, columnas, grupos };
+}
 
 /** La clave del primer grupo de una pregunta: control, o g1 con la lista de grupos. */
 const primeraDe = (p) => ("control" in p ? "control" : "g1");
@@ -138,11 +148,11 @@ export const esLegado = (datos) => columnaId(datos) === "Semana";
 export function columnasFaltantes(datos) {
   const tiene = (c) => datos.columnas.includes(c);
   if (tiene("Semana") && tiene("Instancia")) return ["solo una de Semana o Instancia, no las dos"];
-  if (!tiene("Instancia")) return COLUMNAS.filter((c) => !tiene(c));
   const grupos = gruposDelArchivo(datos);
   // Con la lista de grupos basta con las del primero: las de los demás se agregan al escribir.
   const deGrupos = sonLosDeAntes(grupos) ? COLUMNAS.slice(3) : columnasDe(grupos[0]);
-  return [...COLUMNAS_INSTANCIA, "Tema", "Fecha de Entrega", ...deGrupos].filter((c) => !tiene(c));
+  const id = tiene("Instancia") ? COLUMNAS_INSTANCIA : ["Semana"];
+  return [...id, "Tema", "Fecha de Entrega", ...deGrupos].filter((c) => !tiene(c));
 }
 
 function numeroDe(datos, fila) {
