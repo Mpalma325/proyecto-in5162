@@ -148,10 +148,25 @@ def _en_linea(texto: str) -> str:
     return "".join(salida)
 
 
+def _celdas(linea: str) -> list[str]:
+    """«| a | b |» → ["a", "b"]."""
+    return [c.strip() for c in linea.strip().strip("|").split("|")]
+
+
+def _tabla(filas: list[str]) -> str:
+    """Una tabla con | : la primera fila es el encabezado y la segunda, la de guiones."""
+    cabeza = _celdas(filas[0])
+    guiones = len(filas) > 1 and set(filas[1].strip()) <= set("|-: ")
+    cuerpo = filas[2:] if guiones else filas[1:]
+    th ="".join(f"<th>{_en_linea(c)}</th>" for c in cabeza)
+    tr = "".join("<tr>" + "".join(f"<td>{_en_linea(c)}</td>" for c in _celdas(f)) + "</tr>" for f in cuerpo)
+    return f'<div class="tabla-envoltura"><table><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table></div>'
+
+
 def a_html(md: str, bajar: int = 1) -> str:
     """El subconjunto de markdown que usan las secciones: títulos (bajados `bajar`
     niveles: el ## de una sección queda bajo el título de la sección), párrafos,
-    listas con - o 1., bloques ``` y, en línea, `código` y **negrita**."""
+    listas con - o 1., tablas con |, bloques ``` y, en línea, `código` y **negrita**."""
     lineas = _COMENTARIO.sub("", md).replace("\r\n", "\n").split("\n")
     salida: list[str] = []
     i = 0
@@ -165,6 +180,11 @@ def a_html(md: str, bajar: int = 1) -> str:
             codigo = html.escape("\n".join(lineas[i + 1:fin]), quote=False)
             salida.append(f"<pre><code>{codigo}</code></pre>")
             i = fin + 1
+            continue
+        if linea.startswith("|"):
+            fin = next((j for j in range(i, len(lineas)) if not lineas[j].startswith("|")), len(lineas))
+            salida.append(_tabla(lineas[i:fin]))
+            i = fin
             continue
         titulo = re.match(r"(#{1,6}) (.+)", linea)
         if titulo:
@@ -188,7 +208,7 @@ def a_html(md: str, bajar: int = 1) -> str:
             salida.append(f"<{etiqueta}>" + "".join(f"<li>{_en_linea(t)}</li>" for t in items) + f"</{etiqueta}>")
             continue
         parrafo = []
-        while i < len(lineas) and lineas[i].strip() and not re.match(r"(#{1,6} |- |\d+\. |```)", lineas[i]):
+        while i < len(lineas) and lineas[i].strip() and not re.match(r"(#{1,6} |- |\d+\. |```|\|)", lineas[i]):
             parrafo.append(lineas[i].strip())
             i += 1
         salida.append(f"<p>{_en_linea(' '.join(parrafo))}</p>")
@@ -233,6 +253,10 @@ a { color: var(--acento); }
 code { font-size: 13px; background: var(--caja); border: 1px solid var(--linea); border-radius: 4px; padding: 0 4px; }
 pre { background: var(--caja); border: 1px solid var(--linea); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
 pre code { border: 0; padding: 0; }
+.tabla-envoltura { overflow-x: auto; margin: 10px 0; }
+table { border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--linea); }
+th { font-weight: 600; color: var(--tenue); }
 .tenue { color: var(--tenue); font-size: 13px; }
 .indice { columns: 2 220px; padding-left: 20px; }
 @media print { h2 { break-after: avoid; } .indice { columns: 1; } }

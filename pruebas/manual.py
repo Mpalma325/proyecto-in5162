@@ -153,6 +153,9 @@ casos_html = [
     ("lo escrito se escapa, también en código", "x<y y `<b>`", "<p>x&lt;y y <code>&lt;b&gt;</code></p>"),
     ("bloque de código", "```\nNombre,Correo\n<a>\n```", "<pre><code>Nombre,Correo\n&lt;a&gt;</code></pre>"),
     ("un comentario no sale", "Antes <!-- nota\nlarga --> después", "<p>Antes  después</p>"),
+    ("tabla, con la fila de guiones y formato en las celdas", "Antes:\n| A | B |\n|---|---|\n| `x<y` | **z** |\nDespués.",
+     '<p>Antes:</p>\n<div class="tabla-envoltura"><table><thead><tr><th>A</th><th>B</th></tr></thead>'
+     "<tbody><tr><td><code>x&lt;y</code></td><td><strong>z</strong></td></tr></tbody></table></div>\n<p>Después.</p>"),
 ]
 for nombre, entrada, esperado in casos_html:
     check(f"a_html: {nombre}", M.a_html(entrada) == esperado, M.a_html(entrada))
