@@ -1,7 +1,8 @@
 // Las preguntas de los tests, una instancia a la vez.
 //
 // preguntas.csv tiene una fila por instancia y, por cada grupo, hasta tres
-// preguntas con su pauta. Editarlo entero en una grilla obliga a buscar la fila
+// preguntas con su pauta (o las que diga `preguntas_por_test` en
+// configuracion.json, de 1 a 9: preguntasDelArchivo). Editarlo entero en una grilla obliga a buscar la fila
 // y a leer párrafos en celdas angostas. Acá se elige la instancia, se ven sus
 // preguntas como las va a recibir el alumno, y al guardar se reescribe solo esa
 // fila: el resto del archivo queda igual, byte a byte (csv.js respeta su formato).
@@ -53,20 +54,22 @@ export function textoAlCierre(modo, cuando) {
 
 export const RUTA = "tests_semanales/data/preguntas.csv";
 const PLANTILLA_CORREO = "tests_semanales/prompts/correo_pregunta.md";
-const MAX_PREGUNTAS = 3;
+/** Cuántas preguntas tiene una instancia como máximo, sin preguntas_por_test en configuracion.json. */
+export const PREGUNTAS_POR_DEFECTO = 3;
+const hasta = (n) => Array.from({ length: n }, (_, k) => k + 1);
 
 const titulo = (g) => g[0].toUpperCase() + g.slice(1);
 /** La columna de un grupo: «Control P1», «Tratamiento Pauta P2», «G3 P1». */
 const columna = (grupo, i, pauta) => `${grupo.prefijo} ${pauta ? "Pauta " : ""}P${i}`;
-const columnasDe = (g) => [false, true].flatMap((pauta) => [1, 2, 3].map((i) => columna(g, i, pauta)));
+const columnasDe = (g, n = PREGUNTAS_POR_DEFECTO) => [false, true].flatMap((pauta) => hasta(n).map((i) => columna(g, i, pauta)));
 const COLUMNAS = ["Semana", "Tema", "Fecha de Entrega",
   ...LEGADO.flatMap((g) => [1, 2, 3].flatMap((i) => [columna(g, i, false), columna(g, i, true)]))];
 const COLUMNAS_INSTANCIA = ["Instancia", "Tipo", "Numero", "Estado", "Envio", "Cierre"];
 /** El modo de revisión de cada instancia. Opcional: un archivo sin la columna la recibe al guardar un modo. */
 const COLUMNA_REVISION = "Revision";
 /** La cabecera de un preguntas.csv nuevo con esos grupos: las columnas de cada uno van juntas. */
-export const cabeceraNueva = (grupos = LEGADO) => [...COLUMNAS_INSTANCIA, COLUMNA_REVISION, "Tema", "Fecha de Entrega",
-  ...grupos.flatMap(columnasDe)];
+export const cabeceraNueva = (grupos = LEGADO, n = PREGUNTAS_POR_DEFECTO) => [...COLUMNAS_INSTANCIA, COLUMNA_REVISION,
+  "Tema", "Fecha de Entrega", ...grupos.flatMap((g) => columnasDe(g, n))];
 /** La de un semestre de antes, la misma de la plantilla (semestres/_template). */
 export const CABECERA_NUEVA = cabeceraNueva(LEGADO);
 /** Los tipos que se sugieren al crear una instancia; se puede escribir otro. */
@@ -84,6 +87,45 @@ export const archivoVacio = (grupos = LEGADO) => (sonLosDeAntes(grupos)
   : { columnas: cabeceraNueva(grupos.slice(0, 2)), filas: [], grupos });
 
 /**
+ * Cuántas preguntas puede tener una instancia del archivo: las del semestre,
+ * si se le pusieron (conGrupos, preguntas_por_test); si no, tres o las que
+ * digan sus columnas, si son más. Python lee las del semestre
+ * (preguntas.leer_archivo); la página no deja bajar el número de lo que ya se usa.
+ */
+export function preguntasDelArchivo(datos) {
+  if (datos?.preguntasPorTest) return datos.preguntasPorTest;
+  const n = Math.max(0, ...(datos?.columnas || []).map((c) =>
+    Number(String(c).trim().match(/ (?:Pauta )?P([1-9])$/)?.[1] || 0)));
+  return Math.max(PREGUNTAS_POR_DEFECTO, n);
+}
+
+/**
+ * La pregunta más alta que usa alguna instancia del archivo (0 si ninguna):
+ * preguntas_por_test no puede bajar de esto, o esas preguntas dejarían de
+ * enviarse. Cuenta enunciado o pauta, en cualquier grupo.
+ */
+export function maxPreguntasUsadas(datos) {
+  if (!datos?.columnas?.length) return 0;
+  let maximo = 0;
+  datos.columnas.forEach((c, k) => {
+    const n = Number(String(c).trim().match(/ (?:Pauta )?P([1-9])$/)?.[1] || 0);
+    if (n > maximo && datos.filas.some((f) => lleno(f[k]))) maximo = n;
+  });
+  return maximo;
+}
+
+/** Las instancias que usan la pregunta n o una más alta, por su nombre: «Control 2 y Control 4». */
+export function instanciasConPregunta(datos, n) {
+  if (!datos?.columnas?.length || !columnaId(datos)) return [];
+  const columnas = datos.columnas.map((c, k) => [k, Number(String(c).trim().match(/ (?:Pauta )?P([1-9])$/)?.[1] || 0)])
+    .filter(([, i]) => i >= n).map(([k]) => k);
+  return idsDe(datos).filter((id) => {
+    const fila = datos.filas.find((f) => numeroDe(datos, f) === id);
+    return columnas.some((k) => lleno(fila[k]));
+  }).map((id) => nombreDe(leerSemana({ ...datos, preguntasPorTest: 9 }, id)));
+}
+
+/**
  * Los grupos con que se lee el archivo: los del semestre, si se le pusieron
  * (conGrupos); si no, los que dicen sus columnas: G1, G2… o, sin ellas,
  * control y tratamiento.
@@ -91,7 +133,7 @@ export const archivoVacio = (grupos = LEGADO) => (sonLosDeAntes(grupos)
 export function gruposDelArchivo(datos) {
   if (datos?.grupos?.length) return datos.grupos;
   const n = Math.max(0, ...(datos?.columnas || []).map((c) =>
-    Number(String(c).trim().match(/^G(\d{1,2}) (?:Pauta )?P[1-3]$/)?.[1] || 0)));
+    Number(String(c).trim().match(/^G(\d{1,2}) (?:Pauta )?P[1-9]$/)?.[1] || 0)));
   return n ? gruposDe({ grupos: Array.from({ length: n }, (_, k) => `Grupo ${k + 1}`) }) : LEGADO;
 }
 
@@ -100,12 +142,13 @@ export function gruposDelArchivo(datos) {
  * para leerlo y escribirlo. Con la lista de grupos, un archivo con las columnas
  * de antes y sin las de G1 (el ejemplo de la plantilla) se lee con Control como
  * G1 y Tratamiento como G2, igual que leer_archivo en Python; al guardar quedan
- * con esos nombres.
+ * con esos nombres. `preguntasPorTest` (preguntas_por_test del semestre, si se
+ * conoce) dice cuántas preguntas se leen y se pueden agregar.
  */
-export function conGrupos(datos, grupos) {
+export function conGrupos(datos, grupos, preguntasPorTest = null) {
   if (!datos) return datos;
   const columnas = grupos && !sonLosDeAntes(grupos) ? cabeceraConGrupos(datos.columnas) : datos.columnas;
-  return { ...datos, columnas, grupos };
+  return { ...datos, columnas, grupos, ...(preguntasPorTest ? { preguntasPorTest } : {}) };
 }
 
 /** La clave del primer grupo de una pregunta: control, o g1 con la lista de grupos. */
@@ -199,10 +242,11 @@ export function leerSemana(datos, numero) {
   const v = (c) => (datos.columnas.includes(c) ? fila[datos.columnas.indexOf(c)] ?? "" : "");
   const grupos = gruposDelArchivo(datos);
   const [primero, ...resto] = grupos;
-  const sinPropia = new Set(resto.filter((g) => [1, 2, 3].every((i) => !lleno(v(columna(g, i, false)))
+  const numeros = hasta(preguntasDelArchivo(datos));
+  const sinPropia = new Set(resto.filter((g) => numeros.every((i) => !lleno(v(columna(g, i, false)))
     && !lleno(v(columna(g, i, true))))).map((g) => g.clave));
   const preguntas = [];
-  for (let i = 1; i <= MAX_PREGUNTAS; i++) {
+  for (const i of numeros) {
     const base = { texto: v(columna(primero, i, false)), pauta: v(columna(primero, i, true)) };
     const p = { [primero.clave]: base };
     for (const g of resto) {
@@ -294,13 +338,14 @@ export function escribirSemana(datos, numero, semana) {
   const legadoGrupos = sonLosDeAntes(grupos);
   const preguntas = semana.preguntas.filter((p) => grupos.some((g) => lleno(ladoDe(p, g.clave).texto)
     || lleno(ladoDe(p, g.clave).pauta)));
-  const llenas = (g) => columnasDe(g).some((c) => datos.columnas.includes(c)
+  const maximo = preguntasDelArchivo(datos);
+  const llenas = (g) => columnasDe(g, maximo).some((c) => datos.columnas.includes(c)
     && lleno(datos.filas[i0][datos.columnas.indexOf(c)]));
   const base = (p) => ladoDe(p, grupos[0].clave);
   const escribe = grupos.filter((g, k) => legadoGrupos || k === 0 || llenas(g)
     || preguntas.some((p) => ladoDe(p, g.clave) !== base(p)));
   const valores = [];
-  for (let n = 1; n <= MAX_PREGUNTAS; n++) {
+  for (let n = 1; n <= maximo; n++) {
     const p = preguntas[n - 1];
     for (const g of escribe) {
       const lado = p ? ladoDe(p, g.clave) : { texto: "", pauta: "" };
@@ -1039,7 +1084,7 @@ function repeticiones(datos) {
   for (const n of idsDe(datos)) {
     const fila = datos.filas.find((f) => numeroDe(datos, f) === n);
     for (const g of gruposDelArchivo(datos)) {
-      for (let i = 1; i <= MAX_PREGUNTAS; i++) {
+      for (const i of hasta(preguntasDelArchivo(datos))) {
         const k = datos.columnas.indexOf(columna(g, i, false));
         const texto = k < 0 ? "" : String(fila[k] ?? "").trim();
         const clave = comparable(texto);
@@ -1155,6 +1200,8 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   let legado = true;
   // Los grupos del semestre (configuracion.json); null si no se pudo leer: los dice el archivo.
   let gruposSemestre = null;
+  // preguntas_por_test de configuracion.json; null si no se pudo leer: lo dicen las columnas.
+  let preguntasSemestre = null;
   const losGrupos = () => gruposDelArchivo(datos);
   const deAntes = () => sonLosDeAntes(losGrupos());
   const nombreDeClave = (clave) => losGrupos().find((g) => g.clave === clave)?.nombre ?? clave;
@@ -1172,7 +1219,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   // Sin archivo, o vacío: un semestre nuevo, que empieza en el formato nuevo.
   const releer = () => {
     const leido = lleno(guardado) ? leerCsv(guardado) : archivoVacio(gruposSemestre || LEGADO);
-    datos = gruposSemestre ? conGrupos(leido, gruposSemestre) : leido;
+    datos = gruposSemestre ? conGrupos(leido, gruposSemestre, preguntasSemestre) : leido;
   };
 
   async function descartarSiHace() {
@@ -1201,7 +1248,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       headers: { "content-type": "text/csv; charset=utf-8", ...(etag ? { "if-match": etag } : { "if-none-match": "*" }),
         ...conDetalle(detalle) },
     });
-    datos = gruposSemestre ? conGrupos(leerCsv(texto), gruposSemestre) : leerCsv(texto);
+    datos = gruposSemestre ? conGrupos(leerCsv(texto), gruposSemestre, preguntasSemestre) : leerCsv(texto);
     guardado = texto;
     etag = await etagDe(semestre);
   }
@@ -1748,13 +1795,15 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     fecha.addEventListener("input", () => { borrador.fecha = fecha.value; cambio(); });
     campoFecha = legado ? fecha : null;
     avisosPorTarjeta = [];
-    const agregarPregunta = borrador.preguntas.length < MAX_PREGUNTAS
+    const maximo = preguntasDelArchivo(datos);
+    const agregarPregunta = borrador.preguntas.length < maximo
       ? el("button", { class: "descarga", type: "button", onclick: () => {
         borrador.preguntas.push(preguntaVacia());
         cambio();
         dibujar();
       } }, "+ Agregar pregunta")
-      : el("p", { class: "nota-pie" }, `Hasta ${MAX_PREGUNTAS} preguntas por ${legado ? "semana" : "instancia"}.`);
+      : el("p", { class: "nota-pie" }, `Hasta ${maximo} ${maximo === 1 ? "pregunta" : "preguntas"} por `
+        + `${legado ? "semana" : "instancia"}. Se cambia en Semestre › Notas y correo, «Preguntas por test».`);
 
     const nombre = legado ? `Semana ${borrador.numero}` : nombreDe(borrador);
     botonGuardar.textContent = legado ? `Guardar semana ${borrador.numero}` : `Guardar ${nombre}`;
@@ -1800,6 +1849,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       respaldo = conf ? conf.modo : null;
       horario = conf ? conf.horario : null;
       gruposSemestre = conf ? conf.grupos : null;
+      preguntasSemestre = conf ? conf.opciones.preguntas_por_test : null;
     } catch (e) {
       raiz.replaceChildren(caja("aviso", `No pude leer preguntas.csv: ${e.message}`));
       return;
@@ -1872,7 +1922,9 @@ export function resumenSemana(semestre, { usaGrupos = true } = {}) {
     if (!datos) {
       // Con los grupos del semestre, para nombrarlos; sin configuracion.json, los que dice el archivo.
       pedido ??= Promise.all([leerTexto(semestre, RUTA), cargarConfiguracion(semestre).catch(() => null)])
-        .then(([t, conf]) => { datos = conf ? conGrupos(leerCsv(t), conf.grupos) : leerCsv(t); });
+        .then(([t, conf]) => {
+          datos = conf ? conGrupos(leerCsv(t), conf.grupos, conf.opciones.preguntas_por_test) : leerCsv(t);
+        });
       try {
         await pedido;
       } catch (e) {

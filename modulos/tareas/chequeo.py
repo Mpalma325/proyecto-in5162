@@ -23,7 +23,7 @@ from .desempacar import desempacar_rars
 from .alumnos import (_normalizar, aviso_dos_correos, aviso_repetidos, cargar_alumnos, buscar_correo, dos_correos,
                       una_por_correo)
 from .generar import _leer_entrega, _asignar_preguntas, identicos
-from .limpieza_html import revisar_entrega, extraer_tabla_roles, nombres_de_tabla
+from .limpieza_html import minimo_contenido, revisar_entrega, extraer_tabla_roles, nombres_de_tabla
 
 
 def _integrantes_de(secciones: dict, autores: list[str]) -> tuple[list[str], str]:
@@ -89,6 +89,7 @@ def revisar(tarea: str) -> dict:
         feedback.setdefault(f.get("grupo_archivo", ""), []).append(f)
 
     repetidos = identicos(archivos)
+    minimo = minimo_contenido()
     grupos = []
     for path in archivos:
         secciones, autores, fuente = _leer_entrega(path)
@@ -100,7 +101,7 @@ def revisar(tarea: str) -> dict:
                            "origen_integrantes": "", "integrantes": [], "asignacion": {}, "a_mano": [],
                            "bloqueo": [], "sin_roles": False, "identico_a": repetidos[path.name]})
             continue
-        motivos = revisar_entrega(secciones)
+        motivos = revisar_entrega(secciones, minimo)
         sin_roles = [m for m in motivos if "roles" in m]
         nombres, origen = _integrantes_de(secciones, autores)
 

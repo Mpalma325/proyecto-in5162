@@ -18,7 +18,9 @@ El id es el `Item` de notas.csv, del log y del panel en los dos formatos.
 
 Cada grupo del semestre (configuracion.grupos) tiene sus columnas, con su
 prefijo: `G1 P1`, `G1 Pauta P1`… hasta `G1 Pauta P3`, y lo mismo con `G2`,
-`G3`… En un semestre sin la lista de grupos son `Control P1` y
+`G3`… Son tres preguntas salvo que el semestre diga otro número
+(`preguntas_por_test` en configuracion.json, de 1 a 9): se leen las columnas
+hasta ese número, y lo que haya más allá se avisa y no se envía. En un semestre sin la lista de grupos son `Control P1` y
 `Tratamiento P1`, como siempre. Un grupo sin ninguna pregunta en sus
 columnas no tiene versión propia en esa instancia: recibe la del primero.
 En un semestre con la lista, un archivo con las columnas de antes y sin las
@@ -145,6 +147,7 @@ class ArchivoPreguntas:
     problemas: list[str]         # filas que no se pudieron leer; se avisan, no paran nada
     repetidos: set[int]
     grupos: tuple = field(default=_configuracion.LEGADO)  # los del semestre, con los que se lee
+    n_preguntas: int = 3   # cuántas columnas de preguntas se leen (preguntas_por_test)
 
     @property
     def legado(self) -> bool:
@@ -155,7 +158,8 @@ def _limpia(fila: dict) -> dict:
     return {(k or "").strip(): (v or "").strip() for k, v in fila.items() if k is not None}
 
 
-def leer_archivo(ruta: Path | None = None, grupos: tuple | None = None) -> ArchivoPreguntas:
+def leer_archivo(ruta: Path | None = None, grupos: tuple | None = None,
+                 n_preguntas: int | None = None) -> ArchivoPreguntas:
     """Las filas de preguntas.csv por id, con lo que no se pudo leer aparte.
 
     Sin archivo, o con solo la cabecera, no hay instancias (no es un error).
@@ -164,12 +168,14 @@ def leer_archivo(ruta: Path | None = None, grupos: tuple | None = None) -> Archi
     PreguntasError.
 
     `grupos` son los del semestre (configuracion.grupos); sin ellos, los del
-    semestre activo.
+    semestre activo. `n_preguntas`: cuántas preguntas tiene una instancia como
+    máximo; sin él, las del semestre activo (configuracion.preguntas_por_test).
     """
     ruta = ruta or config.PREGUNTAS_CSV
     grupos = tuple(grupos or _configuracion.grupos())
+    n_preguntas = n_preguntas or _configuracion.preguntas_por_test()
     if not Path(ruta).exists():
-        return ArchivoPreguntas("Instancia", {}, [], set(), grupos)
+        return ArchivoPreguntas("Instancia", {}, [], set(), grupos, n_preguntas)
     # Coma o punto y coma, UTF-8 o cp1252: puede venir de una planilla.
     lector = lector_csv(ruta)
     columnas = [(c or "").strip() for c in (lector.fieldnames or [])]
@@ -189,7 +195,7 @@ def leer_archivo(ruta: Path | None = None, grupos: tuple | None = None) -> Archi
         raise PreguntasError("preguntas.csv tiene las columnas Semana e Instancia a la vez: "
                              "deja solo una (Instancia en los semestres nuevos).")
     if not columnas:
-        return ArchivoPreguntas("Instancia", {}, [], set(), grupos)
+        return ArchivoPreguntas("Instancia", {}, [], set(), grupos, n_preguntas)
     if "Semana" not in columnas and "Instancia" not in columnas:
         raise PreguntasError("preguntas.csv no tiene la columna del id (Instancia, o Semana en el formato antiguo).")
     columna = "Instancia" if "Instancia" in columnas else "Semana"
@@ -213,8 +219,32 @@ def leer_archivo(ruta: Path | None = None, grupos: tuple | None = None) -> Archi
         por_id[i] = fila
     if columna == "Instancia":
         problemas.extend(_nombres_repetidos(por_id))
-    problemas.extend(preguntas_repetidas(por_id, legado=columna == "Semana", grupos=grupos))
-    return ArchivoPreguntas(columna, por_id, problemas, repetidos, grupos)
+    problemas.extend(preguntas_repetidas(por_id, legado=columna == "Semana", grupos=grupos, n_preguntas=n_preguntas))
+    problemas.extend(_preguntas_de_mas(por_id, legado=columna == "Semana", grupos=grupos, n_preguntas=n_preguntas))
+    return ArchivoPreguntas(columna, por_id, problemas, repetidos, grupos, n_preguntas)
+
+
+_COLUMNA_PREGUNTA = re.compile(r"(.+) (?:Pauta )?P([1-9])")
+
+
+def _preguntas_de_mas(por_id: dict[int, dict], legado: bool, grupos: tuple, n_preguntas: int) -> list[str]:
+    """Una instancia con texto en una columna más allá de preguntas_por_test: no se envía.
+
+    Pasa si alguien bajó el número a mano en configuracion.json o editó el
+    archivo como tabla; la página no deja bajarlo de lo que ya se usa.
+    """
+    prefijos = {g.prefijo for g in grupos}
+    avisos = []
+    for i, fila in por_id.items():
+        de_mas = sorted({int(m.group(2)) for c, v in fila.items() if (v or "").strip()
+                         for m in [_COLUMNA_PREGUNTA.fullmatch(c)]
+                         if m and m.group(1) in prefijos and int(m.group(2)) > n_preguntas})
+        if de_mas:
+            cuales = ", ".join(f"P{n}" for n in de_mas)
+            avisos.append(f"{_nombre_fila(fila, i, legado)} tiene {cuales}, pero el semestre usa hasta "
+                          f"{n_preguntas} preguntas por test: no se envía (se cambia en Configuración › Semestre › "
+                          "Notas y correo, «Preguntas por test»)")
+    return avisos
 
 
 def _comparable(texto: str) -> str:
@@ -230,21 +260,23 @@ def _nombre_fila(fila: dict, i: int, legado: bool) -> str:
     return f"{(fila.get('Tipo') or TIPO_POR_DEFECTO).strip()} {_numero(fila.get('Numero', ''), i)}"
 
 
-def preguntas_repetidas(por_id: dict[int, dict], legado: bool = False, grupos: tuple | None = None) -> list[str]:
+def preguntas_repetidas(por_id: dict[int, dict], legado: bool = False, grupos: tuple | None = None,
+                        n_preguntas: int | None = None) -> list[str]:
     """La misma pregunta en dos instancias o más: «Control 2 y Control 5 repiten una pregunta: «…».».
 
     Se compara el enunciado de cada pregunta de todos los grupos sin tildes,
     mayúsculas, signos ni espacios de más. Dentro de una misma instancia no
     cuenta (los grupos suelen recibir lo mismo). Es un aviso: las dos
-    instancias se usan igual. `grupos`: los del semestre activo si no vienen.
-    Gemela de preguntasRepetidas (web/public/preguntas.js).
+    instancias se usan igual. `grupos` y `n_preguntas`: los del semestre
+    activo si no vienen. Gemela de preguntasRepetidas (web/public/preguntas.js).
     """
     grupos = tuple(grupos or _configuracion.grupos())
+    n_preguntas = n_preguntas or _configuracion.preguntas_por_test()
     donde: dict[str, list[int]] = {}
     original: dict[str, str] = {}
     for i in sorted(por_id):
         for grupo in (g.prefijo for g in grupos):
-            for n in (1, 2, 3):
+            for n in range(1, n_preguntas + 1):
                 texto = (por_id[i].get(f"{grupo} P{n}") or "").strip()
                 clave = _comparable(texto)
                 if not clave:
@@ -317,7 +349,8 @@ def instancias(ruta: Path | None = None, avisar: bool = False) -> dict[int, "Sem
     salida = {}
     for i, fila in archivo.filas.items():
         try:
-            salida[i] = _parsear_fila(fila, i, legado=archivo.legado, grupos=archivo.grupos)
+            salida[i] = _parsear_fila(fila, i, legado=archivo.legado, grupos=archivo.grupos,
+                                      n_preguntas=archivo.n_preguntas)
         except ValueError:
             pass
     return salida
@@ -346,7 +379,8 @@ def cargar_semana(semana: int, avisos: list[str] | None = None) -> SemanaInfo:
                 f"Verifica que la columna 'Semana' tenga el número exacto."
             )
         raise PreguntasError(f"La instancia {semana} no existe en preguntas.csv; créala en Configuración › Preguntas.")
-    return _parsear_fila(archivo.filas[semana], semana, legado=archivo.legado, grupos=archivo.grupos)
+    return _parsear_fila(archivo.filas[semana], semana, legado=archivo.legado, grupos=archivo.grupos,
+                         n_preguntas=archivo.n_preguntas)
 
 
 def nombres_de(grupos, corto: bool = False) -> str:
@@ -386,10 +420,10 @@ def asunto(info: SemanaInfo) -> str:
     return f"{info.nombre}: {info.tema}" if info.tema else info.nombre
 
 
-def _extraer_grupo(fila: dict, prefijo: str) -> GrupoPreguntas:
+def _extraer_grupo(fila: dict, prefijo: str, n_preguntas: int = 3) -> GrupoPreguntas:
     preguntas = []
     pautas = []
-    for i in (1, 2, 3):
+    for i in range(1, n_preguntas + 1):
         p = (fila.get(f"{prefijo} P{i}") or "").strip()
         pa = (fila.get(f"{prefijo} Pauta P{i}") or "").strip()
         if p:
@@ -398,17 +432,19 @@ def _extraer_grupo(fila: dict, prefijo: str) -> GrupoPreguntas:
     return GrupoPreguntas(preguntas=preguntas, pautas=pautas)
 
 
-def _parsear_fila(fila: dict, semana: int, legado: bool | None = None, grupos: tuple | None = None) -> SemanaInfo:
+def _parsear_fila(fila: dict, semana: int, legado: bool | None = None, grupos: tuple | None = None,
+                  n_preguntas: int | None = None) -> SemanaInfo:
     fila_limpia = {(k or "").strip(): (v or "").strip() for k, v in fila.items()}
     if legado is None:
         legado = "Instancia" not in fila_limpia
     grupos = tuple(grupos or _configuracion.grupos())
+    n_preguntas = n_preguntas or _configuracion.preguntas_por_test()
 
     tema = fila_limpia.get("Tema", "").strip()
     fecha = fila_limpia.get("Fecha de Entrega", "").strip()
 
     # El primer grupo va siempre; los demás, solo si tienen alguna pregunta propia.
-    leidas = [(g, _extraer_grupo(fila_limpia, g.prefijo)) for g in grupos]
+    leidas = [(g, _extraer_grupo(fila_limpia, g.prefijo, n_preguntas)) for g in grupos]
     if all(v.n_preguntas == 0 for _, v in leidas):
         if legado:
             raise ValueError(f"La semana {semana} no tiene ninguna pregunta definida.")

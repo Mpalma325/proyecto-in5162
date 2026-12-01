@@ -187,6 +187,7 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
     automatico = modo == _configuracion.AUTO
     escala = _escala.leer()
     muestra = _configuracion.correo_muestra()
+    partes = _configuracion.correo_partes()
     plantilla = _feedback.Plantilla(dry_run) if automatico else None
     if automatico and plantilla.texto is None:
         print("Sin correo_correccion.md: el correo lleva solo la corrección de la IA.")
@@ -202,7 +203,7 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
                       f"se enviarían ahora.")
         else:
             previas = _feedback.enviar_pendientes(info, modo, solo_automaticas=True, plantilla=plantilla,
-                                                  escala=escala, muestra=muestra)
+                                                  escala=escala, muestra=muestra, partes=partes)
             if previas["enviados"] or previas["fallidos"]:
                 print(f"Reenvío de correcciones anteriores: {previas['enviados']} enviada(s), "
                       f"{previas['fallidos']} fallida(s).")
@@ -415,7 +416,7 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
         elif automatico:
             id_feedback = _feedback.enviar_una(info, _c, nombre, correccion, None, plantilla,
                                                in_reply_to=corr.get("in_reply_to") or None,
-                                               escala=escala, muestra=muestra)
+                                               escala=escala, muestra=muestra, partes=partes)
             if id_feedback is None:
                 fallidos += 1
                 print(f"✗ {nombre}: corregido (nota {nota or '?'}), pero el feedback no salió")

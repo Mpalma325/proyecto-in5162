@@ -223,7 +223,9 @@ def extraer_codigo_r_de_clase(path: str | Path) -> str:
 _NOMBRES_PLACEHOLDER = ("null", "na", "n/a", "-")
 
 # Bajo esto, sumando las cuatro secciones, la entrega es el template sin
-# desarrollar: en T1 la más corta de las entregas reales pasó los 39.000.
+# desarrollar: en T1 la más corta de las entregas reales pasó los 39.000. Es
+# el valor por defecto de tareas_minimo_caracteres (configuracion.json), que
+# cada semestre puede cambiar en Configuración › Tareas › Tolerancias.
 _MINIMO_CONTENIDO = 8000
 
 
@@ -235,21 +237,31 @@ def es_nombre_placeholder(nombre: str) -> bool:
             or bool(re.fullmatch(r'(integrante|alumno|nombre|autor)\s*\d*', n)))
 
 
-def revisar_entrega(secciones: dict) -> list[str]:
+def minimo_contenido() -> int:
+    """El mínimo del semestre activo: tareas_minimo_caracteres o, sin la clave, 8000."""
+    from modulos.semestre import configuracion
+    return configuracion.tareas_minimo_caracteres()
+
+
+def revisar_entrega(secciones: dict, minimo: int | None = None) -> list[str]:
     """
     Motivos por los que no vale la pena mandar esta entrega al modelo.
 
     Lista vacía significa que se puede procesar. Se corre antes de llamar a la
     API porque una entrega en blanco igual gasta tokens y devuelve preguntas
     inventadas sobre código que nadie escribió.
+
+    `minimo`: los caracteres bajo los que la entrega cuenta como casi vacía;
+    sin él, los del semestre (minimo_contenido). Con 0 no se mira el largo.
     """
     motivos = []
+    minimo = minimo_contenido() if minimo is None else minimo
 
     total = sum(len(secciones.get(f"p{n}", "")) for n in (1, 2, 3, 4))
     vacias = [n for n in (1, 2, 3, 4) if not secciones.get(f"p{n}")]
     if len(vacias) == 4:
         motivos.append("no se pudo recortar ninguna de las cuatro preguntas")
-    elif total < _MINIMO_CONTENIDO:
+    elif total < minimo:
         motivos.append(f"entrega casi vacía ({total} caracteres en las cuatro preguntas)")
 
     filas = extraer_tabla_roles(secciones.get("roles_html", ""))

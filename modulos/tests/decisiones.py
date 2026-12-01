@@ -140,7 +140,8 @@ def es_formato_nuevo(correccion: dict | None, decision: dict | None = None) -> b
     return es_del_docente(correccion) and isinstance((decision or {}).get("puntajes"), list)
 
 
-def juntar(correccion: dict, decision: dict | None, *, escala=None, muestra: str = _correccion.NOTA) -> dict:
+def juntar(correccion: dict, decision: dict | None, *, escala=None, muestra: str = _correccion.NOTA,
+           partes: dict | None = None) -> dict:
     """Lo que sale en el correo: la corrección con lo que el docente cambió encima.
 
     Devuelve {"nota", "originalidad", "html", "cambios", "puntajes", "logro",
@@ -149,7 +150,8 @@ def juntar(correccion: dict, decision: dict | None, *, escala=None, muestra: str
     dice por qué no hay nota (un puntaje fuera de la rúbrica): así no sale.
 
     En el formato nuevo la nota se calcula al enviar, con la escala vigente, y
-    el bloque se arma según `muestra` (correo_muestra). En el viejo, sin
+    el bloque se arma según `muestra` (correo_muestra) y `partes`
+    (correo_partes; sin él, todas como siempre). En el viejo, sin
     decisión y con `nota`, el HTML es el de la corrección sin tocar: el correo
     es el mismo que salía antes de la revisión, byte a byte.
     """
@@ -163,7 +165,7 @@ def juntar(correccion: dict, decision: dict | None, *, escala=None, muestra: str
             leida = _correccion.leer(correccion.get("EvaluacionIA"), escala)
             c, cambios = _correccion.aplicar(leida, decision, escala)
         return {"nota": c["nota"], "originalidad": c["originalidad"],
-                "html": _correccion.armar_html(c, muestra, escala), "cambios": cambios,
+                "html": _correccion.armar_html(c, muestra, escala, partes), "cambios": cambios,
                 "puntajes": c["puntajes"], "logro": c["logro"], "problemas": c["problemas"]}
 
     html = correccion.get("EvaluacionIA") or ""

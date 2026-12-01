@@ -22,6 +22,13 @@
 // `grupos` (opcional): los nombres de los grupos del semestre, en orden
 // (grupos.js). Sin la clave, control y tratamiento, como siempre. Se edita en
 // Configuración › Parámetros › Grupos.
+//
+// Las opciones del semestre (OPCIONES, opcionesDe), cada una con su valor por
+// defecto igual a lo de siempre: `preguntas_por_test` (3), `limite_respuestas_tutoria`
+// (4), `tareas_atraso_tolerado` (5 minutos), `tareas_minimo_caracteres` (8000) y
+// `correo_partes` (qué partes del correo de corrección se ven y con qué
+// rótulo). La misma lectura que configuracion.opciones_de (Python); el Worker
+// valida lo mismo al guardar (src/configuracion.ts).
 
 import { gruposDe, LEGADO } from "./grupos.js";
 import { leerHorario } from "./horario.js";
@@ -31,6 +38,157 @@ export const AUTO = "auto";
 export const REVISAR = "revisar";
 export const MUESTRAS = ["nota", "puntajes", "nada"];
 export const CORRECCIONES = ["pauta", "rubrica"];
+
+// ---------------------------------------------------------------- las opciones del semestre
+
+/** clave -> [por defecto, mínimo, máximo]. El de defecto es lo de siempre. Gemela de configuracion.OPCIONES. */
+export const OPCIONES = {
+  preguntas_por_test: [3, 1, 9],
+  limite_respuestas_tutoria: [4, 1, 20],
+  tareas_atraso_tolerado: [5, 0, 60],
+  tareas_minimo_caracteres: [8000, 0, 100000],
+};
+export const MAX_PREGUNTAS_POR_TEST = OPCIONES.preguntas_por_test[2];
+
+/**
+ * Las partes del correo de corrección, con su rótulo de siempre (el del título
+ * depende de con qué se corrige) y con qué corrección aparecen. Gemela de
+ * configuracion.PARTES_CORREO.
+ */
+export const PARTES_CORREO = [
+  { id: "titulo", rotulo: "", nombre: "Título", ejemplo: "EVALUACIÓN SEGÚN PAUTA (o RÚBRICA)", con: ["pauta", "rubrica"] },
+  { id: "respuesta", rotulo: "RESPUESTA", nombre: "La respuesta del alumno", con: ["pauta"] },
+  { id: "evaluacion", rotulo: "EVALUACIÓN", nombre: "Puntaje de cada pregunta", con: ["pauta"], numero: true },
+  { id: "justificacion", rotulo: "JUSTIFICACIÓN", nombre: "Justificación del puntaje", con: ["pauta"] },
+  { id: "puntaje_total", rotulo: "PUNTAJE TOTAL", nombre: "Puntaje total", con: ["pauta"], numero: true },
+  { id: "originalidad", rotulo: "ORIGINALIDAD", nombre: "Originalidad", con: ["pauta", "rubrica"] },
+  { id: "justificacion_originalidad", rotulo: "JUSTIFICACIÓN ORIGINALIDAD", nombre: "Justificación de la originalidad",
+    con: ["pauta", "rubrica"] },
+  { id: "retroalimentacion", rotulo: "RETROALIMENTACIÓN", nombre: "Retroalimentación", con: ["pauta", "rubrica"] },
+];
+export const MAX_ROTULO = 60;
+
+const NUMERO_TEXTO = /^\s*\d{1,6}\s*$/;
+
+/** Un valor del JSON escrito como lo escribe str() de Python, para que el aviso sea el mismo. */
+function comoPython(v, dentro = false) {
+  if (v === null || v === undefined) return "None";
+  if (typeof v === "boolean") return v ? "True" : "False";
+  if (typeof v === "string") return dentro ? `'${v}'` : v;
+  if (Array.isArray(v)) return `[${v.map((x) => comoPython(x, true)).join(", ")}]`;
+  if (typeof v === "object") return `{${Object.entries(v).map(([k, x]) => `'${k}': ${comoPython(x, true)}`).join(", ")}}`;
+  return String(v);
+}
+
+/** El valor de una opción entera, o el de defecto (con el problema anotado) si no está o no se entiende. */
+function entero(datos, clave, problemas) {
+  const [defecto, minimo, maximo] = OPCIONES[clave];
+  const valor = datos[clave];
+  if (valor === null || valor === undefined) return defecto;
+  const n = typeof valor === "number" && Number.isInteger(valor) ? valor
+    : typeof valor === "string" && NUMERO_TEXTO.test(valor) ? Number(valor) : null;
+  if (n === null || n < minimo || n > maximo) {
+    problemas.push(`${clave} «${comoPython(valor)}» no es un número `
+      + `entero de ${minimo} a ${maximo}: rige ${defecto}`);
+    return defecto;
+  }
+  return n;
+}
+
+/** Un rótulo limpio (espacios de más fuera), o null si no sirve: más de MAX_ROTULO, < > o caracteres de control. */
+export function rotuloLimpio(valor) {
+  if (typeof valor !== "string") return null;
+  const texto = valor.split(/\s+/).filter(Boolean).join(" ");
+  // eslint-disable-next-line no-control-regex
+  return [...texto].length <= MAX_ROTULO && !/[<>\u0000-\u001f]/.test(texto) ? texto : null;
+}
+
+/** { parte: { mostrar, rotulo } } con todas las partes; "" es el rótulo de siempre. */
+function partesDe(crudo, problemas) {
+  const salida = Object.fromEntries(PARTES_CORREO.map((p) => [p.id, { mostrar: true, rotulo: "" }]));
+  if (crudo === null || crudo === undefined) return salida;
+  if (typeof crudo !== "object" || Array.isArray(crudo)) {
+    problemas.push("correo_partes no es un objeto: el correo sale con todas sus partes");
+    return salida;
+  }
+  for (const [parte, valor] of Object.entries(crudo)) {
+    if (!(parte in salida)) { problemas.push(`correo_partes: «${parte}» no es una parte del correo`); continue; }
+    if (!valor || typeof valor !== "object" || Array.isArray(valor)) {
+      problemas.push(`correo_partes.${parte} no es un objeto: se muestra como siempre`);
+      continue;
+    }
+    let mostrar = "mostrar" in valor ? valor.mostrar : true;
+    if (typeof mostrar !== "boolean") {
+      problemas.push(`correo_partes.${parte}.mostrar no es true ni false: se muestra`);
+      mostrar = true;
+    }
+    let rotulo = rotuloLimpio(valor.rotulo ?? "");
+    if (rotulo === null) {
+      problemas.push(`correo_partes.${parte}.rotulo no sirve (texto de hasta ${MAX_ROTULO} caracteres, sin < ni >): `
+        + "va el de siempre");
+      rotulo = "";
+    }
+    salida[parte] = { mostrar, rotulo };
+  }
+  return salida;
+}
+
+/**
+ * Las opciones según el contenido de configuracion.json (el objeto, o null sin
+ * archivo): { valores, problemas }. Lo que falta o no se entiende toma el
+ * valor por defecto. Gemela de configuracion.opciones_de.
+ */
+export function opcionesDe(datos) {
+  const d = datos && typeof datos === "object" && !Array.isArray(datos) ? datos : {};
+  const problemas = [];
+  const valores = Object.fromEntries(Object.keys(OPCIONES).map((k) => [k, entero(d, k, problemas)]));
+  valores.correo_partes = partesDe(d.correo_partes, problemas);
+  return { valores, problemas };
+}
+
+/**
+ * Lo que la página guarda en configuracion.json con una opción cambiada. Un
+ * semestre sin el archivo (2026-2) lo recibe con lo que regía sin él
+ * (automático y la nota en el correo): así nada más cambia. Las demás claves
+ * se guardan como estaban. `conf` es lo que devuelve cargarConfiguracion.
+ */
+export function conOpcion(conf, cambios) {
+  const base = { ...(conf.existe && !conf.ilegible ? conf.datos : { revision: conf.modo, correo_muestra: conf.muestra }) };
+  // Una opción escrita a mano que no se entiende ya rige como la de defecto
+  // (y la pantalla lo avisa): se guarda limpia, para que el Worker no rechace
+  // el archivo por algo que no se está cambiando.
+  const { valores, problemas } = opcionesDe(base);
+  for (const clave of Object.keys(OPCIONES)) {
+    if (problemas.some((p) => p.startsWith(`${clave} `))) delete base[clave];
+  }
+  if (problemas.some((p) => p.startsWith("correo_partes"))) {
+    const limpias = partesParaGuardar(valores.correo_partes);
+    if (Object.keys(limpias).length) base.correo_partes = limpias; else delete base.correo_partes;
+  }
+  return { ...base, ...cambios };
+}
+
+/**
+ * correo_partes como se guarda: solo lo que no es lo de siempre ({ mostrar:
+ * false } y los rótulos propios). `partes` es { parte: { mostrar, rotulo } }.
+ */
+export function partesParaGuardar(partes) {
+  const salida = {};
+  for (const { id } of PARTES_CORREO) {
+    const p = partes?.[id] || {};
+    const rotulo = rotuloLimpio(p.rotulo ?? "") || "";
+    const cambio = { ...(p.mostrar === false ? { mostrar: false } : {}), ...(rotulo ? { rotulo } : {}) };
+    if (Object.keys(cambio).length) salida[id] = cambio;
+  }
+  return salida;
+}
+
+/** Si una opción entera está bien: un entero dentro de su rango. Para validar el campo antes de guardar. */
+export function opcionValida(clave, valor) {
+  const [, minimo, maximo] = OPCIONES[clave];
+  const n = typeof valor === "number" ? valor : NUMERO_TEXTO.test(String(valor ?? "")) ? Number(valor) : NaN;
+  return Number.isInteger(n) && n >= minimo && n <= maximo;
+}
 
 /** "pauta" o "rubrica"; sin valor o con uno que no se entiende, la pauta. */
 export function correccionDe(valor) {
@@ -47,7 +205,9 @@ export function correccionDe(valor) {
  * el archivo no se pudo leer.
  */
 export function leerConfiguracion(texto) {
-  const sinHorario = { horario: null, errorHorario: "", grupos: LEGADO };
+  // Las opciones de siempre: sin archivo o sin poder leerlo, los valores por defecto.
+  const sinHorario = { horario: null, errorHorario: "", grupos: LEGADO, opciones: opcionesDe(null).valores,
+    problemasOpciones: [] };
   if (texto === null || texto === undefined) {
     return { existe: false, modo: AUTO, muestra: "nota", correccion: "pauta", ...sinHorario, datos: null };
   }
@@ -65,8 +225,10 @@ export function leerConfiguracion(texto) {
   const modo = [AUTO, REVISAR].includes(valor) ? valor : REVISAR;
   const muestra = String(datos.correo_muestra || "nota").trim().toLowerCase();
   const { horario, error } = leerHorario(datos.horario);
+  const { valores: opciones, problemas: problemasOpciones } = opcionesDe(datos);
   return { existe: true, modo, muestra: MUESTRAS.includes(muestra) ? muestra : "nota",
-    correccion: correccionDe(datos.correccion), horario, errorHorario: error, grupos: gruposDe(datos), datos };
+    correccion: correccionDe(datos.correccion), horario, errorHorario: error, grupos: gruposDe(datos),
+    opciones, problemasOpciones, datos };
 }
 
 /**

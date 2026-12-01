@@ -52,6 +52,13 @@ líneas con números. Con rúbrica, cada criterio que aplica sale con su nombre,
 su nivel (salvo con `nada`) y el racional como comentario; con `nota`, además
 la calificación. Sin criterio de originalidad no hay línea ORIGINALIDAD.
 
+`partes` (correo_partes de configuracion.json, ya leído con
+configuracion.opciones_de) oculta o renombra las partes del bloque: el título,
+RESPUESTA, EVALUACIÓN, JUSTIFICACIÓN, PUNTAJE TOTAL, ORIGINALIDAD, su
+justificación y RETROALIMENTACIÓN. Sin `partes` sale todo con los rótulos de
+siempre. Los números siguen además a `muestra`: una EVALUACIÓN a la vista con
+`nada` no sale. El HTML viejo no tiene partes que tocar y sale como siempre.
+
 `texto_docente` es la corrección para el equipo docente: siempre con
 puntajes y NOTA FINAL. Lo usan el resumen y Probar criterio.
 
@@ -654,32 +661,54 @@ def _total(c: dict, escala: _escala.Escala) -> str:
     return f"{_coma(suma)} de {_coma(maximo)} puntos"
 
 
-def armar_html(c: dict, muestra: str = NOTA, escala: _escala.Escala | None = None) -> str:
-    """El bloque que va en {EVALUACION} del correo, con los números que el semestre muestra."""
+# El rótulo de siempre de cada parte del bloque (configuracion.PARTES_CORREO).
+_ROTULOS = {
+    "respuesta": "RESPUESTA", "evaluacion": "EVALUACIÓN", "justificacion": "JUSTIFICACIÓN",
+    "puntaje_total": "PUNTAJE TOTAL", "originalidad": "ORIGINALIDAD",
+    "justificacion_originalidad": "JUSTIFICACIÓN ORIGINALIDAD", "retroalimentacion": "RETROALIMENTACIÓN",
+}
+
+
+def _parte(partes: dict | None, parte: str, defecto: str | None = None) -> str | None:
+    """El rótulo con que sale una parte, escapado; None si el semestre la oculta."""
+    p = (partes or {}).get(parte) or {}
+    if p.get("mostrar") is False:
+        return None
+    return _esc(p.get("rotulo") or defecto or _ROTULOS[parte])
+
+
+def armar_html(c: dict, muestra: str = NOTA, escala: _escala.Escala | None = None,
+               partes: dict | None = None) -> str:
+    """El bloque que va en {EVALUACION} del correo, con los números que el semestre muestra.
+
+    `partes`: correo_partes del semestre (configuracion.opciones_de); sin él, todo como siempre.
+    """
     if c["formato"] != JSON:
         return c["html"] if muestra == NOTA else quitar_numeros(c["html"], muestra)
     escala = escala or _escala.POR_DEFECTO
     if c.get("metodo") == RUBRICA:
-        return _armar_rubrica(c, muestra, escala)
+        return _armar_rubrica(c, muestra, escala, partes)
     varias = len(c["preguntas"]) > 1
-    partes = ["<p><strong>EVALUACIÓN SEGÚN PAUTA</strong></p>"]
+    r = {k: _parte(partes, k) for k in _ROTULOS}
+    titulo = _parte(partes, "titulo", "EVALUACIÓN SEGÚN PAUTA")
+    bloques = [f"<p><strong>{titulo}</strong></p>"] if titulo else []
     for p in c["preguntas"]:
         lineas = [f"<u>{_esc(_rotulo(p))}</u>"] if varias else []
-        if p["respuesta"]:
-            lineas.append(f"<b>RESPUESTA:</b> {_con_saltos(p['respuesta'])}")
-        if muestra != NADA:
-            lineas.append(f"<b>EVALUACIÓN:</b> {_puntaje_coma(p['puntaje'])} / {_maximo(escala)} puntos")
-        if p["justificacion"]:
-            lineas.append(f"<b>JUSTIFICACIÓN:</b> {_con_saltos(p['justificacion'])}")
+        if p["respuesta"] and r["respuesta"]:
+            lineas.append(f"<b>{r['respuesta']}:</b> {_con_saltos(p['respuesta'])}")
+        if muestra != NADA and r["evaluacion"]:
+            lineas.append(f"<b>{r['evaluacion']}:</b> {_puntaje_coma(p['puntaje'])} / {_maximo(escala)} puntos")
+        if p["justificacion"] and r["justificacion"]:
+            lineas.append(f"<b>{r['justificacion']}:</b> {_con_saltos(p['justificacion'])}")
         if lineas:
-            partes.append("<p>" + "<br>\n".join(lineas) + "</p>")
-    partes.append("<hr>")
+            bloques.append("<p>" + "<br>\n".join(lineas) + "</p>")
+    bloques.append("<hr>")
     if muestra == NOTA and c["nota"]:
-        lineas = ([f"<b>PUNTAJE TOTAL:</b> {_total(c, escala)}"]
-                  if varias and escala.calificacion != _escala.PUNTAJE else [])
+        lineas = ([f"<b>{r['puntaje_total']}:</b> {_total(c, escala)}"]
+                  if varias and escala.calificacion != _escala.PUNTAJE and r["puntaje_total"] else [])
         lineas.append(_linea_final(c, escala))
-        partes.append("<p>" + "<br>\n".join(lineas) + "</p>")
-    return "\n".join(partes + _cierre_html(c))
+        bloques.append("<p>" + "<br>\n".join(lineas) + "</p>")
+    return "\n".join(bloques + _cierre_html(c, r))
 
 
 def _linea_final(c: dict, escala: _escala.Escala) -> str:
@@ -688,15 +717,18 @@ def _linea_final(c: dict, escala: _escala.Escala) -> str:
     return f"<b>{rotulo}:</b> {valor}"
 
 
-def _cierre_html(c: dict) -> list[str]:
-    """Originalidad, su justificación y la retroalimentación, al final del bloque."""
+def _cierre_html(c: dict, r: dict) -> list[str]:
+    """Originalidad, su justificación y la retroalimentación, al final del bloque.
+
+    `r`: el rótulo de cada parte, o None si no se muestra (_parte)."""
     partes = []
-    if c["originalidad"]:
-        partes.append(f"<p><b>ORIGINALIDAD:</b> {_esc(c['originalidad'])}</p>")
-    if c["justificacion_originalidad"]:
-        partes.append(f"<p><b>JUSTIFICACIÓN ORIGINALIDAD:</b> {_con_saltos(c['justificacion_originalidad'])}</p>")
-    if c["retroalimentacion"]:
-        partes.append(f"<p><b>RETROALIMENTACIÓN:</b><br>\n{_con_saltos(c['retroalimentacion'])}</p>")
+    if c["originalidad"] and r["originalidad"]:
+        partes.append(f"<p><b>{r['originalidad']}:</b> {_esc(c['originalidad'])}</p>")
+    if c["justificacion_originalidad"] and r["justificacion_originalidad"]:
+        partes.append(f"<p><b>{r['justificacion_originalidad']}:</b> "
+                      f"{_con_saltos(c['justificacion_originalidad'])}</p>")
+    if c["retroalimentacion"] and r["retroalimentacion"]:
+        partes.append(f"<p><b>{r['retroalimentacion']}:</b><br>\n{_con_saltos(c['retroalimentacion'])}</p>")
     return partes
 
 
@@ -723,10 +755,11 @@ def sin_niveles(racional: str) -> str:
     return re.sub(r"\s{2,}", " ", texto).strip()
 
 
-def _armar_rubrica(c: dict, muestra: str, escala: _escala.Escala) -> str:
+def _armar_rubrica(c: dict, muestra: str, escala: _escala.Escala, opciones: dict | None = None) -> str:
     """Por pregunta, cada criterio que aplica: nombre, nivel (salvo con `nada`) y racional."""
     varias = len(c["preguntas"]) > 1
-    partes = ["<p><strong>EVALUACIÓN SEGÚN RÚBRICA</strong></p>"]
+    titulo = _parte(opciones, "titulo", "EVALUACIÓN SEGÚN RÚBRICA")
+    partes = [f"<p><strong>{titulo}</strong></p>"] if titulo else []
     for p in c["preguntas"]:
         if varias:
             partes.append(f"<p><u>{_esc(_rotulo(p))}</u></p>")
@@ -742,7 +775,7 @@ def _armar_rubrica(c: dict, muestra: str, escala: _escala.Escala) -> str:
     partes.append("<hr>")
     if muestra == NOTA and c["nota"]:
         partes.append(f"<p>{_linea_final(c, escala)}</p>")
-    return "\n".join(partes + _cierre_html(c))
+    return "\n".join(partes + _cierre_html(c, {k: _parte(opciones, k) for k in _ROTULOS}))
 
 
 def _texto_docente_rubrica(c: dict) -> list[str]:

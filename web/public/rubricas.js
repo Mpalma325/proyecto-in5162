@@ -27,8 +27,8 @@ const MAXIMO = 300;
 const urlArchivo = (semestre, ruta) =>
   `/api/archivo/${encodeURIComponent(semestre)}/${ruta.split("/").map(encodeURIComponent).join("/")}`;
 
-/** El texto y el etag de un archivo; null si no existe. */
-async function leerArchivo(semestre, ruta) {
+/** El texto y el etag de un archivo; null si no existe. También lo usa Tests › Criterios (criterios.js). */
+export async function leerArchivo(semestre, ruta) {
   const r = await fetch(urlArchivo(semestre, ruta), { cache: "no-store" });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
@@ -72,6 +72,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
   let etag = null;
   let items = {}; // { clave: { grupos, pregunta, pauta } }
   let grupos = null; // los del semestre (configuracion.json), o null: los dice preguntas.csv
+  let preguntasPorTest = null; // preguntas_por_test del semestre, o null: lo dicen las columnas
   let ahora = {}; // { clave: huellas de ahora }
   let estados = {}; // { clave: { estado, cambios } }
   let abierta = null; // la clave que se está editando
@@ -111,7 +112,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
       cuerpo.replaceChildren(caja("aviso", `No pude leer ${R.rutaRubricas(n)}: ${e.message}`));
       return;
     }
-    items = R.preguntasDe(tabla, n, grupos) || {};
+    items = R.preguntasDe(tabla, n, grupos, preguntasPorTest) || {};
     ahora = {};
     for (const [clave, item] of Object.entries(items)) ahora[clave] = await R.huellas(item, criterios);
     estados = Object.fromEntries(Object.keys(items).map((c) => [c, R.estadoDe(datos.rubricas[c], ahora[c])]));
@@ -533,6 +534,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
     definiciones = criterios ? Object.fromEntries(criterios.criterios.map((c) => [c.id, c])) : null;
     correccion = conf?.correccion || "pauta";
     grupos = conf ? conf.grupos : null;
+    preguntasPorTest = conf ? conf.opciones.preguntas_por_test : null;
     const n = lista.some((x) => x.numero === instancia) ? instancia : lista.at(-1).numero;
     elegir.value = String(n);
     await cargarInstancia(n);

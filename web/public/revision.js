@@ -134,14 +134,14 @@ export const esFormatoNuevo = (correccion, decision) => pareceJson(correccion?.E
  * logro, problemas }. En el formato nuevo la nota sale de los puntajes con la
  * `escala` del semestre y el bloque muestra lo que diga `muestra`.
  */
-export function juntar(correccion, decision, { escala = POR_DEFECTO, muestra = NOTA } = {}) {
+export function juntar(correccion, decision, { escala = POR_DEFECTO, muestra = NOTA, partes = null } = {}) {
   const d = decision || {};
   if (esFormatoNuevo(correccion, d)) {
     let c;
     let cambios = [];
     if (esDelDocente(correccion)) c = desdeDecision(d, (d.puntajes || []).length, escala);
     else ({ correccion: c, cambios } = aplicar(leerCorreccion(correccion?.EvaluacionIA, escala), d, escala));
-    return { nota: c.nota, html: armarHtml(c, muestra, escala), cambios, puntajes: c.puntajes, logro: c.logro,
+    return { nota: c.nota, html: armarHtml(c, muestra, escala, partes), cambios, puntajes: c.puntajes, logro: c.logro,
       problemas: c.problemas };
   }
   let html = correccion?.EvaluacionIA || "";
@@ -474,16 +474,19 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
       // El grupo no se muestra: solo dice cuántas preguntas tuvo cada alumno.
       grupos: new Map(filasAlumnos.map((a) => [String(a.Correo || "").trim().toLowerCase(), String(a.Grupo || "")])),
       listaGrupos: conf.grupos,
+      preguntasPorTest: conf.opciones.preguntas_por_test,
       decisionesPorId, archivosPorId,
       escala: escalaLeida.escala, errorEscala: escalaLeida.error,
       muestra: conf.muestra,
+      // Qué partes del correo se ven y con qué rótulo (correo_partes).
+      partes: conf.opciones.correo_partes,
       formatoNuevo: pideJson(prompt.texto),
     };
   }
 
   /** Cuántas preguntas no vacías tuvo el alumno en esa instancia (las de su grupo), o null si no se sabe. */
   function nPreguntasDe(correo, n) {
-    const inst = ciclo?.preguntas ? leerSemana(conGrupos(ciclo.preguntas, datos.listaGrupos), n) : null;
+    const inst = ciclo?.preguntas ? leerSemana(conGrupos(ciclo.preguntas, datos.listaGrupos, datos.preguntasPorTest), n) : null;
     if (!inst?.preguntas) return null;
     // El suyo o, sin uno que exista, el primero: lo mismo con que se le envió (enviar.py).
     const g = grupoEfectivo(datos.grupos.get(correo), datos.listaGrupos).clave;
@@ -728,7 +731,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
     };
   }
 
-  const opciones = () => ({ escala: datos.escala, muestra: datos.muestra });
+  const opciones = () => ({ escala: datos.escala, muestra: datos.muestra, partes: datos.partes });
 
   function tarjeta(n, caso, asunto) {
     const nombreAlumno = datos.nombres.get(caso.correo) || caso.correo;

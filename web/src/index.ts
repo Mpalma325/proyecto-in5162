@@ -38,6 +38,7 @@
  */
 
 import { correoVerificado } from "./acceso";
+import { ARCHIVO as ARCHIVO_OPCIONES, problemasOpciones } from "./configuracion";
 import { CON_GRUPOS, conGruposAlCrear } from "./grupos";
 import { NOMBRE_MODELO, preciosValidos, sugerirPrecios, traerFuente } from "./precios";
 
@@ -147,6 +148,9 @@ const EDITABLES = [
   // Las rúbricas de cada instancia: las genera tests.rubrica y la página las
   // aprueba o edita (Configuración › Tests › Rúbricas).
   /^tests_semanales\/rubricas\/[1-9][0-9]{0,2}\.json$/,
+  // Los criterios de las rúbricas del semestre (Configuración › Tests ›
+  // Criterios). Sin el archivo rigen los de la base (modulos/tests/rubrica_base).
+  /^tests_semanales\/criterios\.json$/,
   // Tests: a qué alumno va una respuesta que quedó fuera de la evaluación (sin
   // alumno, o leída en Gmail antes de evaluar), y las direcciones que valen
   // para todo el semestre. La lee la evaluación siguiente.
@@ -956,6 +960,11 @@ export default {
         // Una entrega ya subida no se reemplaza: igual que en Streamlit, se omite.
         if (/^tareas\/data\/entregas\/.*\.(html|Rmd|rar)$/.test(ruta) && await env.ARCHIVOS.head(clave(partes[2], ruta))) {
           return error(409, "Esa entrega ya existe.");
+        }
+        // Las opciones del semestre se guardan solo con valores que los trabajos entienden (configuracion.ts).
+        if (ruta === ARCHIVO_OPCIONES) {
+          const problemas = problemasOpciones(await req.clone().text());
+          if (problemas.length) return error(400, `configuracion.json: ${problemas.join("; ")}.`);
         }
         return await subirArchivo(req, env, partes[2], ruta, quien);
       }

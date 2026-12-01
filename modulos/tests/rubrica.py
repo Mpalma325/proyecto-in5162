@@ -304,9 +304,10 @@ def preguntas_de(instancia: int) -> dict[str, dict]:
         raise RubricaError(f"La instancia {instancia} no existe en preguntas.csv.")
     fila = archivo.filas[instancia]
     grupos = [g.prefijo for g in archivo.grupos]
-    propia = {g: any((fila.get(f"{g} P{i}") or "").strip() for i in (1, 2, 3)) for g in grupos}
+    numeros = range(1, archivo.n_preguntas + 1)
+    propia = {g: any((fila.get(f"{g} P{i}") or "").strip() for i in numeros) for g in grupos}
     salida = {}
-    for i in (1, 2, 3):
+    for i in numeros:
         textos = {}
         for g in grupos:
             fuente = g if g == grupos[0] or propia[g] else grupos[0]
@@ -435,7 +436,7 @@ def generar(instancia: int, pregunta: int | None = None, forzar: bool = False,
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Genera rúbricas de una instancia de Tests desde los criterios.")
     ap.add_argument("instancia", type=int)
-    ap.add_argument("--pregunta", type=int, choices=(1, 2, 3))
+    ap.add_argument("--pregunta", type=int, choices=range(1, 10), metavar="1-9")
     ap.add_argument("--grupo", help="con --pregunta: solo la versión que recibe ese grupo "
                                     "(G3, o Control y Tratamiento en un semestre de antes)")
     ap.add_argument("--forzar", action="store_true", help="genera todas de nuevo")

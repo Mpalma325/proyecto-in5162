@@ -36,6 +36,7 @@ from modulos import datos as _datos
 from modulos import ia
 from modulos import rebotes as _rebotes
 from modulos.datos import esquema as _esquema
+from modulos.semestre import configuracion as _configuracion
 from modulos.mail import buscar_no_leidos, enviar_correo, marcar_leidos
 
 from . import config
@@ -46,7 +47,9 @@ from modulos.progreso import avanzar
 
 # Tope de vueltas por alumno y semana (o tarea). La conversación es para
 # resolver una duda, no para negociar la nota indefinidamente; pasado esto
-# conviene que intervenga una persona.
+# conviene que intervenga una persona. Es el valor por defecto: cada semestre
+# lo cambia con limite_respuestas_tutoria (configuracion.json), que la página
+# llama «Límite de respuestas por conversación». Vale para Tests y Tareas.
 MAX_RONDAS = 4
 
 TESTS, TAREAS = _datos.TESTS, _datos.TAREAS
@@ -113,14 +116,14 @@ def _plural(n: int, uno: str, varios: str) -> str:
     return f"{n} {uno if n == 1 else varios}"
 
 
-def _cuenta(c: Counter, dry_run: bool) -> str:
+def _cuenta(c: Counter, dry_run: bool, limite: int = MAX_RONDAS) -> str:
     """«2 respondidas · 1 fallida · 1 con 4 vueltas»."""
     partes = [f"{c['simulada']} por responder" if dry_run
               else _plural(c["respondida"], "respondida", "respondidas")]
     if c["fallida"]:
         partes.append(_plural(c["fallida"], "fallida", "fallidas"))
     if c["tope"]:
-        partes.append(f"{c['tope']} con {MAX_RONDAS} vueltas")
+        partes.append(f"{c['tope']} con {limite} vueltas")
     if c["saltada"]:
         partes.append(_plural(c["saltada"], "saltada", "saltadas"))
     return " · ".join(partes)
@@ -168,12 +171,13 @@ def _responder_test(item: str, alumno: dict, nombre: str, consulta: str, histori
 
 
 def _atender(corr: dict, origen: dict, flujo: str, gente: dict, dry_run: bool,
-             tareas=None, filas: dict | None = None) -> str:
+             tareas=None, filas: dict | None = None, limite: int = MAX_RONDAS) -> str:
     """Una duda: la responde y la registra. Devuelve cómo terminó, para la cuenta.
 
     `tareas` es modulos.tareas.tutoria y `filas`, los feedback_<TAREA>.csv ya
     leídos; solo para las de Tareas. La que no responde queda en el log como
-    'espera' (salvo en prueba), con el motivo.
+    'espera' (salvo en prueba), con el motivo. `limite`: cuántas veces se le
+    responde como máximo en ese ítem (limite_respuestas_tutoria del semestre).
     """
     correo = (origen.get("Correo") or "").strip().lower()
     item = str(origen.get("Item"))
@@ -192,10 +196,10 @@ def _atender(corr: dict, origen: dict, flujo: str, gente: dict, dry_run: bool,
         return "saltada"
 
     ronda = _datos.log.ultima_ronda(correo, flujo, item) + 1
-    if ronda > MAX_RONDAS:
-        print(f"  ⊘ {nombre} ({donde}): ya lleva {MAX_RONDAS} vueltas, "
+    if ronda > limite:
+        print(f"  ⊘ {nombre} ({donde}): ya lleva {limite} vueltas, "
               f"lo dejo para revisión humana")
-        espera(f"ya lleva {MAX_RONDAS} vueltas con la IA")
+        espera(f"ya lleva {limite} vueltas con la IA")
         return "tope"
 
     historial = _datos.log.conversacion(correo, flujo, item)
@@ -308,12 +312,16 @@ def main(semana: int | None = None, dry_run: bool = False) -> None:
     gente = {a["Correo"].strip().lower(): a
              for a in _datos.alumnos.leer() if a.get("Correo", "").strip()}
 
+    # El tope del semestre (configuracion.json); sin la clave, MAX_RONDAS.
+    limite = _configuracion.limite_respuestas_tutoria()
+    if limite != MAX_RONDAS:
+        print(f"Límite de respuestas por conversación: {limite}.")
     cuentas = {TESTS: Counter(), TAREAS: Counter()}
     procesados = []
     filas: dict = {}
     todas = [(c, o, TESTS) for c, o in de_tests] + [(c, o, TAREAS) for c, o in de_tareas]
     for corr, origen, flujo in avanzar(todas, "dudas"):
-        estado = _atender(corr, origen, flujo, gente, dry_run, tareas, filas)
+        estado = _atender(corr, origen, flujo, gente, dry_run, tareas, filas, limite)
         cuentas[flujo][estado] += 1
         if estado == "respondida":
             procesados.append(corr["uid"])
@@ -325,9 +333,9 @@ def main(semana: int | None = None, dry_run: bool = False) -> None:
             print(f"  ⚠ no pude marcar como leídos (el trabajo ya está guardado): {e}")
 
     # Lo de Tests y lo de Tareas, por separado.
-    print(f"\nTests: {_cuenta(cuentas[TESTS], dry_run)}")
+    print(f"\nTests: {_cuenta(cuentas[TESTS], dry_run, limite)}")
     if con_tareas:
-        print(f"Tareas: {_cuenta(cuentas[TAREAS], dry_run)}")
+        print(f"Tareas: {_cuenta(cuentas[TAREAS], dry_run, limite)}")
 
 
 def _parsear_args(argv: list[str]) -> tuple[int | None, bool]:

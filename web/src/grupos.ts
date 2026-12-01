@@ -14,7 +14,7 @@ export const ARCHIVO_CONFIGURACION = "configuracion.json";
 export const CON_GRUPOS = [ARCHIVO_CONFIGURACION, "tests_semanales/data/preguntas.csv",
   "tests_semanales/data/preguntas.example.csv"];
 export const GRUPOS_AL_CREAR = 2;
-const DE_ANTES = /^(Control|Tratamiento)( Pauta)? P([1-3])$/;
+const DE_ANTES = /^(Control|Tratamiento)( Pauta)? P([1-9])$/;
 
 /** «Control P1» → «G1 P1», «Tratamiento Pauta P2» → «G2 Pauta P2». Con las del grupo 1 ya puestas, igual. */
 export function cabeceraConGrupos(columnas: string[]): string[] {

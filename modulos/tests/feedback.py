@@ -102,7 +102,7 @@ def _logro_de(nota: str) -> str:
 def enviar_una(info: SemanaInfo, correo: str, nombre: str, correccion: dict,
                decision: dict | None, plantilla: Plantilla, *, in_reply_to: str | None,
                prueba: bool = False, por: str = "", escala: _escala.Escala | None = None,
-               muestra: str | None = None) -> str | None:
+               muestra: str | None = None, partes: dict | None = None) -> str | None:
     """Manda el feedback de un alumno y lo registra. Devuelve el Message-ID, o None si no salió.
 
     `correccion` es la fila `correccion` del log (o la misma, armada en
@@ -111,12 +111,14 @@ def enviar_una(info: SemanaInfo, correo: str, nombre: str, correccion: dict,
 
     En el formato nuevo la nota sale de los puntajes con `escala` (la del
     semestre si no se pasa), y el bloque muestra los números que diga
-    `muestra` (correo_muestra de configuracion.json).
+    `muestra` (correo_muestra de configuracion.json), con las partes y
+    rótulos de `partes` (correo_partes).
     """
     item = info.semana
     escala = escala or _leer_escala()
     muestra = muestra or _configuracion.correo_muestra()
-    final = _decisiones.juntar(correccion, decision, escala=escala, muestra=muestra)
+    partes = partes or _configuracion.correo_partes()
+    final = _decisiones.juntar(correccion, decision, escala=escala, muestra=muestra, partes=partes)
     if final["problemas"]:
         print(f"⋯ {nombre or correo}: no sale, la corrección no tiene nota ({' '.join(final['problemas'])})")
         return None
@@ -242,10 +244,12 @@ def _nombres() -> dict[str, str]:
 
 def enviar_pendientes(info: SemanaInfo, modo: str, *, prueba: bool = False, por: str = "",
                       solo_automaticas: bool = False, plantilla: Plantilla | None = None,
-                      escala: _escala.Escala | None = None, muestra: str | None = None) -> dict:
+                      escala: _escala.Escala | None = None, muestra: str | None = None,
+                      partes: dict | None = None) -> dict:
     """Manda lo que `seleccionar` elige y registra los descartes. Devuelve los conteos."""
     escala = escala or _leer_escala()
     muestra = muestra or _configuracion.correo_muestra()
+    partes = partes or _configuracion.correo_partes()
     seleccion = seleccionar(info.semana, modo, solo_automaticas=solo_automaticas, escala=escala)
     plantilla = plantilla or Plantilla(prueba)
     nombres = _nombres()
@@ -271,7 +275,7 @@ def enviar_pendientes(info: SemanaInfo, modo: str, *, prueba: bool = False, por:
         respuesta = caso.get("respuesta") or {}
         message_id = enviar_una(info, correo, nombre, caso["correccion"], caso["decision"], plantilla,
                                 in_reply_to=respuesta.get("RespondeA") or None, prueba=prueba, por=por,
-                                escala=escala, muestra=muestra)
+                                escala=escala, muestra=muestra, partes=partes)
         if prueba:
             cuenta["enviados"] += 1
             continue

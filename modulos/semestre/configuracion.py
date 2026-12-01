@@ -32,10 +32,43 @@ La configuración de un semestre: `configuracion.json`, en su raíz.
   los dos grupos de antes, `control` y `tratamiento`, con sus columnas
   `Control P1` y `Tratamiento P1`. Ver `grupos`.
 
+Las opciones de abajo son todas opcionales. Sin la clave rige el valor por
+defecto, que es lo que el sistema hacía antes de que existiera la opción: un
+semestre que no las tiene (2026-2) no cambia en nada. Un valor que no se
+entiende se avisa en la salida del trabajo y rige el de defecto. Ver
+`OPCIONES` y `opciones_de`.
+
+- `preguntas_por_test` (opcional, 3): cuántas preguntas puede tener una
+  instancia de Tests, de 1 a 9. Son las columnas `G1 P1`… `G1 Pauta P9` de
+  preguntas.csv que se leen (modulos/tests/preguntas.py). Lo que haya en una
+  columna más allá del número no se envía, y se avisa.
+- `limite_respuestas_tutoria` (opcional, 4): cuántas veces responde la
+  tutoría a un mismo alumno sobre una misma instancia de Tests o tarea, de 1
+  a 20 (modulos/tests/tutoria.py). Pasado eso, la duda espera a una persona.
+- `tareas_atraso_tolerado` (opcional, 5): minutos que un envío programado de
+  Tareas puede salir tarde y seguir contando el plazo desde la hora
+  programada, de 0 a 60 (modulos/tareas/enviar.py).
+- `tareas_minimo_caracteres` (opcional, 8000): bajo esto, sumando las cuatro
+  secciones, una entrega de Tareas se trata como vacía y no se le generan
+  preguntas, de 0 a 100000 (modulos/tareas/limpieza_html.py).
+- `correo_partes` (opcional): qué partes del correo de corrección de Tests se
+  muestran y con qué rótulo, por ejemplo
+  `{"respuesta": {"mostrar": false}, "retroalimentacion": {"rotulo": "Comentarios"}}`.
+  Una parte que no está se muestra con su rótulo de siempre. Vale para las
+  correcciones en JSON (pauta y rúbrica); el HTML de antes sale como lo
+  escribió la IA. Ver `PARTES_CORREO` y modulos/tests/correccion.py.
+
+Los criterios de las rúbricas no van acá: tienen su archivo,
+`tests_semanales/criterios.json` (modulos/tests/rubrica.py), que la página
+edita en Configuración › Tests › Criterios.
+
 La escribe solo la página (Configuración › Semestre, que ya no muestra el
 modo: se elige en cada instancia; la corrección, en Configuración › Tests). Un semestre sin el archivo (2026-2 y
 anteriores) sigue como siempre: `auto` y `nota`. Los semestres nuevos lo
 traen de la plantilla, con `revisar` de respaldo.
+
+Gemela de la lectura: web/public/configuracion.js (leerConfiguracion y
+opcionesDe); pruebas/configurabilidad.py compara las dos.
 """
 
 import json
@@ -139,6 +172,145 @@ def correccion(semestre_id: str | None = None) -> str:
         print(f"⚠ {ARCHIVO}: correccion «{valor}» no se entiende (pauta o rubrica): se corrige con la pauta.")
         return PAUTA
     return valor
+
+
+# ---------------------------------------------------------------- las opciones del semestre
+# Gemelas en web/public/configuracion.js (OPCIONES, opcionesDe); el Worker
+# valida lo mismo al guardar (web/src/configuracion.ts).
+
+# clave -> (por defecto, mínimo, máximo). El de defecto es lo de siempre.
+OPCIONES = {
+    "preguntas_por_test": (3, 1, 9),
+    "limite_respuestas_tutoria": (4, 1, 20),
+    "tareas_atraso_tolerado": (5, 0, 60),
+    "tareas_minimo_caracteres": (8000, 0, 100000),
+}
+MAX_PREGUNTAS_POR_TEST = OPCIONES["preguntas_por_test"][2]
+
+# Las partes del correo de corrección que se pueden ocultar o renombrar, con
+# su rótulo de siempre. El del título depende de con qué se corrige.
+PARTES_CORREO = {
+    "titulo": "",  # «EVALUACIÓN SEGÚN PAUTA» o «EVALUACIÓN SEGÚN RÚBRICA»
+    "respuesta": "RESPUESTA",
+    "evaluacion": "EVALUACIÓN",
+    "justificacion": "JUSTIFICACIÓN",
+    "puntaje_total": "PUNTAJE TOTAL",
+    "originalidad": "ORIGINALIDAD",
+    "justificacion_originalidad": "JUSTIFICACIÓN ORIGINALIDAD",
+    "retroalimentacion": "RETROALIMENTACIÓN",
+}
+MAX_ROTULO = 60
+
+
+def _entero(datos: dict, clave: str, problemas: list[str]) -> int:
+    """El valor de una opción entera, o el de defecto si no está o no se entiende."""
+    defecto, minimo, maximo = OPCIONES[clave]
+    valor = datos.get(clave)
+    if valor is None:
+        return defecto
+    n = None
+    if isinstance(valor, bool):
+        n = None
+    elif isinstance(valor, int):
+        n = valor
+    elif isinstance(valor, float) and valor.is_integer():
+        n = int(valor)
+    elif isinstance(valor, str) and re.fullmatch(r"\s*\d{1,6}\s*", valor):
+        n = int(valor)
+    if n is None or not minimo <= n <= maximo:
+        problemas.append(f"{clave} «{valor}» no es un número entero de {minimo} a {maximo}: rige {defecto}")
+        return defecto
+    return n
+
+
+def _rotulo(valor) -> str | None:
+    """Un rótulo limpio (espacios de más fuera), o None si no sirve."""
+    if not isinstance(valor, str):
+        return None
+    texto = " ".join(valor.split())
+    return texto if len(texto) <= MAX_ROTULO and not re.search(r"[<>\u0000-\u001f]", texto) else None
+
+
+def _partes(crudo, problemas: list[str]) -> dict[str, dict]:
+    """{parte: {"mostrar": bool, "rotulo": str}} con todas las partes; "" es el rótulo de siempre."""
+    salida = {p: {"mostrar": True, "rotulo": ""} for p in PARTES_CORREO}
+    if crudo is None:
+        return salida
+    if not isinstance(crudo, dict):
+        problemas.append("correo_partes no es un objeto: el correo sale con todas sus partes")
+        return salida
+    for parte, valor in crudo.items():
+        if parte not in PARTES_CORREO:
+            problemas.append(f"correo_partes: «{parte}» no es una parte del correo")
+            continue
+        if not isinstance(valor, dict):
+            problemas.append(f"correo_partes.{parte} no es un objeto: se muestra como siempre")
+            continue
+        mostrar = valor.get("mostrar", True)
+        if not isinstance(mostrar, bool):
+            problemas.append(f"correo_partes.{parte}.mostrar no es true ni false: se muestra")
+            mostrar = True
+        rotulo = valor.get("rotulo", "")
+        limpio = _rotulo(rotulo if rotulo is not None else "")
+        if limpio is None:
+            problemas.append(f"correo_partes.{parte}.rotulo no sirve (texto de hasta {MAX_ROTULO} "
+                             "caracteres, sin < ni >): va el de siempre")
+            limpio = ""
+        salida[parte] = {"mostrar": mostrar, "rotulo": limpio}
+    return salida
+
+
+def opciones_de(datos: dict | None) -> tuple[dict, list[str]]:
+    """Las opciones según el contenido de configuracion.json: ({clave: valor}, problemas).
+
+    Sin archivo (None) o sin una clave, su valor por defecto. `problemas`
+    dice qué no se entendió; lo que no se entiende toma el de defecto.
+    Gemela de opcionesDe (web/public/configuracion.js).
+    """
+    datos = datos if isinstance(datos, dict) else {}
+    problemas: list[str] = []
+    valores: dict = {clave: _entero(datos, clave, problemas) for clave in OPCIONES}
+    valores["correo_partes"] = _partes(datos.get("correo_partes"), problemas)
+    return valores, problemas
+
+
+def _opcion(clave: str, semestre_id: str | None):
+    try:
+        datos = leer(semestre_id)
+    except RuntimeError:
+        # Sin semestre activo (una herramienta o una prueba que lee un archivo
+        # suelto): lo de siempre.
+        datos = None
+    valores, problemas = opciones_de(datos)
+    for p in problemas:
+        if p.startswith(clave):
+            print(f"⚠ {ARCHIVO}: {p}.")
+    return valores[clave]
+
+
+def preguntas_por_test(semestre_id: str | None = None) -> int:
+    """Cuántas preguntas puede tener una instancia de Tests. Sin la clave, 3."""
+    return _opcion("preguntas_por_test", semestre_id)
+
+
+def limite_respuestas_tutoria(semestre_id: str | None = None) -> int:
+    """Cuántas veces responde la tutoría a un alumno por instancia o tarea. Sin la clave, 4."""
+    return _opcion("limite_respuestas_tutoria", semestre_id)
+
+
+def tareas_atraso_tolerado(semestre_id: str | None = None) -> int:
+    """Minutos que un envío programado de Tareas puede atrasarse. Sin la clave, 5."""
+    return _opcion("tareas_atraso_tolerado", semestre_id)
+
+
+def tareas_minimo_caracteres(semestre_id: str | None = None) -> int:
+    """Caracteres bajo los que una entrega de Tareas cuenta como vacía. Sin la clave, 8000."""
+    return _opcion("tareas_minimo_caracteres", semestre_id)
+
+
+def correo_partes(semestre_id: str | None = None) -> dict[str, dict]:
+    """Qué partes del correo de corrección se muestran y con qué rótulo. Sin la clave, todas y como siempre."""
+    return _opcion("correo_partes", semestre_id)
 
 
 def describir(modo: str) -> str:
@@ -251,7 +423,7 @@ def grupo_efectivo(valor, lista) -> Grupo:
 # (conGrupos en web/src/index.ts). Control pasa a ser el grupo 1 y
 # Tratamiento el 2.
 GRUPOS_AL_CREAR = 2
-_COLUMNA_DE_ANTES = re.compile(r"(Control|Tratamiento)( Pauta)? P([1-3])")
+_COLUMNA_DE_ANTES = re.compile(r"(Control|Tratamiento)( Pauta)? P([1-9])")
 
 
 def con_grupos(datos: dict, n: int = GRUPOS_AL_CREAR) -> dict:

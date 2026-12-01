@@ -133,7 +133,7 @@ def cargar_preguntas(semestre: str) -> dict:
     # Es una herramienta de recuperación: un id inválido se avisa y la fila se
     # salta, pero no para nada.
     try:
-        archivo = leer_archivo(path, grupos)
+        archivo = leer_archivo(path, grupos, _configuracion.preguntas_por_test(semestre))
     except PreguntasError as e:
         print(f"  ⚠ {e}")
         return {}
@@ -144,7 +144,7 @@ def cargar_preguntas(semestre: str) -> dict:
         for g in grupos:
             preguntas = [
                 (fila.get(f"{g.prefijo} P{i}") or "").strip()
-                for i in (1, 2, 3)
+                for i in range(1, archivo.n_preguntas + 1)
             ]
             entrada[g.clave] = [p for p in preguntas if p] or list(entrada.get(grupos[0].clave, []))
         salida[semana] = entrada

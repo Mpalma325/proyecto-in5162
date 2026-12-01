@@ -434,27 +434,50 @@ function total(c, escala) {
   return `${coma(s)} de ${coma(m)} puntos`;
 }
 
-/** El bloque que va en {EVALUACION} del correo (correccion.armar_html). */
-export function armarHtml(c, muestra = NOTA, escala = E.POR_DEFECTO) {
+// El rótulo de siempre de cada parte del bloque (configuracion.js, PARTES_CORREO).
+const ROTULOS = {
+  respuesta: "RESPUESTA", evaluacion: "EVALUACIÓN", justificacion: "JUSTIFICACIÓN", puntaje_total: "PUNTAJE TOTAL",
+  originalidad: "ORIGINALIDAD", justificacion_originalidad: "JUSTIFICACIÓN ORIGINALIDAD",
+  retroalimentacion: "RETROALIMENTACIÓN",
+};
+
+/** El rótulo con que sale una parte, escapado; null si el semestre la oculta (correccion._parte). */
+function parte(partes, id, defecto = null) {
+  const p = partes?.[id] || {};
+  if (p.mostrar === false) return null;
+  return esc(p.rotulo || defecto || ROTULOS[id]);
+}
+const rotulosDe = (partes) => Object.fromEntries(Object.keys(ROTULOS).map((k) => [k, parte(partes, k)]));
+
+/**
+ * El bloque que va en {EVALUACION} del correo (correccion.armar_html).
+ * `partes`: correo_partes del semestre (opcionesDe); sin él, todo como siempre.
+ */
+export function armarHtml(c, muestra = NOTA, escala = E.POR_DEFECTO, partes = null) {
   if (c.formato !== JSON_) return muestra === NOTA ? c.html : quitarNumeros(c.html, muestra);
-  if (c.metodo === RUBRICA) return armarRubrica(c, muestra, escala);
+  if (c.metodo === RUBRICA) return armarRubrica(c, muestra, escala, partes);
   const varias = c.preguntas.length > 1;
-  const partes = ["<p><strong>EVALUACIÓN SEGÚN PAUTA</strong></p>"];
+  const r = rotulosDe(partes);
+  const titulo = parte(partes, "titulo", "EVALUACIÓN SEGÚN PAUTA");
+  const bloques = titulo ? [`<p><strong>${titulo}</strong></p>`] : [];
   for (const p of c.preguntas) {
     const lineas = varias ? [`<u>${esc(rotulo(p))}</u>`] : [];
-    if (p.respuesta) lineas.push(`<b>RESPUESTA:</b> ${conSaltos(p.respuesta)}`);
-    if (muestra !== NADA) lineas.push(`<b>EVALUACIÓN:</b> ${puntajeComa(p.puntaje)} / ${maximo(escala)} puntos`);
-    if (p.justificacion) lineas.push(`<b>JUSTIFICACIÓN:</b> ${conSaltos(p.justificacion)}`);
-    if (lineas.length) partes.push(`<p>${lineas.join("<br>\n")}</p>`);
+    if (p.respuesta && r.respuesta) lineas.push(`<b>${r.respuesta}:</b> ${conSaltos(p.respuesta)}`);
+    if (muestra !== NADA && r.evaluacion) {
+      lineas.push(`<b>${r.evaluacion}:</b> ${puntajeComa(p.puntaje)} / ${maximo(escala)} puntos`);
+    }
+    if (p.justificacion && r.justificacion) lineas.push(`<b>${r.justificacion}:</b> ${conSaltos(p.justificacion)}`);
+    if (lineas.length) bloques.push(`<p>${lineas.join("<br>\n")}</p>`);
   }
-  partes.push("<hr>");
+  bloques.push("<hr>");
   if (muestra === NOTA && c.nota) {
     // Con puntaje, el total de las preguntas se confundiría con el PUNTAJE de la escala.
-    const lineas = varias && escala.calificacion !== E.PUNTAJE ? [`<b>PUNTAJE TOTAL:</b> ${total(c, escala)}`] : [];
+    const lineas = varias && escala.calificacion !== E.PUNTAJE && r.puntaje_total
+      ? [`<b>${r.puntaje_total}:</b> ${total(c, escala)}`] : [];
     lineas.push(lineaFinal(c, escala));
-    partes.push(`<p>${lineas.join("<br>\n")}</p>`);
+    bloques.push(`<p>${lineas.join("<br>\n")}</p>`);
   }
-  return [...partes, ...cierreHtml(c)].join("\n");
+  return [...bloques, ...cierreHtml(c, r)].join("\n");
 }
 
 /** «<b>NOTA FINAL:</b> 6,0», «<b>LOGRO:</b> 67 %» o «<b>PUNTAJE:</b> 6,5 / 10», según la escala (correccion._linea_final). */
@@ -463,14 +486,16 @@ function lineaFinal(c, escala) {
   return `<b>${rotulo}:</b> ${valor}`;
 }
 
-/** Originalidad, su justificación y la retroalimentación, al final del bloque. */
-function cierreHtml(c) {
+/** Originalidad, su justificación y la retroalimentación, al final del bloque. `r`: los rótulos (rotulosDe). */
+function cierreHtml(c, r) {
   const partes = [];
-  if (c.originalidad) partes.push(`<p><b>ORIGINALIDAD:</b> ${esc(c.originalidad)}</p>`);
-  if (c.justificacion_originalidad) {
-    partes.push(`<p><b>JUSTIFICACIÓN ORIGINALIDAD:</b> ${conSaltos(c.justificacion_originalidad)}</p>`);
+  if (c.originalidad && r.originalidad) partes.push(`<p><b>${r.originalidad}:</b> ${esc(c.originalidad)}</p>`);
+  if (c.justificacion_originalidad && r.justificacion_originalidad) {
+    partes.push(`<p><b>${r.justificacion_originalidad}:</b> ${conSaltos(c.justificacion_originalidad)}</p>`);
   }
-  if (c.retroalimentacion) partes.push(`<p><b>RETROALIMENTACIÓN:</b><br>\n${conSaltos(c.retroalimentacion)}</p>`);
+  if (c.retroalimentacion && r.retroalimentacion) {
+    partes.push(`<p><b>${r.retroalimentacion}:</b><br>\n${conSaltos(c.retroalimentacion)}</p>`);
+  }
   return partes;
 }
 
@@ -492,9 +517,10 @@ export function sinNiveles(racional) {
 }
 
 /** Por pregunta, cada criterio que aplica: nombre, nivel (salvo con `nada`) y racional (correccion._armar_rubrica). */
-function armarRubrica(c, muestra, escala) {
+function armarRubrica(c, muestra, escala, opciones = null) {
   const varias = c.preguntas.length > 1;
-  const partes = ["<p><strong>EVALUACIÓN SEGÚN RÚBRICA</strong></p>"];
+  const titulo = parte(opciones, "titulo", "EVALUACIÓN SEGÚN RÚBRICA");
+  const partes = titulo ? [`<p><strong>${titulo}</strong></p>`] : [];
   for (const p of c.preguntas) {
     if (varias) partes.push(`<p><u>${esc(rotulo(p))}</u></p>`);
     for (const x of p.criterios) {
@@ -507,7 +533,7 @@ function armarRubrica(c, muestra, escala) {
   }
   partes.push("<hr>");
   if (muestra === NOTA && c.nota) partes.push(`<p>${lineaFinal(c, escala)}</p>`);
-  return [...partes, ...cierreHtml(c)].join("\n");
+  return [...partes, ...cierreHtml(c, rotulosDe(opciones))].join("\n");
 }
 
 function textoDocenteRubrica(c) {
@@ -554,3 +580,30 @@ export function textoDocente(c, escala = E.POR_DEFECTO) {
 
 /** Si el prompt de corrección pide la salida en JSON con «"puntaje"» (correccion.pide_json). */
 export const pideJson = (prompt) => /\bJSON\b/.test(String(prompt || "")) && String(prompt || "").includes('"puntaje"');
+
+// Una corrección inventada para la vista previa de las partes del correo
+// (Configuración › Semestre › Notas y correo): los textos dicen qué va en cada parte.
+const EJEMPLO_PAUTA = {
+  preguntas: [1, 2].map((n) => ({
+    rotulo: `P${n}`, respuesta: `(La respuesta del alumno a la pregunta ${n}.)`, puntaje: n === 1 ? 3 : 2,
+    justificacion: "(Por qué la IA le dio ese puntaje.)",
+  })),
+  originalidad: "Media", justificacion_originalidad: "(Por qué la IA le dio esa originalidad.)",
+  retroalimentacion: "(Lo que la IA le sugiere al alumno.)",
+};
+const EJEMPLO_RUBRICA = {
+  metodo: RUBRICA,
+  preguntas: [1, 2].map((n) => ({
+    rotulo: `P${n}`, rubrica: `P${n}`, criterios: [
+      { id: "precision_conceptual", nombre: "Precisión conceptual", en_nota: true, nivel: 5 - n,
+        racional: "(Por qué la IA le dio ese nivel.)" },
+      { id: CRITERIO_ORIGINALIDAD, nombre: "Originalidad", en_nota: false, nivel: 3,
+        racional: "(Por qué la IA le dio ese nivel.)" }],
+  })),
+  justificacion_originalidad: "(Por qué la IA le dio esa originalidad.)",
+  retroalimentacion: "(Lo que la IA le sugiere al alumno.)",
+};
+
+/** La corrección de ejemplo, leída con la escala del semestre: con pauta o con rúbrica. */
+export const correccionDeEjemplo = (metodo = "pauta", escala = E.POR_DEFECTO) =>
+  leer(JSON.stringify(metodo === RUBRICA ? EJEMPLO_RUBRICA : EJEMPLO_PAUTA), escala);

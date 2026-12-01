@@ -45,7 +45,7 @@ export function gruposDe(datos) {
 export const esLegado = (grupos) => grupos.length === 2 && grupos[0].clave === "control"
   && grupos[1].clave === "tratamiento";
 
-const DE_ANTES = /^(Control|Tratamiento)( Pauta)? P([1-3])$/;
+const DE_ANTES = /^(Control|Tratamiento)( Pauta)? P([1-9])$/;
 
 /**
  * La cabecera de preguntas.csv con las columnas de antes renombradas:

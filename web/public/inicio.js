@@ -179,7 +179,8 @@ async function faltasRubricas(c, semestre) {
       { cache: "no-store" });
     return r.ok ? r.text() : null;
   };
-  return faltasDeInstancias(c.preguntas, porCorregir(c), leer, c.configuracion?.grupos ?? null).catch(() => []);
+  return faltasDeInstancias(c.preguntas, porCorregir(c), leer, c.configuracion?.grupos ?? null,
+    c.configuracion?.opciones?.preguntas_por_test ?? null).catch(() => []);
 }
 
 /** «12 correcciones esperando revisión (Control 2)». */

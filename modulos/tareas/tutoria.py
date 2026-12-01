@@ -4,8 +4,9 @@ Lo que la tutoría necesita para responder una duda sobre el feedback de una Tar
 El alumno recibe la revisión de su respuesta (el evento `evaluacion`, con su
 Message-ID) y contesta ese correo con una duda. No corre sola: la tutoría de
 Tests (modulos/tests/tutoria.py) lee el buzón una vez y reparte. Mismo trabajo
-diario, mismo botón y mismas reglas: la nota no se toca, cuatro vueltas por
-alumno y tarea, y en el log los mismos eventos (`repregunta` y `tutoria`, con
+diario, mismo botón y mismas reglas: la nota no se toca, el mismo límite de
+respuestas por alumno y tarea (cuatro, o limite_respuestas_tutoria de
+configuracion.json), y en el log los mismos eventos (`repregunta` y `tutoria`, con
 flujo tarea). Corre solo con el módulo Tareas encendido (MODULOS) y sin elegir
 una instancia de Tests.
 

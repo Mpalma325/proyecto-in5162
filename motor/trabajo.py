@@ -266,9 +266,11 @@ def _rubrica(a: dict) -> list[str]:
     pedida; con `grupo`, solo la versión de ese grupo)."""
     cmd = ["-m", "modulos.tests.rubrica", _instancia(a)]
     if a.get("pregunta") is not None:
+        # Hasta 9: preguntas_por_test de configuracion.json (de 1 a 9). Si la
+        # instancia no tiene esa pregunta, lo dice rubrica.py.
         p = int(a["pregunta"])
-        if p not in (1, 2, 3):
-            raise ValueError("La pregunta va de 1 a 3.")
+        if not 1 <= p <= 9:
+            raise ValueError("La pregunta va de 1 a 9.")
         cmd += ["--pregunta", str(p)]
     if a.get("grupo") is not None:
         # El prefijo de sus columnas: G1 a G50, o Control y Tratamiento en un

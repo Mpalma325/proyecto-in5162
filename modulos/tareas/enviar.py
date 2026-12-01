@@ -50,19 +50,33 @@ _MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agost
 
 
 # Cuánto puede atrasarse un envío programado y seguir contando el plazo desde la
-# hora programada. Más que eso, los alumnos tendrían muy poco tiempo.
+# hora programada. Más que eso, los alumnos tendrían muy poco tiempo. Es el
+# valor por defecto de tareas_atraso_tolerado (configuracion.json), que cada
+# semestre puede cambiar en Configuración › Tareas › Tolerancias.
 ATRASO_TOLERADO = timedelta(minutes=5)
 
 
-def inicio_del_plazo(desde: str | None, ahora: datetime) -> tuple[datetime, str]:
-    """Desde cuándo corre el plazo, y un aviso si no se pudo usar la hora programada."""
+def atraso_tolerado() -> timedelta:
+    """El del semestre activo: tareas_atraso_tolerado o, sin la clave, 5 minutos."""
+    from modulos.semestre import configuracion
+    return timedelta(minutes=configuracion.tareas_atraso_tolerado())
+
+
+def inicio_del_plazo(desde: str | None, ahora: datetime,
+                     tolerado: timedelta | None = None) -> tuple[datetime, str]:
+    """Desde cuándo corre el plazo, y un aviso si no se pudo usar la hora programada.
+
+    `tolerado`: cuánto puede haberse atrasado el envío; sin él, lo del semestre
+    (atraso_tolerado).
+    """
     if not desde:
         return ahora, ""
     try:
         programado = datetime.fromisoformat(desde.replace("Z", "+00:00")).astimezone(ahora.tzinfo)
     except ValueError:
         return ahora, f"⚠ No entendí la hora programada ({desde}); el plazo se cuenta desde ahora."
-    if ahora - programado > ATRASO_TOLERADO:
+    tolerado = atraso_tolerado() if tolerado is None else tolerado
+    if ahora - programado > tolerado:
         atraso = int((ahora - programado).total_seconds() // 60)
         return ahora, (f"⚠ El envío salió {atraso} minutos después de lo programado; el plazo se "
                        "cuenta desde ahora. La recolección agendada puede llegar antes de que "
