@@ -8,6 +8,11 @@
 // coincidan. Un curso que guardó una lista no ve los módulos que se agreguen
 // después hasta prenderlos. Sin pantalla, para probarlo sin navegador
 // (web/scripts/probar-modulos.mjs).
+//
+// Afinar la pauta y Rúbricas no se prenden a mano: van con la corrección del
+// semestre (configuracion.json, «correccion»), que se elige en Configuración ›
+// Tests › Corrección. Con pauta se ve Probar criterio; con rúbrica, Rúbricas.
+// O es pauta o es rúbrica (conCorreccion).
 
 export const MODULOS = [
   { id: "tests", nombre: "Tests por correo",
@@ -20,13 +25,49 @@ export const MODULOS = [
     muestra: "Resultados › Originalidad y Correlaciones." },
   { id: "experimento", nombre: "Experimento con dos grupos", requiere: "tests",
     muestra: "Resultados › Grupos y el filtro por grupo." },
-  { id: "criterio", nombre: "Afinar la pauta", requiere: "tests",
-    muestra: "Configuración › La IA › Probar criterio." },
-  { id: "rubricas", nombre: "Rúbricas por criterio", requiere: "tests",
-    muestra: "Configuración › Tests › Rúbricas y, en Notas y correo, si los Tests se corrigen con la pauta o la rúbrica." },
+  { id: "criterio", nombre: "Afinar la pauta", requiere: "tests", correccion: "pauta",
+    muestra: "Configuración › La IA › Probar criterio, cuando los Tests se corrigen con pauta." },
+  { id: "rubricas", nombre: "Rúbricas por criterio", requiere: "tests", correccion: "rubrica",
+    muestra: "Configuración › Tests › Rúbricas, cuando los Tests se corrigen con rúbrica." },
 ];
 export const IDS = MODULOS.map((m) => m.id);
 const POR_ID = new Map(MODULOS.map((m) => [m.id, m]));
+
+/** Los que se prenden y apagan en Parámetros › Módulos activos. Los demás van con la corrección. */
+export const INTERRUPTORES = MODULOS.filter((m) => !m.correccion);
+
+/**
+ * Los módulos a la vista en un semestre que corrige con `correccion` ("pauta"
+ * o "rubrica"; otro valor cuenta como pauta): la herramienta de esa forma de
+ * corregir se ve y la de la otra no, diga lo que diga MODULOS. Lo demás queda
+ * como en `activos`.
+ */
+export function conCorreccion(activos, correccion) {
+  const forma = correccion === "rubrica" ? "rubrica" : "pauta";
+  const salida = new Set(activos);
+  for (const m of MODULOS) {
+    if (m.correccion === forma) salida.add(m.id);
+    else if (m.correccion) salida.delete(m.id);
+  }
+  return salida;
+}
+
+/** Lo que se guarda en Parámetros: los interruptores marcados, y los que van con la corrección, como estaban. */
+export function valorInterruptores(marcados, antes) {
+  return valorModulos([...marcados, ...MODULOS.filter((m) => m.correccion && antes.has(m.id)).map((m) => m.id)]);
+}
+
+/**
+ * En lugar de una pestaña que no va con la corrección del semestre: por qué
+ * no está. null si el módulo no depende de la corrección.
+ */
+export function textoOtraCorreccion(id) {
+  const m = POR_ID.get(id);
+  if (!m?.correccion) return null;
+  return m.correccion === "pauta"
+    ? `${m.nombre} es para corregir con pauta, y este semestre corrige con rúbrica.`
+    : `${m.nombre} es para corregir con rúbrica, y este semestre corrige con pauta.`;
+}
 
 /** Dónde se prenden y apagan. */
 export const DONDE_SE_ACTIVAN = "/datos#datos/parametros";
@@ -89,7 +130,7 @@ export const PAGINAS = [
 export const PESTANAS = {
   // Configuración (datos.js): los ids de #datos/<id>.
   datos: {
-    preguntas: "tests", semestre: "tests",
+    preguntas: "tests", semestre: "tests", correccion: "tests",
     entregas: "tareas", feedback: "tareas", contexto: "tareas",
     probar: "criterio", rubricas: "rubricas",
   },

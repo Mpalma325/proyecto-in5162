@@ -6,12 +6,17 @@ el código con la escala del semestre, no el modelo. Vive en `escala_notas.json`
 en la raíz del semestre:
 
     {"tipo": "lineal", "minima": 4.0, "maxima": 7.0, "decimales": 1,
-     "aprobacion": null, "exigencia": null, "puntaje_maximo_pregunta": 3}
+     "aprobacion": null, "exigencia": null, "puntaje_maximo_pregunta": 3,
+     "calificacion": "nota"}
 
 - Lineal: nota = minima + logro × (maxima − minima).
 - Dos tramos (la escala con exigencia): bajo la exigencia el logro se reparte
   entre la mínima y la nota de aprobación; sobre ella, entre la aprobación y la
   máxima. Con 1,0 / 4,0 / 7,0 y exigencia 0,6 es la escala del 60 %.
+- `calificacion` (opcional, `nota` si falta) dice cómo se llama el número
+  para el alumno: `nota` («NOTA FINAL: 6,0»), `porcentaje` («LOGRO: 67 %»,
+  con la escala de 0 a 100) o `puntaje` («PUNTAJE: 6,5 / 10», de 0 a la
+  máxima). Las cuentas son las mismas; cambia solo la etiqueta (`etiqueta`).
 
 Sin el archivo rige 4,0–7,0 con un decimal: con la rúbrica de 0 a 3 por
 pregunta da lo mismo que pedía el prompt de siempre (4 + promedio de los
@@ -35,6 +40,12 @@ ARCHIVO = "escala_notas.json"
 
 LINEAL = "lineal"
 DOS_TRAMOS = "dos_tramos"
+
+NOTA = "nota"
+PORCENTAJE = "porcentaje"
+PUNTAJE = "puntaje"
+CALIFICACIONES = (NOTA, PORCENTAJE, PUNTAJE)
+ROTULOS = {NOTA: "NOTA FINAL", PORCENTAJE: "LOGRO", PUNTAJE: "PUNTAJE"}
 
 
 def _fraccion(x) -> Fraction:
@@ -68,11 +79,14 @@ class Escala:
     aprobacion: float | None = None
     exigencia: float | None = None
     puntaje_maximo_pregunta: float = 3
+    calificacion: str = NOTA
 
     def validar(self) -> Escala:
         """La misma escala, o ValueError diciendo qué está mal."""
         if self.tipo not in (LINEAL, DOS_TRAMOS):
             raise ValueError(f"Tipo de escala desconocido: {self.tipo!r} (lineal o dos_tramos)")
+        if self.calificacion not in CALIFICACIONES:
+            raise ValueError(f"Calificación desconocida: {self.calificacion!r} (nota, porcentaje o puntaje)")
         if not 0 <= self.minima < self.maxima <= 1000:
             raise ValueError(f"La escala va de {self.minima} a {self.maxima}: "
                              "la mínima tiene que ser menor que la máxima, entre 0 y 1000.")
@@ -148,6 +162,17 @@ class Escala:
     def texto(self, nota) -> str:
         """Como se escribe en notas.csv y en el correo: "6,5", "83", "6,50"."""
         return str(self.redondear(nota)).replace(".", ",")
+
+    def etiqueta(self, texto: str) -> tuple[str, str]:
+        """Cómo ve el alumno el número de `texto` (como lo escribe `texto()`): la etiqueta y el valor.
+
+        ("NOTA FINAL", "6,0"), ("LOGRO", "67 %") o ("PUNTAJE", "6,5 / 10").
+        """
+        if self.calificacion == PORCENTAJE:
+            return ROTULOS[PORCENTAJE], f"{texto} %"
+        if self.calificacion == PUNTAJE:
+            return ROTULOS[PUNTAJE], f"{texto} / {_num(self.maxima)}"
+        return ROTULOS[NOTA], texto
 
     def rango(self) -> str:
         """Para una persona: "4,0 a 7,0". Es lo que va en {ESCALA} del correo de la pregunta."""

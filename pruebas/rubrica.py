@@ -155,6 +155,20 @@ with semestre_desechable(sid="_tmp_rubrica") as (sid, tmp):
     g2 = json.loads(R.ruta_rubricas(2).read_text(encoding="utf-8"))["rubricas"]
     check("cada una con su pregunta", g2["Tratamiento P1"]["pregunta"].endswith("a lo largo de la curva?")
           and g2["Tratamiento P1"]["grupos"] == ["Tratamiento"])
+    g2["Tratamiento P1"]["estado"] = "aprobada"
+    R.ruta_rubricas(2).write_text(json.dumps({"instancia": 2, "rubricas": g2}, ensure_ascii=False), encoding="utf-8")
+    llamadas.clear()
+    r = correr(2, pregunta=1, grupo="Control")
+    g2 = json.loads(R.ruta_rubricas(2).read_text(encoding="utf-8"))["rubricas"]
+    check("«Generar de nuevo» en Control P1 genera solo esa: Tratamiento P1 queda aprobada",
+          r == {"Control P1": "generada"} and len(llamadas) == 1 and g2["Tratamiento P1"]["estado"] == "aprobada", r)
+    r = correr(1, pregunta=1, grupo="Tratamiento", dry_run=True)
+    check("con una pregunta común a los dos grupos, el grupo la elige igual", r == {"P1": "se generaría"}, r)
+    try:
+        correr(2, grupo="Control")
+        check("el grupo sin la pregunta no se acepta", False)
+    except R.RubricaError:
+        check("el grupo sin la pregunta no se acepta", True)
 
     titulo("6. segundo intento")
     llamadas.clear()

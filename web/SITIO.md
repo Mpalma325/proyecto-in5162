@@ -39,13 +39,15 @@ El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa
 
 | Módulo | Si está apagado, no se ve |
 |---|---|
-| `tests` | Tests en el menú; Configuración › Tests › Preguntas y Semestre › Notas y correo; en Inicio, la instancia en curso, sus avisos y el buscador de alumnos |
+| `tests` | Tests en el menú; Configuración › Tests › Preguntas y Corrección, y Semestre › Notas y correo; en Inicio, la instancia en curso, sus avisos y el buscador de alumnos |
 | `tareas` | Tareas en el menú; el grupo Tareas de Configuración; la escala de Tareas en Parámetros |
 | `seguimiento` | Resultados › Curso; el paso Resumen de Tests |
 | `analisis` | Resultados › Originalidad y Correlaciones; el gráfico de originalidad de Curso |
 | `experimento` | Resultados › Grupos, el filtro por grupo y la sección de grupos de Parámetros |
 | `criterio` | Configuración › La IA › Probar criterio |
-| `rubricas` | Configuración › Tests › Rúbricas y, en Semestre › Notas y correo, «Corrección de Tests» |
+| `rubricas` | Configuración › Tests › Rúbricas |
+
+`criterio` y `rubricas` no se prenden a mano: van con la corrección del semestre (`correccion` en `configuracion.json`). Con pauta se ve Probar criterio y no Rúbricas; con rúbrica, al revés, diga lo que diga `MODULOS` (`conCorreccion` en `public/modulos.js`). Módulos activos no tiene casilla para ellos y, al guardar, los deja en la lista como estaban.
 
 Los cinco últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en la lista. Sin Tests, Alumnos queda en Configuración (la usan las tareas) bajo el rótulo «Semestre». Alumnos, Pendientes, Ajustes de nota y Descargar datos de Resultados no dependen de ningún módulo: ahí se ve y se ajusta cada nota. Una dirección directa a algo apagado (`/tareas`, `/resultados#Grupos`) muestra un aviso con el enlace a Parámetros. En Parámetros, la tutoría automática y los dos grupos siguen a la vista mientras estén encendidos, aunque su módulo esté apagado, para que se puedan apagar.
 
@@ -160,12 +162,18 @@ validación) y `scripts/probar-rubricas.mjs` las compara. Generar y Probar piden
 ellos, la copia que `npm run preparar` deja en `public/py/criterios.json`.
 
 Guardar desde el editor deja la rúbrica «editada», que cuenta como aprobada.
-Aprobar o editar una desactualizada toma la pregunta y la pauta de ahora; si
-cambiaron los criterios, hay que generarla de nuevo. Nada se regenera solo.
+«Escribir a mano» abre el editor en blanco, con los criterios de ahora, y
+queda editada al guardarla. Aprobar o editar una desactualizada toma la
+pregunta y la pauta de ahora; si cambiaron los criterios, hay que generarla de
+nuevo. Nada se regenera solo. «Generar de nuevo» en una pregunta con versión
+de Control y de Tratamiento manda `grupo` y genera solo esa.
 
-En Semestre › Notas y correo, «Corrección de Tests» guarda `correccion`
-(`pauta` o `rubrica`) en `configuracion.json`; sin la clave es `pauta`. La
-rúbrica vale solo en las instancias con todas sus rúbricas aprobadas.
+Configuración › Tests › Corrección guarda `correccion` (`pauta` o `rubrica`)
+en `configuracion.json`; sin la clave es `pauta`. Si el semestre no tiene el
+archivo, lo crea con `revision: auto` y `correo_muestra: nota`, que es lo que
+regía sin él. Con rúbrica no hay respaldo con la pauta: una instancia a la que
+le falta alguna rúbrica aprobada y al día no se corrige, `tests.evaluar` queda
+fallido sin leer el buzón, e Inicio dice qué falta con el enlace a Rúbricas.
 
 ## En el PC, para desarrollar
 

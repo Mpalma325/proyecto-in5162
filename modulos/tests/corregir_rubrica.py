@@ -17,8 +17,10 @@ en el log, revisión en Tests › Revisar, feedback, notas.csv y sábana.
 
 Una instancia se corrige con rúbrica solo si todas las preguntas que recibió
 cada grupo tienen su rúbrica aprobada (o editada) y al día: misma pregunta,
-misma pauta y mismos criterios que cuando se generó. Si falta algo, toda la
-instancia se corrige con la pauta y `preparar` dice qué falta.
+misma pauta y mismos criterios que cuando se generó. Si falta algo, la
+instancia no se corrige: `preparar` la deja `bloqueada` y dice qué falta y
+dónde aprobarlo. No hay respaldo con la pauta: o se corrige con pauta o con
+rúbrica, según configuracion.json.
 """
 
 from __future__ import annotations
@@ -259,10 +261,18 @@ def faltantes(instancia: int, criterios: dict) -> list[str]:
     return faltas
 
 
+BLOQUEADA = ("✗ No se corrige: este semestre corrige con rúbrica y falta aprobar alguna. "
+             "No se corrigió ni se envió nada.")
+DONDE_APROBAR = ("   Apruébalas en Configuración › Tests › Rúbricas. Las respuestas quedan en el buzón "
+                 "y entran en la próxima corrida.")
+
+
 class Plan:
     """Con qué se corrige una instancia en esta corrida.
 
     `metodo` es `pauta` o `rubrica`; `pedido`, lo que dice configuracion.json.
+    `bloqueada`: se pidió rúbrica y falta alguna aprobada y al día; la
+    instancia no se corrige ni se manda nada. `faltas` dice qué falta y
     `avisos` son las líneas para la salida del trabajo.
     """
 
@@ -270,6 +280,8 @@ class Plan:
         self.instancia = instancia
         self.pedido = pedido
         self.metodo = _configuracion.PAUTA
+        self.bloqueada = False
+        self.faltas: list[str] = []
         self.avisos: list[str] = []
         self.criterios: dict | None = None
         self.grupos: dict[str, list[tuple[str, dict]]] = {}
@@ -277,19 +289,17 @@ class Plan:
         self._versiones = ""
         if pedido != _configuracion.RUBRICA:
             return
+        self.metodo = _configuracion.RUBRICA
         try:
             self.criterios = R.leer_criterios()
             faltas = faltantes(instancia, self.criterios)
         except (R.RubricaError, OSError, json.JSONDecodeError) as e:
             faltas = [str(e)]
         if faltas:
-            self.avisos = ["⚠ Se corrige con la pauta: configuracion.json pide rúbrica, pero no todas las "
-                           "preguntas tienen su rúbrica aprobada y al día."]
-            self.avisos += [f"   · {f}" for f in faltas]
-            self.avisos.append(f"   Para usar la rúbrica, apruébalas (python -m modulos.tests.rubrica {instancia} "
-                               "genera las que faltan). Vale para lo que se corrija desde entonces.")
+            self.bloqueada = True
+            self.faltas = faltas
+            self.avisos = [BLOQUEADA, *(f"   · {f}" for f in faltas), DONDE_APROBAR]
             return
-        self.metodo = _configuracion.RUBRICA
         self.grupos = {g: rubricas_para(instancia, g) for g in R.GRUPOS}
         ruta = ruta_prompt()
         self.plantilla = ruta.read_text(encoding="utf-8")
@@ -309,7 +319,8 @@ class Plan:
 
     @property
     def con_rubrica(self) -> bool:
-        return self.metodo == _configuracion.RUBRICA
+        """Si se corrige con rúbrica. Una instancia bloqueada no se corrige con nada."""
+        return self.metodo == _configuracion.RUBRICA and not self.bloqueada
 
     @property
     def detalle(self) -> list[str]:

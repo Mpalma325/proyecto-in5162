@@ -4,9 +4,9 @@ configuracion.json (modulos/tests/corregir_rubrica.py).
 
 Una instancia con sus rúbricas aprobadas se corrige con ellas y entra al mismo
 circuito que una con la pauta: log, correo según correo_muestra, notas.csv,
-revisión y feedback, sábana. Una con una rúbrica sin aprobar se corrige con la
-pauta y lo avisa. El modelo es falso y no sale ningún correo. Alumnos,
-preguntas y rúbricas inventados sobre la plantilla (el repo es público).
+revisión y feedback, sábana. Una con una rúbrica sin aprobar no se corrige: no
+hay respaldo con la pauta. El modelo es falso y no sale ningún correo.
+Alumnos, preguntas y rúbricas inventados sobre la plantilla (el repo es público).
 """
 
 import contextlib
@@ -119,18 +119,29 @@ with semestre_desechable(base="_template", sid="_tmp_corregir_rubrica") as (sid,
         cuerpos[correo] = cuerpo
         return f"<fb-{len(cuerpos)}@correo.test>"
 
+    devuelto: list = []
+    leidos: list = []
+
     def correr(item, quienes, dry_run=False, pauta=None):
-        """evaluar.main con las respuestas de `quienes`; la pauta la «corrige» con `pauta`."""
+        """evaluar.main con las respuestas de `quienes`; la pauta la «corrige» con `pauta`.
+        Devuelve (salida, llamadas a la pauta). En `devuelto` quedan lo que devolvió
+        main y las veces que se leyó el buzón; en `leidos`, lo que se marcó leído."""
         cuerpos.clear()
         llamadas.clear()
+        leidos.clear()
         lista = [CORREOS[q] for q in quienes]
         desde = list(CORREOS.values()).index(lista[0])
         with patch("modulos.tests.evaluar.buscar_respuestas_semana",
                    return_value=respuestas_falsas(list(CORREOS.values()), item, desde=desde, cantidad=len(lista),
-                                                  message_ids=True)), \
+                                                  message_ids=True)) as buzon, \
              patch("modulos.tests.evaluar.evaluar_respuesta", return_value=pauta or puntajes_ia(3, 2)) as con_pauta, \
-             patch("modulos.tests.feedback.enviar_correo", side_effect=_enviar):
-            salida = _silencio(evaluar.main, item, dry_run=dry_run)
+             patch("modulos.tests.feedback.enviar_correo", side_effect=_enviar), \
+             patch("modulos.mail.marcar_leidos", side_effect=lambda uids: leidos.extend(uids)):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                devuelto[:] = [evaluar.main(item, dry_run=dry_run)]
+            salida = buf.getvalue()
+        devuelto.append(buzon.call_count)
         return salida, con_pauta.call_count
 
     with patch.object(ia, "completar", completar_falso):
@@ -152,15 +163,17 @@ with semestre_desechable(base="_template", sid="_tmp_corregir_rubrica") as (sid,
               plan.con_rubrica and plan.avisos == ["Se corrige con rúbrica: P1, P2."] and plan.detalle == ["metodo=rubrica"],
               plan.avisos)
         plan = CR.preparar(2, prueba=True)
-        check("la 2 tiene la rúbrica propuesta: se corrige con la pauta y dice qué falta",
-              not plan.con_rubrica and plan.avisos[0].startswith("⚠ Se corrige con la pauta")
-              and "   · P1: la rúbrica está propuesta, sin aprobar" in plan.avisos, plan.avisos)
+        check("la 2 tiene la rúbrica propuesta: queda frenada, sin pauta de respaldo, y dice qué falta",
+              plan.bloqueada and not plan.con_rubrica and plan.metodo == "rubrica" and plan.avisos[0] == CR.BLOQUEADA
+              and "   · P1: la rúbrica está propuesta, sin aprobar" in plan.avisos
+              and plan.faltas == ["P1: la rúbrica está propuesta, sin aprobar"], plan.avisos)
+        check("y dice dónde aprobarlas", "Configuración › Tests › Rúbricas" in plan.avisos[-1], plan.avisos)
         check("la 3 no tiene rúbrica", CR.faltantes(3, R.leer_criterios()) == ["P1: no tiene rúbrica"],
               CR.faltantes(3, R.leer_criterios()))
         configurar(correccion=None)
         plan = CR.preparar(1)
         check("sin la clave correccion, con la pauta y sin nada nuevo en el Detalle",
-              (plan.con_rubrica, plan.detalle, plan.avisos) == (False, [], []))
+              (plan.con_rubrica, plan.bloqueada, plan.detalle, plan.avisos) == (False, False, [], []))
         configurar(correccion="rubricas")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -274,36 +287,41 @@ with semestre_desechable(base="_template", sid="_tmp_corregir_rubrica") as (sid,
         check("la revisión (decisiones.juntar) da la misma nota que notas.csv",
               D.juntar(corr, decision)["nota"] == nota.get("Nota"))
 
-        titulo("6. si la rúbrica no da una evaluación válida, esa respuesta va con la pauta")
+        titulo("6. si la rúbrica no da una evaluación válida, la respuesta queda para la próxima corrida")
         configurar()
-        salida, con_pauta = correr(1, ["eli"])
-        corr = (eventos("correccion", "eli") or [{}])[-1]
-        check("dos intentos con la rúbrica y después la pauta", len(llamadas) == 2 and con_pauta == 1,
-              (llamadas, con_pauta))
-        check("queda por revisar aunque la instancia sea automática, con el aviso",
-              not cuerpos and corr.get("Detalle", "").startswith("modo=revisar; metodo=pauta; La rúbrica no dio una "
-                                                                 "evaluación válida")
-              and datos.notas.esta_por_revisar(nota_de("eli")), corr.get("Detalle"))
-        check("la corrección es la de la pauta, con su nota", C.leer(corr.get("EvaluacionIA", ""))["nota"] == "6,5"
-              and corr.get("Puntajes") == "3;2", corr.get("Puntajes"))
-        check("la salida lo dice", "La rúbrica no dio una evaluación válida" in salida
-              and "queda por revisar en Tests › Revisar" in salida, salida[-600:])
+        salida, con_pauta = correr(1, ["eli", "fran"])
+        check("dos intentos con la rúbrica y nunca la pauta",
+              len([x for x in llamadas if x[0] == CORREOS["eli"]]) == 2 and con_pauta == 0, (llamadas, con_pauta))
+        check("no queda nada registrado de Eli: ni corrección ni respuesta, ni por revisar",
+              (eventos("correccion", "eli"), eventos("respuesta", "eli")) == ([], [])
+              and not datos.notas.esta_por_revisar(nota_de("eli")), nota_de("eli"))
+        check("su correo no se marca leído; el de Fran sí, y a Fran le llega su corrección",
+              len(leidos) == 1 and CORREOS["eli"] not in cuerpos and CORREOS["fran"] in cuerpos,
+              (leidos, list(cuerpos)))
+        check("la salida lo dice como un error del modelo", "✗ Eli Modelo:" in salida and "Fallidos: 1" in salida,
+              salida[-600:])
 
-        titulo("7. una instancia con una rúbrica sin aprobar se corrige con la pauta")
+        titulo("7. una instancia con una rúbrica sin aprobar no se corrige")
         salida, con_pauta = correr(2, ["fran"], pauta=puntajes_ia(3))
-        corr = (eventos("correccion", "fran", 2) or [{}])[-1]
-        cuerpo = cuerpos.get(CORREOS["fran"], "")
-        check("avisa qué falta", "⚠ Se corrige con la pauta" in salida
-              and "· P1: la rúbrica está propuesta, sin aprobar" in salida, salida[:800])
-        check("corrige con la pauta y sale como siempre",
-              con_pauta == 1 and not llamadas and corr.get("Detalle") == "modo=auto; metodo=pauta"
-              and "EVALUACIÓN SEGÚN PAUTA" in cuerpo and nota_de("fran", 2).get("Nota") == "7,0",
-              (corr.get("Detalle"), cuerpo[-300:]))
+        check("dice qué falta y dónde aprobarlo", CR.BLOQUEADA in salida
+              and "· P1: la rúbrica está propuesta, sin aprobar" in salida
+              and "Configuración › Tests › Rúbricas" in salida, salida[:800])
+        check("no corrige con nada, no lee el buzón ni manda correos, y devuelve 1",
+              con_pauta == 0 and not llamadas and not cuerpos and not leidos and devuelto == [1, 0]
+              and eventos("correccion", "fran", 2) == [], (con_pauta, llamadas, devuelto))
+        salida, con_pauta = correr(2, ["fran"], dry_run=True)
+        check("la simulación también se frena", devuelto == [1, 0] and CR.BLOQUEADA in salida, devuelto)
+        configurar(correccion="pauta")
+        salida, con_pauta = correr(3, ["fran"], pauta=puntajes_ia(3))
+        check("con pauta, la 3 (sin rúbrica) se corrige como siempre y sin método en el Detalle",
+              con_pauta == 1 and not llamadas and "EVALUACIÓN SEGÚN PAUTA" in cuerpos.get(CORREOS["fran"], "")
+              and (eventos("correccion", "fran", 3) or [{}])[-1].get("Detalle") == "modo=auto",
+              (eventos("correccion", "fran", 3) or [{}])[-1].get("Detalle"))
 
         titulo("8. la sábana dice con qué se corrigió")
         from modulos import sabana
         filas = {(f["Correo"], str(f["Item"])): f for f in sabana.construir(sid)}
-        ana, dani, fran = (filas.get((CORREOS[q], i), {}) for q, i in (("ana", "1"), ("dani", "1"), ("fran", "2")))
+        ana, dani, fran = (filas.get((CORREOS[q], i), {}) for q, i in (("ana", "1"), ("dani", "1"), ("fran", "3")))
         check("con rúbrica: el método y los niveles del modelo",
               (ana.get("MetodoCorreccion"), ana.get("NivelesRubrica")) == ("rubrica", "P1 4/–/4/3 · P2 2/3/2/3"),
               {k: ana.get(k) for k in ("MetodoCorreccion", "NivelesRubrica")})
@@ -315,13 +333,14 @@ with semestre_desechable(base="_template", sid="_tmp_corregir_rubrica") as (sid,
               {k: fran.get(k) for k in ("MetodoCorreccion", "NivelesRubrica")})
 
         titulo("9. una rúbrica editada vale; una desactualizada no")
+        configurar()
         guardadas = json.loads(ruta.read_text(encoding="utf-8"))
         guardadas["rubricas"]["P1"]["estado"] = "editada"
         ruta.write_text(json.dumps(guardadas, ensure_ascii=False), encoding="utf-8")
         check("editada cuenta como aprobada", CR.preparar(1, prueba=True).con_rubrica)
         _escribir_preguntas(tmp, {1: {"Control Pauta P2": "Otra pauta."}})
-        check("si cambia la pauta, la rúbrica queda desactualizada y se usa la pauta",
+        check("si cambia la pauta, la rúbrica queda desactualizada y la instancia, frenada",
               CR.faltantes(1, R.leer_criterios()) == ["P2: la rúbrica está desactualizada (cambió la pauta)"]
-              and not CR.preparar(1, prueba=True).con_rubrica, CR.faltantes(1, R.leer_criterios()))
+              and CR.preparar(1, prueba=True).bloqueada, CR.faltantes(1, R.leer_criterios()))
 
 sys.exit(resultado())

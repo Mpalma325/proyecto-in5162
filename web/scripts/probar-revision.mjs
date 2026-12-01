@@ -236,6 +236,25 @@ check("Inicio: «12 correcciones esperando revisión (Control 2).»",
   avisoPorRevisar(12, "Control 2") === "12 correcciones esperando revisión (Control 2).");
 check("Inicio: en singular", avisoPorRevisar(1, "Semana 6") === "1 corrección esperando revisión (Semana 6).");
 
+// Con rúbrica: qué instancias revisa Inicio y cómo dice lo que falta.
+const fuenteRubricas = ["avisoSinRubricas", "porCorregir"]
+  .map((f) => inicio.match(new RegExp(`export function ${f}[\\s\\S]*?\\r?\\n\\}\\r?\\n`))[0]).join("\n");
+const { avisoSinRubricas, porCorregir } = new Function(
+  `${fuenteRubricas.replaceAll("export function", "function")}\nreturn { avisoSinRubricas, porCorregir };`)();
+check("Inicio: «Control 2 no se corrige hasta aprobar sus rúbricas: …»",
+  avisoSinRubricas("Control 2", ["P1 sin rúbrica", "Control P2 propuesta"])
+  === "Control 2 no se corrige hasta aprobar sus rúbricas: P1 sin rúbrica · Control P2 propuesta.");
+const cicloFalso = (estados, paso) => ({ enviadas: () => Object.keys(estados).map(Number), estadoDe: (n) => estados[n],
+  proximoPaso: () => paso });
+check("Inicio revisa las rúbricas de las enviadas por corregir y de la próxima confirmada, no de un borrador",
+  j(porCorregir(cicloFalso({ 3: { corregidas: 20, sinNota: 0 }, 4: { corregidas: 0, sinNota: 0 },
+    5: { corregidas: 3, sinNota: 2 } }, { paso: "enviar", semana: 6 }))) === j([4, 5, 6])
+  && j(porCorregir(cicloFalso({ 4: { corregidas: 0, sinNota: 0 } }, { paso: "enviar", semana: 6, borrador: true }))) === j([4])
+  && j(porCorregir(cicloFalso({ 4: { corregidas: 0, sinNota: 0 } }, { paso: "evaluar", semana: 4 }))) === j([4]));
+check("Inicio no repite como fallo la evaluación de una instancia que espera sus rúbricas",
+  /t\.flujo === "tests\.evaluar" && bloqueadas\.has\(String\(t\.argumentos\?\.instancia\)\)/.test(inicio)
+  && inicio.includes("href: `/datos#datos/rubricas/${n}`"));
+
 const comun = fs.readFileSync(new URL("../public/comun.js", import.meta.url), "utf-8");
 const desde = comun.indexOf("const SIMULABLES");
 const hasta = comun.indexOf("/** \"real\" en rojo");

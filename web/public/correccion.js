@@ -437,7 +437,7 @@ function total(c, escala) {
 /** El bloque que va en {EVALUACION} del correo (correccion.armar_html). */
 export function armarHtml(c, muestra = NOTA, escala = E.POR_DEFECTO) {
   if (c.formato !== JSON_) return muestra === NOTA ? c.html : quitarNumeros(c.html, muestra);
-  if (c.metodo === RUBRICA) return armarRubrica(c, muestra);
+  if (c.metodo === RUBRICA) return armarRubrica(c, muestra, escala);
   const varias = c.preguntas.length > 1;
   const partes = ["<p><strong>EVALUACIÓN SEGÚN PAUTA</strong></p>"];
   for (const p of c.preguntas) {
@@ -449,11 +449,18 @@ export function armarHtml(c, muestra = NOTA, escala = E.POR_DEFECTO) {
   }
   partes.push("<hr>");
   if (muestra === NOTA && c.nota) {
-    const lineas = varias ? [`<b>PUNTAJE TOTAL:</b> ${total(c, escala)}`] : [];
-    lineas.push(`<b>NOTA FINAL:</b> ${c.nota}`);
+    // Con puntaje, el total de las preguntas se confundiría con el PUNTAJE de la escala.
+    const lineas = varias && escala.calificacion !== E.PUNTAJE ? [`<b>PUNTAJE TOTAL:</b> ${total(c, escala)}`] : [];
+    lineas.push(lineaFinal(c, escala));
     partes.push(`<p>${lineas.join("<br>\n")}</p>`);
   }
   return [...partes, ...cierreHtml(c)].join("\n");
+}
+
+/** «<b>NOTA FINAL:</b> 6,0», «<b>LOGRO:</b> 67 %» o «<b>PUNTAJE:</b> 6,5 / 10», según la escala (correccion._linea_final). */
+function lineaFinal(c, escala) {
+  const [rotulo, valor] = E.etiqueta(escala, c.nota);
+  return `<b>${rotulo}:</b> ${valor}`;
 }
 
 /** Originalidad, su justificación y la retroalimentación, al final del bloque. */
@@ -485,7 +492,7 @@ export function sinNiveles(racional) {
 }
 
 /** Por pregunta, cada criterio que aplica: nombre, nivel (salvo con `nada`) y racional (correccion._armar_rubrica). */
-function armarRubrica(c, muestra) {
+function armarRubrica(c, muestra, escala) {
   const varias = c.preguntas.length > 1;
   const partes = ["<p><strong>EVALUACIÓN SEGÚN RÚBRICA</strong></p>"];
   for (const p of c.preguntas) {
@@ -499,7 +506,7 @@ function armarRubrica(c, muestra) {
     }
   }
   partes.push("<hr>");
-  if (muestra === NOTA && c.nota) partes.push(`<p><b>NOTA FINAL:</b> ${c.nota}</p>`);
+  if (muestra === NOTA && c.nota) partes.push(`<p>${lineaFinal(c, escala)}</p>`);
   return [...partes, ...cierreHtml(c)].join("\n");
 }
 

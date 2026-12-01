@@ -102,17 +102,12 @@ def _corregir(plan, grupo: str, grupo_info, respuesta: str) -> tuple[str, list[s
     """La corrección del modelo: con la rúbrica si el plan la usa, si no con la pauta.
 
     Devuelve (texto, el método para el Detalle, aviso). Si la rúbrica no da una
-    evaluación válida en sus dos intentos, esa respuesta se corrige con la
-    pauta y el aviso lo dice: nadie queda sin corregir, y la corrección espera
-    la revisión para que el docente vea el cambio de método.
+    evaluación válida en sus dos intentos levanta RubricaError, como un error
+    del modelo con la pauta: la respuesta queda sin leer y entra en la corrida
+    siguiente. No se corrige con la pauta: o es pauta o es rúbrica.
     """
     if plan is not None and plan.con_rubrica:
-        try:
-            return plan.corregir(grupo, respuesta), plan.detalle, ""
-        except _corregir_rubrica.RubricaError as e:
-            texto = evaluar_respuesta(grupo_info.preguntas, grupo_info.pautas, respuesta)
-            return (texto, [f"metodo={_configuracion.PAUTA}"],
-                    f"La rúbrica no dio una evaluación válida ({e}): se corrigió con la pauta.")
+        return plan.corregir(grupo, respuesta), plan.detalle, ""
     texto = evaluar_respuesta(grupo_info.preguntas, grupo_info.pautas, respuesta)
     return texto, plan.detalle if plan is not None else [], ""
 
@@ -139,13 +134,17 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
     _anunciar_semestre()
     for aviso in avisos_preguntas:
         print(aviso)
-    # Con la pauta o, si configuracion.json lo pide y están aprobadas, con las rúbricas.
+    # Con la pauta o, si configuracion.json lo pide, con las rúbricas aprobadas.
     plan = None if sin_modelo else _corregir_rubrica.preparar(semana, prueba=dry_run)
     for aviso in plan.avisos if plan else []:
         print(aviso)
     if info.borrador and not dry_run:
         print(f"✗ {info.nombre} está en borrador: no se envió, no hay nada que evaluar.")
         return
+    # Con rúbrica y sin todas aprobadas no se corrige ni se manda nada: el
+    # trabajo queda fallido y los correos, sin leer para la próxima corrida.
+    if plan is not None and plan.bloqueada:
+        return 1
     filas = [a for a in _datos.alumnos.leer() if a.get("Correo", "").strip()]
     if not dry_run:
         # Si un corte dejó una evaluacion en el log sin su Nota en la tabla, se
@@ -474,4 +473,4 @@ def _parsear_args(argv: list[str] | None = None) -> tuple[int, bool, bool, str]:
 
 if __name__ == "__main__":
     semana, dry_run, sin_modelo, por = _parsear_args()
-    main(semana, dry_run, solo=_candidatos.solo_de_argv(), sin_modelo=sin_modelo, por=por)
+    sys.exit(main(semana, dry_run, solo=_candidatos.solo_de_argv(), sin_modelo=sin_modelo, por=por) or 0)

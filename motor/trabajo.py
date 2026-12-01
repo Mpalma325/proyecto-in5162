@@ -123,7 +123,9 @@ def _ajuste(a: dict) -> list[str]:
             *(["--avisar"] if avisar else [])]
 
 
-_CLAVES_ESCALA = ("tipo", "minima", "maxima", "decimales", "aprobacion", "exigencia", "puntaje_maximo_pregunta")
+_CLAVES_ESCALA = ("tipo", "minima", "maxima", "decimales", "aprobacion", "exigencia", "puntaje_maximo_pregunta",
+                  "calificacion")
+_NUMEROS_ESCALA = _CLAVES_ESCALA[1:-1]
 
 
 def _escala(a: dict) -> list[str]:
@@ -140,7 +142,9 @@ def _escala(a: dict) -> list[str]:
         raise ValueError("'escala' tiene que ser un objeto con: " + ", ".join(_CLAVES_ESCALA))
     if e.get("tipo") not in (_esc.LINEAL, _esc.DOS_TRAMOS):
         raise ValueError(f"Tipo de escala inválido: {e.get('tipo')!r}")
-    for k in _CLAVES_ESCALA[1:]:
+    if e.get("calificacion", _esc.NOTA) not in _esc.CALIFICACIONES:
+        raise ValueError(f"Calificación inválida: {e.get('calificacion')!r}")
+    for k in _NUMEROS_ESCALA:
         v = e.get(k)
         if v is None and k in ("aprobacion", "exigencia"):
             continue
@@ -247,13 +251,18 @@ def _experimento(a: dict) -> list[str]:
 
 
 def _rubrica(a: dict) -> list[str]:
-    """Genera las rúbricas de una instancia (todas las que faltan, o la pregunta pedida)."""
+    """Genera las rúbricas de una instancia (todas las que faltan, o la pregunta
+    pedida; con `grupo`, solo la versión de ese grupo)."""
     cmd = ["-m", "modulos.tests.rubrica", _instancia(a)]
     if a.get("pregunta") is not None:
         p = int(a["pregunta"])
         if p not in (1, 2, 3):
             raise ValueError("La pregunta va de 1 a 3.")
         cmd += ["--pregunta", str(p)]
+    if a.get("grupo") is not None:
+        if a.get("pregunta") is None or a["grupo"] not in ("Control", "Tratamiento"):
+            raise ValueError("El grupo es Control o Tratamiento, y va con la pregunta.")
+        cmd += ["--grupo", a["grupo"]]
     if a.get("forzar") is True:
         cmd.append("--forzar")
     # "prueba": dice qué generaría, sin llamar al modelo.

@@ -19,8 +19,10 @@ Las respuestas quedan en el .env (CUESTIONARIO_*) y se traducen en:
 - parámetros del sitio (tabla `parametros` de D1): qué partes del sitio se
   muestran (MODULOS), la tutoría diaria y su hora, los dos grupos del
   experimento y el rango de notas de Tareas;
-- la plantilla de semestre: `configuracion.json`, `escala_notas.json` y los
-  correos de la pregunta y de la corrección (sin nota, no prometen una);
+- la plantilla de semestre: `configuracion.json` (con qué se corrige: pauta
+  o rúbrica), `escala_notas.json` (con cómo se llama el número: nota,
+  porcentaje o puntaje) y los correos de la pregunta y de la corrección (sin
+  nota, no prometen una);
 - la lista de «Lo que sigue» al final de la instalación.
 
 Todo se cambia después en la página. Los semestres que ya existen no cambian:
@@ -117,26 +119,20 @@ def es(clave: str, *valores: str) -> Condicion:
     return Condicion(clave, en=valores)
 
 
-# Los usos que mandan preguntas por correo y las corrigen: los dos usan Tests.
-CORREO = ("tests", "estudio")
-BASE = ("tests", "estudio", "tareas")
+# Hay que marcar al menos uno de estos.
+BASE = ("tests", "tareas")
 # Los que trabajan sobre las respuestas de Tests (requiere: "tests" en web/public/modulos.js).
-SOBRE_TESTS = ("rubricas", "seguimiento", "analisis", "experimento")
+SOBRE_TESTS = ("seguimiento", "analisis", "experimento")
 
 PREGUNTAS: tuple[Pregunta, ...] = (
     Pregunta(
         "usos", VARIAS, "¿Qué quieres hacer con la plataforma? Puedes marcar varias.", "Qué vas a usar",
         opciones=(
             Opcion("tests", "Tests por correo",
-                   "Mandas preguntas al correo de cada alumno y la IA corrige las respuestas con tu pauta. "
-                   "La calificación la calcula el sistema."),
-            Opcion("estudio", "Preguntas sin nota",
-                   "Preguntas por correo para estudiar cómo responde un grupo, sin calificar: cada persona "
-                   "recibe solo comentarios y tú ves el análisis."),
+                   "Mandas preguntas al correo de cada alumno y la IA corrige las respuestas. Después eliges "
+                   "si llevan nota y cómo se corrigen."),
             Opcion("tareas", "Tareas grupales",
                    "Cada integrante recibe una pregunta sobre la entrega de su grupo y la IA corrige su respuesta."),
-            Opcion("rubricas", "Corrección con rúbrica",
-                   "La IA propone una rúbrica para cada pregunta. Cuando la apruebas, se corrige con ella."),
             Opcion("seguimiento", "Seguir el avance",
                    "El resumen del curso en Resultados y un resumen de cada test escrito por la IA."),
             Opcion("analisis", "Analizar las respuestas",
@@ -146,6 +142,35 @@ PREGUNTAS: tuple[Pregunta, ...] = (
         ),
         nota="No lee archivos adjuntos ni se conecta con otras plataformas: la lista de alumnos y las "
              f"entregas se suben desde la página. Lo que no marques queda oculto y se prende en {PARAMETROS}.",
+    ),
+    Pregunta(
+        "con_nota", UNA, "En Tests, ¿llevan nota?", "Nota",
+        opciones=(
+            Opcion("si", "Con nota", "El sistema calcula la calificación con la escala que elijas."),
+            Opcion("no", "Sin nota",
+                   "Para estudiar cómo responde un grupo: cada persona recibe solo comentarios y tú ves el "
+                   "logro y el análisis en Resultados."),
+        ),
+        defecto="si", cuando=((usa("tests"),),),
+    ),
+    Pregunta(
+        "correccion", UNA, "En Tests, ¿cómo se corrigen las respuestas?", "Corrección",
+        opciones=(
+            Opcion("pauta", "Con pauta", "La IA pone de 0 a 3 puntos a cada pregunta según tu pauta."),
+            Opcion("rubrica", "Con rúbrica",
+                   "La IA califica cada criterio en cinco niveles con la rúbrica de la pregunta. Una instancia "
+                   "con alguna rúbrica sin aprobar no se corrige."),
+        ),
+        nota="Una u otra, nunca las dos. Se cambia en Configuración › Tests › Corrección.",
+        defecto="pauta", cuando=((usa("tests"),),),
+    ),
+    Pregunta(
+        "autor_rubrica", UNA, "¿Quién escribe la rúbrica de cada pregunta?", "Rúbricas",
+        opciones=(
+            Opcion("ia", "La genera la IA y tú la revisas", "Tú la apruebas tal cual o la cambias antes."),
+            Opcion("docente", "La escribes tú", "En Configuración › Tests › Rúbricas, con «Escribir a mano»."),
+        ),
+        defecto="ia", cuando=((es("correccion", "rubrica"),),),
     ),
     Pregunta(
         "revision", UNA, "En Tests, ¿quién decide cuándo le llega la corrección al alumno?", "Correcciones",
@@ -162,7 +187,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
                    "Resultados, y puedes cambiar una nota a mano con aviso al alumno."),
         ),
         nota="Cada semana puede tener su propio modo: lo que elijas aquí es el punto de partida.",
-        defecto="revisar", cuando=((usa(*CORREO),),),
+        defecto="revisar", cuando=((usa("tests"),),),
     ),
     Pregunta(
         "calificacion", UNA, "En Tests, ¿cómo se califica?", "Calificación",
@@ -171,8 +196,8 @@ PREGUNTAS: tuple[Pregunta, ...] = (
             Opcion("porcentaje", "Con porcentaje", "De 0 a 100, según el puntaje logrado."),
             Opcion("puntaje", "Con puntaje", "De 0 al puntaje máximo que elijas, según lo logrado."),
         ),
-        nota="La IA pone un puntaje a cada pregunta y el sistema calcula la calificación.",
-        defecto="nota", cuando=((usa("tests"),),),
+        nota="La IA califica cada pregunta y el sistema calcula la calificación con esta escala.",
+        defecto="nota", cuando=((es("con_nota", "si"),),),
     ),
     Pregunta("nota_min", NUMERO, "Nota mínima", "Nota mínima", defecto="1.0", minimo=0, maximo=1000,
              decimales=1, cuando=((es("calificacion", "nota"),), (usa("tareas"),))),
@@ -195,7 +220,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
             Opcion("nada", "Ningún número", "Solo los comentarios."),
         ),
         nota="La calificación se calcula y se guarda igual: esto decide solo lo que dice el correo.",
-        defecto="nota", cuando=((usa("tests"),),),
+        defecto="nota", cuando=((es("con_nota", "si"),),),
     ),
     Pregunta(
         "tutoria", UNA, "Si un alumno responde preguntando por su corrección, ¿qué hace la tutoría?", "Tutoría",
@@ -206,7 +231,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
             Opcion("nunca", "No la voy a usar", "Las dudas quedan en el correo del curso para que las respondas tú."),
         ),
         nota="La tutoría nunca cambia una nota, y deja de responder a las 4 vueltas con un alumno en el mismo test.",
-        defecto="manual", cuando=((usa(*CORREO),),),
+        defecto="manual", cuando=((usa("tests"),),),
     ),
     Pregunta("tutoria_hora", HORA, "¿A qué hora responde? (hora de Chile)", "Hora de la tutoría",
              defecto="18:00", en_punto=True, cuando=((es("tutoria", "diaria"),),)),
@@ -220,17 +245,20 @@ POR_CLAVE = {p.clave: p for p in PREGUNTAS}
 MODULOS = {"tests": "Tests por correo", "tareas": "Tareas grupales", "seguimiento": "Seguir el avance",
            "analisis": "Analizar las respuestas", "experimento": "Experimento con dos grupos",
            "criterio": "Afinar la pauta", "rubricas": "Rúbricas por criterio"}
-# Qué partes del sitio prende cada uso. Probar criterio (afinar la pauta) va
-# siempre con Tests. Las preguntas sin nota usan Tests y traen el análisis.
+# Qué partes del sitio prende cada uso.
 MODULOS_DE_USO = {
-    "tests": ("tests", "criterio"),
-    "estudio": ("tests", "criterio", "seguimiento", "analisis"),
+    "tests": ("tests",),
     "tareas": ("tareas",),
-    "rubricas": ("rubricas",),
     "seguimiento": ("seguimiento",),
     "analisis": ("analisis",),
     "experimento": ("experimento",),
 }
+# Con Tests, la herramienta de la forma de corregir: afinar la pauta (Probar
+# criterio) o las rúbricas. Nadie la marca; en el sitio va con la corrección
+# del semestre (conCorreccion en web/public/modulos.js).
+MODULOS_DE_CORRECCION = {"pauta": "criterio", "rubrica": "rubricas"}
+# Sin nota, el seguimiento y el análisis: es lo que se mira.
+MODULOS_SIN_NOTA = ("seguimiento", "analisis")
 
 # Sin nota los correos de la plantilla no prometen una. Cada frase tiene que
 # estar tal cual en la plantilla: pruebas/instalador.py lo revisa.
@@ -260,13 +288,11 @@ def _titulo_uso(clave: str) -> str:
 
 def _revisar_usos(usos, respuestas) -> str | None:
     marcados = set(usos)
-    if set(CORREO) <= marcados:
-        return f"{_titulo_uso('tests')} y {_titulo_uso('estudio')} usan el mismo envío: elige uno de los dos."
     sueltos = [_titulo_uso(u) for u in SOBRE_TESTS if u in marcados]
-    if sueltos and not marcados & set(CORREO):
+    if sueltos and "tests" not in marcados:
         verbo = "trabaja" if len(sueltos) == 1 else "trabajan"
         return (f"{_lista(sueltos)} {verbo} sobre las respuestas de los tests: marca también "
-                f"{_titulo_uso('tests')} o {_titulo_uso('estudio')}.")
+                f"{_titulo_uso('tests')}.")
     if not marcados & set(BASE):
         return f"Marca {_lista([_titulo_uso(u) for u in BASE], 'o')}: lo demás trabaja sobre sus respuestas."
     return None
@@ -489,22 +515,34 @@ class Perfil:
     def _decimal(self, clave: str) -> Decimal:
         return Decimal(self.una(clave))
 
+    def sin_nota(self) -> bool:
+        """Tests sin nota: el logro en porcentaje, que la persona no ve."""
+        return self.usa("tests") and self.una("con_nota") == "no"
+
+    def correccion(self) -> str:
+        """pauta o rubrica (configuracion.json, «correccion»)."""
+        return "rubrica" if self.una("correccion") == "rubrica" else "pauta"
+
     # ---------------------------------------------------- lo que configura
 
     def modulos(self) -> list[str]:
         """Las partes del sitio que se ven, en el orden del sitio."""
         prendidos = {m for u in self.respuestas.get("usos", ()) for m in MODULOS_DE_USO[u]}
+        if self.usa("tests"):
+            prendidos.add(MODULOS_DE_CORRECCION[self.correccion()])
+            if self.sin_nota():
+                prendidos.update(MODULOS_SIN_NOTA)
         return [m for m in MODULOS if m in prendidos]
 
     def calificacion(self) -> str:
         """nota, porcentaje o puntaje. Sin nota, el logro queda en porcentaje: el alumno no lo ve."""
-        return "porcentaje" if self.usa("estudio") else self.una("calificacion")
+        return "porcentaje" if self.sin_nota() else self.una("calificacion")
 
     def escala(self) -> dict:
         """escala_notas.json de Tests (modulos/escala.py)."""
         cal = self.calificacion()
         e = {"tipo": _escala.LINEAL, "minima": 0.0, "maxima": 100.0, "decimales": 0,
-             "aprobacion": None, "exigencia": None, "puntaje_maximo_pregunta": 3}
+             "aprobacion": None, "exigencia": None, "puntaje_maximo_pregunta": 3, "calificacion": cal}
         if cal == "nota":
             e.update(minima=float(self._decimal("nota_min")), maxima=float(self._decimal("nota_max")), decimales=1)
             if self.una("exigencia") and self._decimal("exigencia") > 0:
@@ -532,16 +570,14 @@ class Perfil:
         """Los archivos de la plantilla que salen de las respuestas. Los
         correos van siempre, con o sin cambios: si el profesor pasa de
         «sin nota» a Tests, `cuestionario` devuelve el texto de siempre."""
-        if not any(self.usa(u) for u in CORREO):
+        if not self.usa("tests"):
             return {}
-        muestra = "nada" if self.usa("estudio") else self.una("correo")
+        muestra = "nada" if self.sin_nota() else self.una("correo")
         configuracion = {**_leer_json("configuracion.json"),
                          "revision": "auto" if self.una("revision") == "auto" else "revisar",
-                         "correo_muestra": muestra}
-        if self.usa("rubricas"):
-            configuracion["correccion"] = "rubrica"
+                         "correo_muestra": muestra, "correccion": self.correccion()}
         salida = {"configuracion.json": _json(configuracion), "escala_notas.json": _json(self.escala())}
-        cambios = {**(SIN_NOTA if self.usa("estudio") else {}), **(SIN_NUMEROS if muestra == "nada" else {})}
+        cambios = {**(SIN_NOTA if self.sin_nota() else {}), **(SIN_NUMEROS if muestra == "nada" else {})}
         for ruta in (*SIN_NOTA, *SIN_NUMEROS):
             texto = (PLANTILLA / ruta).read_text(encoding="utf-8").replace("\r\n", "\n")
             for viejo, nuevo in cambios.get(ruta, ()):
@@ -566,7 +602,7 @@ class Perfil:
         if tests:
             pasos.append("Escribir las preguntas en Configuración › Tests › Preguntas y revisar la pauta y los "
                          "correos en Configuración › La IA › Prompts.")
-        if self.usa("estudio"):
+        if self.sin_nota():
             pasos.append("Cada respuesta queda con su porcentaje de logro en Resultados. La persona no lo ve: "
                          "recibe solo comentarios.")
         if self.usa("experimento"):
@@ -585,22 +621,25 @@ class Perfil:
         elif tutoria == "manual":
             pasos.append("Para responder las dudas de los alumnos: Tests › Responder dudas.")
         ver = []
-        if self.usa("seguimiento") or self.usa("estudio"):
+        if self.usa("seguimiento") or self.sin_nota():
             ver.append("Alumnos, Curso y Pendientes")
-        if self.usa("analisis") or self.usa("estudio"):
+        if self.usa("analisis") or self.sin_nota():
             ver.append("Originalidad, Correlaciones y Descargar datos")
         if self.usa("experimento"):
             ver.append("Grupos")
         if ver:
             pasos.append(f"Lo que quieres seguir está en Resultados: {'; '.join(ver)}.")
-        if tests:
+        if tests and self.correccion() == "pauta":
             pasos.append("Para probar una pauta nueva sobre respuestas ya corregidas: Configuración › La IA › "
                          "Probar criterio.")
-        if self.usa("rubricas"):
-            pasos.append("Generar y aprobar las rúbricas de cada instancia en Configuración › Tests › Rúbricas. "
-                         "Mientras falte alguna, esa instancia se corrige con la pauta. Para corregir siempre con "
-                         "la pauta: «Con la pauta» en Configuración › Semestre › Notas y correo.")
-        if any(m not in self.modulos() for m in MODULOS):
+        elif tests:
+            pasos.append("Escribir la rúbrica de cada pregunta en Configuración › Tests › Rúbricas, con «Escribir "
+                         "a mano»." if self.una("autor_rubrica") == "docente" else
+                         "Generar las rúbricas de cada instancia en Configuración › Tests › Rúbricas y aprobarlas.")
+            pasos.append("Una instancia con alguna rúbrica sin aprobar no se corrige, y Inicio dice cuál falta. "
+                         "Para corregir con pauta: Configuración › Tests › Corrección.")
+        # Probar criterio y Rúbricas no tienen casilla: van con la corrección.
+        if any(m not in self.modulos() for m in MODULOS if m not in MODULOS_DE_CORRECCION.values()):
             pasos.append("Lo que no marcaste no aparece en el sitio. Se prende en Configuración › La IA › "
                          "Parámetros › Módulos activos.")
         return pasos

@@ -28,8 +28,9 @@ def archivos(valores: dict[str, str], carpeta: Path = PLANTILLA,
     """[(ruta relativa, contenido)] de la plantilla, ya con los datos del curso.
 
     `reemplazos` cambia o agrega archivos: los que salen del cuestionario
-    (instalador/cuestionario.py), como configuracion.json o el correo de la
-    pregunta sin nota. También se les llenan las marcas.
+    (instalador/cuestionario.py), como configuracion.json (con la corrección,
+    pauta o rúbrica), escala_notas.json (con la calificación) o el correo de
+    la pregunta sin nota. También se les llenan las marcas.
     """
     reemplazos = dict(reemplazos or {})
     salida = []

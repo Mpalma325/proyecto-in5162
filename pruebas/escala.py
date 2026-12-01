@@ -91,13 +91,18 @@ for nombre, datos in (("mínima mayor que la máxima", {"minima": 7, "maxima": 4
                       ("decimales true", {"decimales": True}),
                       ("puntaje máximo por pregunta enorme", {"puntaje_maximo_pregunta": 1e9}),
                       ("puntaje máximo por pregunta infinito", {"puntaje_maximo_pregunta": float("inf")}),
-                      ("clave desconocida", {"minimo": 1})):
+                      ("clave desconocida", {"minimo": 1}),
+                      ("calificación desconocida", {"calificacion": "letras"})):
     try:
         E.desde_dict(datos)
         check(f"rechaza: {nombre}", False)
     except ValueError:
         check(f"rechaza: {nombre}", True)
 check("las claves que faltan toman el valor por defecto", E.desde_dict({"minima": 1}).maxima == 7.0)
+check("sin calificación es nota, y porcentaje y puntaje se aceptan",
+      E.desde_dict({}).calificacion == "nota"
+      and [E.desde_dict({"minima": 0, "maxima": 100, "decimales": 0, "calificacion": c}).calificacion
+           for c in ("porcentaje", "puntaje")] == ["porcentaje", "puntaje"])
 
 titulo("7. leer la del semestre")
 with semestre_desechable(base="_template", sid="_tmp_escala") as (sid, tmp):
@@ -137,7 +142,7 @@ def _huella(p) -> str:
 
 
 UNO_A_SIETE = {"tipo": "lineal", "minima": 1.0, "maxima": 7.0, "decimales": 1, "aprobacion": None,
-               "exigencia": None, "puntaje_maximo_pregunta": 3}
+               "exigencia": None, "puntaje_maximo_pregunta": 3, "calificacion": "nota"}
 DEL_60 = {**UNO_A_SIETE, "tipo": "dos_tramos", "aprobacion": 4.0, "exigencia": 0.6}
 
 titulo("8. cambiar la escala: simulación y recálculo (datos.escala)")
@@ -271,7 +276,7 @@ else:
     sin_comunicadas = {**marca, "comunicadas": 0}
     formulario = {"conAprobacion": False, "minima": "1,0", "maxima": "7", "decimales": "1", "aprobacion": "4",
                   "exigencia": "60", "puntajeMaximo": 3}
-    resumen, confirmacion, sin_id, bien, mal, leida, del_60, mala, visible = _js([
+    resumen, confirmacion, sin_id, bien, mal, leida, del_60, mala, visible, por_logro = _js([
         {"f": "escala.resumenSimulacion", "args": [salida_simulacion]},
         {"f": "escala.confirmacionEscala", "args": [{"cambian": 3, "fijas": 1, "comunicadas": 3,
                                                     "media_antes": "5,40", "media_despues": "4,60"}, "2026-3"]},
@@ -282,6 +287,8 @@ else:
         {"f": "escala.escalaDelFormulario", "args": [{**formulario, "conAprobacion": True, "aprobacion": "4,0"}]},
         {"f": "escala.escalaDelFormulario", "args": [{**formulario, "minima": "8"}]},
         {"f": "comun.sinProgreso", "args": [salida_simulacion]},
+        {"f": "escala.escalaDelFormulario", "args": [{**formulario, "minima": "0", "maxima": "100", "decimales": "0",
+                                                      "calificacion": "porcentaje"}]},
     ])
     check("la página lee el resumen que dejó la simulación", resumen is not None and resumen["comunicadas"] == 3
           and resumen["escala"] == UNO_A_SIETE, resumen)
@@ -301,5 +308,7 @@ else:
     check("una mínima sobre la máxima se dice en el formulario", mala["escala"] is None and "mínima" in mala["error"],
           mala)
     check("la línea @@escala no se muestra en la salida", "@@escala" not in visible and "Mayor cambio" in visible)
+    check("el formulario conserva la calificación de la escala (porcentaje sigue diciendo LOGRO)",
+          por_logro["error"] == "" and por_logro["escala"]["calificacion"] == "porcentaje", por_logro)
 
 sys.exit(resultado())
