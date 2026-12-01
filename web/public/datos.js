@@ -1360,7 +1360,8 @@ function seccionGruposSemestre() {
       cuantos.addEventListener("change", () => {
         const n = Math.min(MAX_GRUPOS, Math.max(1, Math.round(Number(cuantos.value)) || campos.length));
         cuantos.value = String(n);
-        while (campos.length < n) campos.push(campo(`Grupo ${campos.length + 1}`));
+        // Al volver a subir, un grupo guardado vuelve con su nombre; uno nuevo parte como «Grupo N».
+        while (campos.length < n) campos.push(campo(antes[campos.length]?.nombre ?? `Grupo ${campos.length + 1}`));
         campos = campos.slice(0, n);
         dibujarLista();
         mensaje.replaceChildren();
