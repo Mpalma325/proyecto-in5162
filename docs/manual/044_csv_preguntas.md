@@ -1,0 +1,57 @@
+---
+titulo: CSV de preguntas
+modulos: tests
+---
+Una fila es una instancia (un test, un control, una evaluación), con hasta tres preguntas por grupo. Lo normal es armarla en Configuración › Tests › Preguntas, que escribe estas columnas sola; a mano conviene tocar solo los textos. La vista «Tabla completa» de esa pestaña tiene «Descargar CSV» para bajar el archivo con sus columnas.
+
+| Columna | Descripción | Tipo de dato | Obligatoria |
+|---|---|---|---|
+| Instancia | Id de 1 a 999. Correlativo; un id usado no se vuelve a usar | Entero | Sí |
+| Tipo | Control, Test, Evaluación, Instancia u otro texto | Texto | No. Vacía: «Instancia» |
+| Numero | El número que ven los estudiantes: el «2» de «Control 2» | Entero | No. Vacía: el id |
+| Estado | `borrador` o `confirmada` | Texto | No. Vacía: confirmada; un valor desconocido: borrador |
+| Envio | Fecha y hora de envío con la zona de Santiago, por ejemplo `2026-10-19T10:15:00-03:00` | Fecha | No |
+| Cierre | Fecha y hora de cierre, con el mismo formato. El correo la muestra como fecha de entrega | Fecha | No |
+| Revision | `auto` (corrige y manda el feedback) o `revisar` (deja las correcciones en Tests › Revisar) | Texto | No |
+| Tema | Va en el asunto y en el correo | Texto | No |
+| Fecha de Entrega | Texto libre que se usa si Cierre está vacía | Texto | No |
+| Control P1 a P3 | Enunciados del grupo control | Texto | Al menos una pregunta en algún grupo |
+| Control Pauta P1 a P3 | Pauta de cada pregunta; solo la ve la IA | Texto | No, pero el editor avisa si falta |
+| Tratamiento P1 a P3 y Tratamiento Pauta P1 a P3 | Lo mismo para tratamiento | Texto | No. Vacías: el grupo recibe las de control |
+
+El formato antiguo, con la columna `Semana` en lugar de `Instancia`, se sigue leyendo.
+
+## Reglas de redacción de las preguntas
+
+- Una instancia por fila, con un id distinto. Cada instancia lleva de una a tres preguntas por grupo, cada una con su pauta.
+- Enunciado claro y autocontenido: que se entienda sin necesidad de ver otras preguntas.
+- Longitud: la plataforma no corta ni limita el enunciado; va completo al correo.
+- Comillas dentro del texto: si el enunciado contiene comillas, escríbalas duplicadas dentro de una celda entre comillas. Por ejemplo: "Explique la frase ""pensar en voz alta""." Excel hace esto automáticamente al exportar.
+- Comas y puntos y comas dentro del enunciado: no son un problema si el archivo se exporta correctamente, porque la celda queda entre comillas.
+- Saltos de línea dentro de una celda: se respetan. Cada salto de línea del enunciado es un salto de línea en el correo.
+- Fórmulas y símbolos matemáticos: escríbalos en texto plano (por ejemplo, x^2 + 3x - 5 = 0). La plataforma no admite LaTeX: el texto llega tal como se escribió, y signos como «x<y» se ven tal cual.
+- Caracteres especiales: tildes, ñ, signos de interrogación (¿?) y exclamación (¡!) se admiten siempre que el archivo esté en UTF-8 o Windows-1252.
+- Imágenes, tablas o adjuntos: el CSV solo contiene texto, y la plataforma no permite adjuntos.
+- La respuesta esperada va en la pauta, que solo ve la IA. No la incluya en el enunciado.
+- Revisión previa del contenido: verifique la ortografía y que no existan preguntas duplicadas o contradictorias antes de cargar el archivo. El buscador de la pestaña Preguntas encuentra un texto en todas las instancias.
+
+## Asignación a estudiantes
+
+Todos los estudiantes reciben las preguntas de la instancia. Si el curso usa dos grupos, la plataforma reparte a los estudiantes entre tratamiento y control de manera aleatoria en el primer envío real, y cada grupo recibe su versión de las preguntas.
+
+## Errores comunes en el CSV de preguntas
+
+| Error | Consecuencia | Cómo corregirlo |
+|---|---|---|
+| Ids repetidos (dos filas con Instancia 3) | La fila repetida no se usa y la plataforma avisa | Dar un id distinto a cada instancia |
+| Dos instancias con el mismo tipo y número (dos «Control 2») | La plataforma avisa | Cambiar el número de una |
+| Enunciado vacío | La instancia no se puede confirmar sin preguntas | Completar o eliminar la pregunta |
+| Pauta vacía | El editor avisa que falta la pauta | Escribir la pauta |
+| Comillas mal cerradas | El archivo se lee mal y las columnas se desplazan | Reexportar desde la hoja de cálculo; no editar el CSV a mano |
+| Columnas Semana e Instancia a la vez | El archivo da error al leerse | Dejar solo Instancia |
+| Respuesta correcta incluida en el enunciado | Se filtra la respuesta a los estudiantes | Llevarla a la pauta |
+| Tildes y ñ ilegibles | Preguntas con caracteres extraños | Guardar como CSV UTF-8 |
+
+## Qué revisa la plataforma
+
+Al guardar las preguntas, la plataforma revisa el id de cada instancia (que exista, que sea válido y que no se repita), que no estén a la vez las columnas Semana e Instancia, que no haya dos instancias con el mismo tipo y número, las preguntas vacías o sin pauta, y los cambios que no se permiten en una instancia ya enviada. No avisa si una pregunta se repite entre instancias.
