@@ -130,9 +130,9 @@ with semestre_desechable(base="_template", sid="_tmp_dudas") as (sid, tmp), sin_
     check("en prueba no anota", not [f for f in esperas() if f["Correo"] == DANI])
     salida, marcados = correr([otra])
     ed = [f for f in esperas() if f["Correo"] == DANI]
-    check("lo deja para una persona, como antes", f"ya lleva {tutoria.MAX_RONDAS} vueltas" in salida and marcados == [],
+    check("lo deja para una persona, como antes", f"ya recibió {tutoria.MAX_RONDAS} respuestas" in salida and marcados == [],
           (salida, marcados))
-    check("y queda en espera", len(ed) == 1 and ed[0]["Detalle"] == f"ya lleva {tutoria.MAX_RONDAS} vueltas con la IA", ed)
+    check("y queda en espera", len(ed) == 1 and ed[0]["Detalle"] == f"ya recibió {tutoria.MAX_RONDAS} respuestas de la IA", ed)
     check("las vueltas siguen en el tope", datos.log.ultima_ronda(DANI, datos.TESTS, "3") == tutoria.MAX_RONDAS)
 
     titulo("6. Tareas: sin su pregunta y sin prompt, espera")

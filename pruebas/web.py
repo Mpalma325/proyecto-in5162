@@ -769,8 +769,13 @@ _editable = lambda ruta: any(re.search(p.replace("\\/", "/"), ruta) for p in _ed
 check("la página puede guardar las rúbricas de una instancia y nada más de esa carpeta",
       _editable("tests_semanales/rubricas/3.json") and _editable("tests_semanales/rubricas/120.json")
       and not any(_editable(r) for r in ("tests_semanales/rubricas/0.json", "tests_semanales/rubricas/3.json.tmp",
-                                         "tests_semanales/rubricas/x/3.json", "tests_semanales/criterios.json",
+                                         "tests_semanales/rubricas/x/3.json",
                                          "tests_semanales/data/probar_rubrica_3_20261130-101500.csv")),
+      _editables)
+check("y los criterios del semestre (el editor de criterios), solo ese archivo",
+      _editable("tests_semanales/criterios.json")
+      and not any(_editable(r) for r in ("tests_semanales/criterios.json.tmp", "tests_semanales/x/criterios.json",
+                                         "criterios.json")),
       _editables)
 check("Corrección y Rúbricas están en Configuración › Tests, después de Preguntas",
       re.search(r'\["preguntas", "Preguntas", vistaPreguntas\],\n\s+\["correccion", "Corrección", vistaCorreccion\],'

@@ -117,13 +117,13 @@ def _plural(n: int, uno: str, varios: str) -> str:
 
 
 def _cuenta(c: Counter, dry_run: bool, limite: int = MAX_RONDAS) -> str:
-    """«2 respondidas · 1 fallida · 1 con 4 vueltas»."""
+    """«2 respondidas · 1 fallida · 1 en el límite de 4 respuestas»."""
     partes = [f"{c['simulada']} por responder" if dry_run
               else _plural(c["respondida"], "respondida", "respondidas")]
     if c["fallida"]:
         partes.append(_plural(c["fallida"], "fallida", "fallidas"))
     if c["tope"]:
-        partes.append(f"{c['tope']} con {limite} vueltas")
+        partes.append(f"{c['tope']} en el límite de {limite} respuestas")
     if c["saltada"]:
         partes.append(_plural(c["saltada"], "saltada", "saltadas"))
     return " · ".join(partes)
@@ -197,9 +197,9 @@ def _atender(corr: dict, origen: dict, flujo: str, gente: dict, dry_run: bool,
 
     ronda = _datos.log.ultima_ronda(correo, flujo, item) + 1
     if ronda > limite:
-        print(f"  ⊘ {nombre} ({donde}): ya lleva {limite} vueltas, "
+        print(f"  ⊘ {nombre} ({donde}): ya recibió {limite} respuestas, "
               f"lo dejo para revisión humana")
-        espera(f"ya lleva {limite} vueltas con la IA")
+        espera(f"ya recibió {limite} respuestas de la IA")
         return "tope"
 
     historial = _datos.log.conversacion(correo, flujo, item)

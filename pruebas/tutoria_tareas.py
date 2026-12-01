@@ -167,7 +167,7 @@ with semestre_desechable(sid="_tmp_tutoria_tareas") as (sid, tmp), sin_red():
     check("y el ajuste, sin quién lo hizo", "quedó en 0.4 (antes 0.2)" in user
           and "Motivo registrado: la respuesta estaba completa" in user and "equipo@ejemplo.cl" not in user)
 
-    titulo("6. se corta después de cuatro vueltas")
+    titulo("6. se corta después de cuatro respuestas")
     ultimo = datos.log.leer(sid, evento="tutoria", item="T9")[-1]["MessageId"]
     for n in range(3, tutoria.MAX_RONDAS + 2):
         d = correo_entrante(ANA, "T9", f"Otra duda ({n})", in_reply_to=ultimo, uid=f"8{n:02d}")
@@ -177,8 +177,9 @@ with semestre_desechable(sid="_tmp_tutoria_tareas") as (sid, tmp), sin_red():
     tutorias = datos.log.leer(sid, evento="tutoria", item="T9")
     check(f"no pasa de {tutoria.MAX_RONDAS}", len(tutorias) == tutoria.MAX_RONDAS, len(tutorias))
     check("la última la deja para una persona, sin marcarla",
-          f"ya lleva {tutoria.MAX_RONDAS} vueltas" in salida and marcados == [], (salida, marcados))
-    check("y lo cuenta", f"Tareas: 0 respondidas · 1 con {tutoria.MAX_RONDAS} vueltas" in salida, salida)
+          f"ya recibió {tutoria.MAX_RONDAS} respuestas" in salida and marcados == [], (salida, marcados))
+    check("y lo cuenta", f"Tareas: 0 respondidas · 1 en el límite de {tutoria.MAX_RONDAS} respuestas" in salida,
+          salida)
     check("la nota sigue igual", datos.notas.estado(ANA, datos.TAREAS, "T9", sid)["Nota"] == "0.2")
 
     titulo("7. sin su pregunta en el feedback, la deja sin leer")

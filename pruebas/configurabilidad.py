@@ -145,7 +145,7 @@ with semestre_desechable(base="_template", sid="_tmp_opciones") as (sid, tmp), s
     tercera_beto = correo_entrante(BETO, 3, "Una tercera duda.", in_reply_to=f"<t2-{BETO}>", uid="802")
     salida, marcados = correr([tercera_beto])
     check("con 2: la tercera ya no se responde y queda para una persona",
-          "ya lleva 2 vueltas" in salida and marcados == []
+          "ya recibió 2 respuestas" in salida and marcados == []
           and datos.log.ultima_ronda(BETO, datos.TESTS, "3") == 2, salida)
     check("y la corrida dice el límite del semestre", "Límite de respuestas por conversación: 2." in salida, salida)
     con()
