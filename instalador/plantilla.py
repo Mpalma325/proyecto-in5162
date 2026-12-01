@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from modulos.semestre.gestion import MARCA, MARCAS, llenar_marcas
+from modulos.semestre.gestion import MARCA, MARCAS, con_grupos_al_crear, llenar_marcas
 
 from .comun import RAIZ
 
@@ -47,4 +47,5 @@ def _llenar(ruta: str, datos: bytes, valores: dict[str, str]) -> bytes:
         return datos
     # Mismo contenido desde Windows (CRLF al clonar) que desde Cloud Shell.
     texto = datos.decode("utf-8").replace("\r\n", "\n")
-    return renderizar(texto, valores).encode("utf-8")
+    # Con grupos con nombre, como un semestre que se crea en el PC.
+    return con_grupos_al_crear(ruta, renderizar(texto, valores)).encode("utf-8")

@@ -24,6 +24,13 @@ La configuración de un semestre: `configuracion.json`, en su raíz.
   "cierre": {"dia": "lunes", "hora": "10:15"}}`. Lo usa solo la página
   (web/public/horario.js); acá no se lee, porque los trabajos corren con las
   fechas que quedaron en preguntas.csv al confirmar.
+- `grupos` (opcional): los nombres de los grupos del semestre, en orden, de
+  1 a 50: `["Grupo 1", "Grupo 2"]`. El lugar en la lista es lo que no cambia:
+  el grupo 3 se escribe `g3` en la columna Grupo de alumnos.csv y sus
+  preguntas van en las columnas `G3 P1`, `G3 Pauta P1`… de preguntas.csv. El
+  nombre se puede cambiar cuando se quiera. Sin la clave (2026-2 y antes) son
+  los dos grupos de antes, `control` y `tratamiento`, con sus columnas
+  `Control P1` y `Tratamiento P1`. Ver `grupos`.
 
 La escribe solo la página (Configuración › Semestre, que ya no muestra el
 modo: se elige en cada instancia; la corrección, en Configuración › Tests). Un semestre sin el archivo (2026-2 y
@@ -32,6 +39,8 @@ traen de la plantilla, con `revisar` de respaldo.
 """
 
 import json
+import re
+from dataclasses import dataclass
 
 ARCHIVO = "configuracion.json"
 
@@ -138,3 +147,128 @@ def describir(modo: str) -> str:
         return "Modo automático: cada corrección se envía al alumno apenas queda lista."
     return ("Modo revisión: las correcciones quedan esperando en Tests › Revisar; "
             "el alumno no recibe nada hasta que se aprueben.")
+
+
+# ---------------------------------------------------------------- los grupos
+# Gemelos en web/public/grupos.js; pruebas/avisos.py compara los dos.
+
+MAX_GRUPOS = 50
+MAX_NOMBRE = 40
+
+
+@dataclass(frozen=True)
+class Grupo:
+    """Un grupo del semestre.
+
+    `clave` es lo que va en la columna Grupo de alumnos.csv y en el panel de
+    Resultados (`g3`; en un semestre de antes, `control` o `tratamiento`).
+    `prefijo` es el de sus columnas en preguntas.csv (`G3 P1`; antes,
+    `Control P1`). `nombre` es lo que ve el docente, y se puede cambiar.
+    """
+    clave: str
+    prefijo: str
+    nombre: str
+
+
+LEGADO = (Grupo("control", "Control", "Control"), Grupo("tratamiento", "Tratamiento", "Tratamiento"))
+
+
+def nombres_por_defecto(n: int) -> list[str]:
+    """«Grupo 1», «Grupo 2»…: los nombres con que parte una lista de n grupos."""
+    return [f"Grupo {i}" for i in range(1, n + 1)]
+
+
+def _nombre(valor, i: int) -> str:
+    texto = " ".join(str(valor).split()) if isinstance(valor, (str, int, float)) else ""
+    return texto[:MAX_NOMBRE] or f"Grupo {i}"
+
+
+def grupos_de(datos: dict | None, avisar: bool = True) -> tuple[Grupo, ...]:
+    """Los grupos según el contenido de configuracion.json (lo que devuelve `leer`).
+
+    Sin archivo o sin la clave `grupos`, los dos de antes (LEGADO): así 2026-2
+    y los anteriores siguen igual. Con la clave, uno por nombre, en ese orden.
+    Lo que no se puede usar se avisa y se arregla sin parar nada: una lista
+    vacía o que no es lista da un solo grupo, un nombre vacío queda «Grupo N»
+    y pasado el 50 no se leen más.
+    """
+    if not isinstance(datos, dict) or "grupos" not in datos:
+        return LEGADO
+    lista = datos["grupos"]
+    if not isinstance(lista, list) or not lista:
+        if avisar:
+            print(f"⚠ {ARCHIVO}: «grupos» no es una lista de nombres: se trabaja con un solo grupo.")
+        lista = ["Grupo 1"]
+    if len(lista) > MAX_GRUPOS:
+        if avisar:
+            print(f"⚠ {ARCHIVO}: hay {len(lista)} grupos y el máximo es {MAX_GRUPOS}: "
+                  f"se usan los primeros {MAX_GRUPOS}.")
+        lista = lista[:MAX_GRUPOS]
+    return tuple(Grupo(f"g{i}", f"G{i}", _nombre(n, i)) for i, n in enumerate(lista, 1))
+
+
+def grupos(semestre_id: str | None = None) -> tuple[Grupo, ...]:
+    """Los grupos del semestre, en orden. El primero es el que recibe quien no tiene grupo."""
+    return grupos_de(leer(semestre_id))
+
+
+def es_legado(lista) -> bool:
+    """Si son los dos grupos de antes (sin la clave `grupos` en configuracion.json)."""
+    return tuple(lista) == LEGADO
+
+
+def _comparable(texto) -> str:
+    return " ".join(str(texto or "").split()).lower()
+
+
+def resolver(valor, lista) -> Grupo | None:
+    """El grupo que dice la columna Grupo de alumnos.csv, o None si está vacía o no es ninguno.
+
+    Vale la clave (`g3`, `G3`; `control`, `tratamiento`) o el nombre, sin
+    importar mayúsculas ni espacios de más: el docente puede escribir
+    «Grupo 3» a mano. Gemela de resolverGrupo (web/public/grupos.js).
+    """
+    texto = _comparable(valor)
+    if not texto:
+        return None
+    for g in lista:
+        if texto == g.clave:
+            return g
+    for g in lista:
+        if texto == _comparable(g.nombre):
+            return g
+    return None
+
+
+def grupo_efectivo(valor, lista) -> Grupo:
+    """El grupo con que se le envía: el suyo o, si no tiene uno que exista, el primero."""
+    return resolver(valor, lista) or lista[0]
+
+
+# Un semestre nuevo parte con dos grupos con nombre, aunque la plantilla sea
+# de antes (sin la clave `grupos`, con las columnas Control y Tratamiento):
+# lo hacen semestre.crear y, en el sitio, el Worker al crear el semestre
+# (conGrupos en web/src/index.ts). Control pasa a ser el grupo 1 y
+# Tratamiento el 2.
+GRUPOS_AL_CREAR = 2
+_COLUMNA_DE_ANTES = re.compile(r"(Control|Tratamiento)( Pauta)? P([1-3])")
+
+
+def con_grupos(datos: dict, n: int = GRUPOS_AL_CREAR) -> dict:
+    """configuracion.json con la lista de grupos; si ya la tiene, igual."""
+    return datos if "grupos" in datos else {**datos, "grupos": nombres_por_defecto(n)}
+
+
+def cabecera_con_grupos(columnas: list[str]) -> list[str]:
+    """La cabecera de preguntas.csv con las columnas de antes renombradas:
+    «Control P1» → «G1 P1», «Tratamiento Pauta P2» → «G2 Pauta P2». Si ya
+    tiene las del grupo 1, no se toca."""
+    if any(c.strip() in ("G1 P1", "G1 Pauta P1") for c in columnas):
+        return list(columnas)
+
+    def nueva(c: str) -> str:
+        m = _COLUMNA_DE_ANTES.fullmatch(c.strip())
+        if not m:
+            return c
+        return f"G{1 if m.group(1) == 'Control' else 2}{m.group(2) or ''} P{m.group(3)}"
+    return [nueva(c) for c in columnas]

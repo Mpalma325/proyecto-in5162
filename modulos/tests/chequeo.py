@@ -27,7 +27,7 @@ from . import asignados as _asignados
 from . import buzon as _buzon
 from . import tardias as _tardias
 from modulos.semestre import configuracion as _configuracion
-from .preguntas import cargar_semana
+from .preguntas import cargar_semana, contar_preguntas
 from .respuestas import criterio as _criterio_respuestas
 
 
@@ -67,9 +67,8 @@ def main(semana: int) -> int:
     try:
         info = cargar_semana(semana)
         print(f"  tema               {info.tema}")
-        print(f"  preguntas          control={len(info.control.preguntas)} "
-              f"tratamiento={len(info.tratamiento.preguntas)}")
-        if not info.control.pautas or not any(info.control.pautas):
+        print(f"  preguntas          {contar_preguntas(info)}")
+        if not info.primera.pautas or not any(info.primera.pautas):
             problemas.append(f"la semana {semana} no tiene pautas de corrección")
     except Exception as e:
         print(f"  ✗ preguntas: {e}")

@@ -28,7 +28,7 @@ with semestre_desechable(sid="_tmp_sabana") as (sid, tmp):
     f = next(x for x in con_pregunta if x["Variante"] == "tratamiento")
     info = preguntas.cargar_semana(int(f["Item"]))
     check("un alumno de tratamiento recibe la pregunta de tratamiento",
-          info.tratamiento.preguntas[0] in f["Pregunta"], f["Pregunta"][:120])
+          info.para_grupo("tratamiento").preguntas[0] in f["Pregunta"], f["Pregunta"][:120])
 
     titulo("3. el ajuste manual se ve")
     ev = next(x for x in tests if x["NotaTexto"])

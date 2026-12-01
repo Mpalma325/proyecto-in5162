@@ -12,6 +12,7 @@ import sys
 
 from modulos import datos
 from modulos.escala import leer as leer_escala
+from modulos.semestre import configuracion as _configuracion
 
 from . import config
 from . import correccion as _correccion
@@ -64,12 +65,15 @@ def main(semana: int) -> None:
     print(f"Resumiendo {len(elegidos)} corrección(es) guardadas (sin volver a corregir).")
 
     evaluaciones = []
+    legado = _configuracion.es_legado(info.grupos)
     for fila in elegidos:
-        grupo = (fila.get("Grupo") or "control").strip().lower() or "control"
-        evaluaciones.append(f"<!-- {fila.get('Nombre', '?')} · grupo {grupo} -->\n"
+        # El grupo con que se le mandó: en un semestre de antes, «control» o
+        # «tratamiento», como siempre; con la lista de grupos, su nombre.
+        g = _configuracion.grupo_efectivo(fila.get("Grupo"), info.grupos)
+        evaluaciones.append(f"<!-- {fila.get('Nombre', '?')} · grupo {g.clave if legado else g.nombre} -->\n"
                             f"{textos[fila['Correo'].strip().lower()]}")
 
-    resumen = generar_resumen(info.control, info.tratamiento, evaluaciones)
+    resumen = generar_resumen(info.distintas(), info.grupos, evaluaciones)
 
     salida = config.DATA / f"resumen_semana_{semana}.txt"
     salida.write_text(resumen, encoding="utf-8")

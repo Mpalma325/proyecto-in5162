@@ -154,6 +154,56 @@ def crear(semestre_id: str) -> None:
     shutil.copytree(TEMPLATE_DIR, destino)
     for ruta, texto in llenos.items():
         (destino / ruta).write_text(texto, encoding="utf-8")
+    for ruta in CON_GRUPOS:
+        p = destino / ruta
+        if p.exists():
+            texto = p.read_text(encoding="utf-8-sig")
+            nuevo = con_grupos_al_crear(ruta, texto)
+            if nuevo != texto:
+                p.write_text(nuevo, encoding="utf-8", newline="")
+
+
+# Lo que cambia en un semestre nuevo para que parta con grupos con nombre.
+CON_GRUPOS = ("configuracion.json", "tests_semanales/data/preguntas.csv",
+              "tests_semanales/data/preguntas.example.csv")
+
+
+def con_grupos_al_crear(ruta: str, texto: str) -> str:
+    """Un archivo de la plantilla como queda en un semestre nuevo, que parte
+    con dos grupos con nombre aunque la plantilla sea de antes.
+
+    configuracion.json recibe la lista de grupos si no la tiene, y las
+    columnas Control y Tratamiento de preguntas.csv (y su ejemplo) pasan a
+    ser las de G1 y G2. Lo usan `crear` y el instalador al subir la plantilla
+    (instalador/plantilla.py); en el sitio, el Worker al crear un semestre
+    (conGruposAlCrear en web/src/index.ts). Un configuracion.json que no se
+    puede leer queda como está.
+    """
+    import csv
+    import io
+    import json
+
+    from . import configuracion
+
+    if ruta == configuracion.ARCHIVO:
+        try:
+            datos = json.loads(texto or "{}")
+        except json.JSONDecodeError:
+            return texto
+        if not isinstance(datos, dict) or "grupos" in datos:
+            return texto
+        return json.dumps(configuracion.con_grupos(datos), ensure_ascii=False) + "\n"
+    if ruta not in CON_GRUPOS:
+        return texto
+    primera, salto, resto = texto.partition("\n")
+    fin = "\r" if primera.endswith("\r") else ""
+    columnas = next(csv.reader([primera.rstrip("\r")]), [])
+    nuevas = configuracion.cabecera_con_grupos(columnas)
+    if nuevas == columnas:
+        return texto
+    buf = io.StringIO()
+    csv.writer(buf, lineterminator="").writerow(nuevas)
+    return buf.getvalue() + fin + salto + resto
 
 
 def raiz(semestre_id: str | None = None) -> Path:

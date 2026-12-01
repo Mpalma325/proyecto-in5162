@@ -136,26 +136,36 @@ def responder_duda(preguntas: list[str], pautas: list[str], respuesta_alumno: st
     return resp.con_meta()
 
 
-def generar_resumen(control, tratamiento, evaluaciones: list[str]) -> str:
+def generar_resumen(versiones, grupos, evaluaciones: list[str]) -> str:
     """Una llamada con todas las correcciones de la instancia.
 
-    `control` y `tratamiento` son los GrupoPreguntas de cada grupo: van los
-    dos, rotulados, y cada corrección dice de qué grupo es, para que el
-    resumen no mezcle preguntas de un grupo con respuestas del otro.
+    `versiones` es SemanaInfo.distintas(): cada versión de las preguntas con
+    los grupos que la reciben; `grupos`, todos los del semestre. Van todas,
+    rotuladas, y cada corrección dice de qué grupo es, para que el resumen no
+    mezcle preguntas de un grupo con respuestas de otro.
     """
+    from modulos.semestre import configuracion as _configuracion
+
     system_prompt = (config.PROMPTS / "resumen_respuestas.md").read_text(encoding="utf-8")
 
     def seccion(titulo: str, items: list[str]) -> str:
         return f"=== {titulo} ===\n{_bloque(items)}\n\n"
 
-    if list(control.preguntas) == list(tratamiento.preguntas) and list(control.pautas) == list(tratamiento.pautas):
-        bloques = (seccion("PREGUNTAS (las mismas para los dos grupos)", control.preguntas)
-                   + seccion("PAUTAS", control.pautas))
+    if len(versiones) == 1:
+        version = versiones[0][1]
+        todos = "los dos grupos" if len(grupos) == 2 else "todos los grupos"
+        bloques = (seccion(f"PREGUNTAS (las mismas para {todos})", version.preguntas)
+                   + seccion("PAUTAS", version.pautas))
+    elif _configuracion.es_legado(grupos):
+        # Como siempre: «PREGUNTAS DEL GRUPO CONTROL», «… TRATAMIENTO».
+        bloques = "".join(seccion(f"PREGUNTAS DEL GRUPO {gs[0].nombre.upper()}", v.preguntas)
+                          + seccion(f"PAUTAS DEL GRUPO {gs[0].nombre.upper()}", v.pautas) for gs, v in versiones)
     else:
-        bloques = (seccion("PREGUNTAS DEL GRUPO CONTROL", control.preguntas)
-                   + seccion("PAUTAS DEL GRUPO CONTROL", control.pautas)
-                   + seccion("PREGUNTAS DEL GRUPO TRATAMIENTO", tratamiento.preguntas)
-                   + seccion("PAUTAS DEL GRUPO TRATAMIENTO", tratamiento.pautas))
+        def quienes(gs) -> str:
+            nombres = [g.nombre for g in gs]
+            return nombres[0] if len(nombres) == 1 else f"{', '.join(nombres[:-1])} y {nombres[-1]}"
+        bloques = "".join(seccion(f"PREGUNTAS DE {quienes(gs)}", v.preguntas)
+                          + seccion(f"PAUTAS DE {quienes(gs)}", v.pautas) for gs, v in versiones)
     user_msg = (
         bloques
         + "=== CORRECCIONES DE TODOS LOS ESTUDIANTES (cada una dice su grupo) ===\n"

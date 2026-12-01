@@ -1730,7 +1730,8 @@ r, puts = subir_con(pisar=True)
 check("el comando cuestionario reemplaza configuracion.json (sin If-None-Match) y nada más de lo que estaba",
       r["reemplazados"] == ["configuracion.json"] and "if-none-match" not in puts["configuracion.json"][1]
       and json.loads(puts["configuracion.json"][0]) == {**config_plantilla, "revision": "revisar",
-                                                         "correo_muestra": "nada", "correccion": "pauta"}
+                                                         "correo_muestra": "nada", "correccion": "pauta",
+                                                         "grupos": ["Grupo 1", "Grupo 2"]}
       and "tests_semanales/prompts/tutoria.md" not in puts, r)
 rutas = [ruta for ruta, _ in plantilla.archivos(VALORES_PLANTILLA, reemplazos=archivos_cuestionario)]
 check("la plantilla con reemplazos: configuracion.json una vez y escala_notas.json agregado, en orden",
