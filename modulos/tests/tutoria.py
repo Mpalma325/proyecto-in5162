@@ -19,6 +19,11 @@ leer justamente para que los recoja este comando.
 **La nota nunca se modifica.** Acá se explica y se enseña; corregir de nuevo
 sería otra cosa y no es lo que hace.
 
+La duda que no responde (un correo sin texto, el tope de vueltas, una de Tareas
+sin su pregunta, un error del modelo o del envío) queda sin leer, como antes, y
+además en el log como 'espera': el sitio la muestra en Resultados › Dudas como
+«espera a una persona».
+
     python -m modulos.tests.tutoria            # Tests (todas las semanas) y Tareas
     python -m modulos.tests.tutoria 4          # solo la semana 4 de Tests
     python -m modulos.tests.tutoria --dry-run  # muestra qué contestaría
@@ -121,6 +126,32 @@ def _cuenta(c: Counter, dry_run: bool) -> str:
     return " · ".join(partes)
 
 
+def _sin_angulos(mid) -> str:
+    return (mid or "").strip().strip("<>")
+
+
+def _espera(corr: dict, flujo: str, item: str, correo: str, consulta: str, motivo: str) -> None:
+    """Deja en el log una duda que la IA no respondió: espera a una persona.
+
+    Es lo que el sitio muestra en Resultados › Dudas y cuenta en Inicio. El
+    correo queda sin leer y vuelve en la corrida siguiente: se anota una sola
+    vez por correo (por su Message-ID o, sin él, por el texto). Si después se
+    responde, queda su 'repregunta' con el mismo Message-ID y el sitio la da
+    por respondida. Va sin Ronda: así no gasta vueltas del alumno.
+    """
+    mid = _sin_angulos(corr.get("message_id"))
+    for f in _datos.log.leer(flujo=flujo, item=item, evento="espera"):
+        if (f.get("Correo") or "").strip().lower() != correo:
+            continue
+        if (mid and _sin_angulos(f.get("MessageId")) == mid) or (
+                not mid and (f.get("Respuesta") or "").strip() == consulta):
+            return
+    _datos.log.registrar("espera", flujo, item, correo,
+                         MessageId=corr.get("message_id", ""),
+                         RespondeA=corr.get("in_reply_to", ""),
+                         Respuesta=consulta, Detalle=motivo)
+
+
 def _responder_test(item: str, alumno: dict, nombre: str, consulta: str, historial: list[dict]):
     evaluacion = next(
         (h.get("EvaluacionIA", "") for h in reversed(historial)
@@ -141,7 +172,8 @@ def _atender(corr: dict, origen: dict, flujo: str, gente: dict, dry_run: bool,
     """Una duda: la responde y la registra. Devuelve cómo terminó, para la cuenta.
 
     `tareas` es modulos.tareas.tutoria y `filas`, los feedback_<TAREA>.csv ya
-    leídos; solo para las de Tareas.
+    leídos; solo para las de Tareas. La que no responde queda en el log como
+    'espera' (salvo en prueba), con el motivo.
     """
     correo = (origen.get("Correo") or "").strip().lower()
     item = str(origen.get("Item"))
@@ -150,14 +182,20 @@ def _atender(corr: dict, origen: dict, flujo: str, gente: dict, dry_run: bool,
     consulta = (corr.get("texto") or "").strip()
     donde = f"semana {item}" if flujo == TESTS else item
 
+    def espera(motivo: str) -> None:
+        if not dry_run:
+            _espera(corr, flujo, item, correo, consulta, motivo)
+
     if not consulta:
         print(f"  ⊘ {nombre} ({donde}): mensaje vacío, lo salto")
+        espera("el correo no trae texto (puede venir solo un adjunto)")
         return "saltada"
 
     ronda = _datos.log.ultima_ronda(correo, flujo, item) + 1
     if ronda > MAX_RONDAS:
         print(f"  ⊘ {nombre} ({donde}): ya lleva {MAX_RONDAS} vueltas, "
               f"lo dejo para revisión humana")
+        espera(f"ya lleva {MAX_RONDAS} vueltas con la IA")
         return "tope"
 
     historial = _datos.log.conversacion(correo, flujo, item)
@@ -167,6 +205,7 @@ def _atender(corr: dict, origen: dict, flujo: str, gente: dict, dry_run: bool,
             ctx = tareas.contexto(correo, item, origen, historial, tareas.filas_de(item, filas))
         except tareas.SinContexto as e:
             print(f"  ⊘ {nombre} ({donde}): {e}; la dejo para revisión humana")
+            espera(str(e))
             return "saltada"
         # Quien no está en la nómina de Tests tiene su nombre en el feedback.
         if not alumno.get("Nombre"):
@@ -186,6 +225,7 @@ def _atender(corr: dict, origen: dict, flujo: str, gente: dict, dry_run: bool,
         print(f"  ✗ {nombre} ({donde}): error del modelo: {e}")
         _datos.log.registrar("error", flujo, item, correo,
                              Ronda=ronda, Detalle=f"tutoria: {e}")
+        espera(f"error del modelo: {e}")
         return "fallida"
 
     meta = getattr(html, "meta", {}) or {}
@@ -203,6 +243,7 @@ def _atender(corr: dict, origen: dict, flujo: str, gente: dict, dry_run: bool,
         )
     except Exception as e:  # noqa: BLE001
         print(f"  ✗ {nombre} ({donde}): modelo OK pero falló el envío: {e}")
+        espera(f"falló el envío de la respuesta: {e}")
         return "fallida"
 
     # Se registran los dos lados de la vuelta. La nota no se toca: acá no
@@ -254,6 +295,10 @@ def main(semana: int | None = None, dry_run: bool = False) -> None:
             tareas.prompt_tutoria()
         except (FileNotFoundError, ValueError) as e:
             print(f"✗ Tareas: {e}. {_plural(len(de_tareas), 'duda queda', 'dudas quedan')} sin leer.")
+            if not dry_run:
+                for corr, origen in de_tareas:
+                    _espera(corr, TAREAS, str(origen.get("Item")), (origen.get("Correo") or "").strip().lower(),
+                            (corr.get("texto") or "").strip(), str(e))
             de_tareas = []
 
     if not de_tests and not de_tareas:

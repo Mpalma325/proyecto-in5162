@@ -133,6 +133,8 @@ Para IN5162 cambian dos cosas. Crear un semestre desde la app del PC pide ahora 
 
 **`estado`.** Las filas del motor (`GET /salud`) y de la plantilla muestran el código HTTP. Si no es 200, agregan un extracto del cuerpo de hasta 100 caracteres, sin etiquetas, estilos ni scripts, para que una página de error de Google se lea en una línea. `INSTALADO` se arma sin repetidos, porque `WEB_TOKEN` y `TOKEN_WEB` también vienen en `gcp.SECRETOS`.
 
+**`desmontar`.** Borra solo lo del curso del `.env`, buscándolo por los nombres que deja el instalador: Worker `<curso>`, apps de Access cuyo dominio es el host de `WEB_URL` o empieza con él seguido de `/`, D1 `<curso>`, R2 `<curso>-semestres`, la alerta «<CURSO> motor» cuyo filtro es el número de ese proyecto, y el proyecto. Varios cursos pueden compartir la cuenta de Cloudflare y el equipo de Access (PRUEBA1 compartía los de IN5162), por eso el filtro es exacto y no por prefijo. Antes de pedir la confirmación respalda el bucket por la API (los objetos tal cual, con `pedir(..., crudo=True)`) y exporta la base con `wrangler d1 export`; si algo falla, no borra. El orden es Worker, Access, D1, R2 (vaciado objeto por objeto), alerta y proyecto. Un proyecto que no empieza con `<curso>-cursos` se confirma aparte escribiendo su id, porque el profesor pudo haber dado uno propio con otras cosas. Se niega con el curso de `web/wrangler.toml` (IN5162). Pruebas: `pruebas/desmontar.py`.
+
 **`desplegar.ps1` sigue igual.** IN5162 lo puede seguir usando. La sección 7 de `pruebas/instalador.py` compara ambos: variables de entorno, secretos, colas y recursos de Cloud Run.
 
 ## Migraciones de la base

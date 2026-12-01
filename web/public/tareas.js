@@ -29,6 +29,9 @@ let semestre = null;
 let archivos = [];
 let tarea = null;
 let tareaPorDefecto = "T1";
+// Con Tests encendido, las dudas de Tareas se responden desde Tests › Responder
+// dudas (el mismo trabajo atiende las dos). Sin Tests, desde acá.
+let conTests = true;
 
 // `id` va en la URL y `flujo` es el trabajo que se pide: no cambian. Los
 // botones nombran la tarea elegida (`tarea`), que es solo texto: el dato que
@@ -68,6 +71,18 @@ const PESTANAS = [
   },
   // Solo lee: no pide trabajos.
   { id: "puntajes", titulo: "Puntajes", aparte: true, vista: () => vistaPuntajes() },
+  {
+    // El mismo trabajo que Tests › Responder dudas (modulos/tests/tutoria.py):
+    // sin Tests atiende solo las de Tareas, con la pregunta que se le hizo a cada uno.
+    id: "tutoria", titulo: "Responder dudas", flujo: "tests.tutoria", aparte: true,
+    texto: "Responde por correo las dudas de los alumnos sobre el feedback de sus tareas, con la pregunta "
+      + "que se le hizo a cada uno. Atiende todas las tareas, no solo la elegida. No cambia notas.",
+    prueba: "Solo simular",
+    botonPrueba: () => "Simular respuestas",
+    botonReal: () => "Responder dudas",
+    alerta: () => "Cada alumno recibe la respuesta por correo.",
+    confirmar: () => "Vas a responder por correo las dudas pendientes de los alumnos sobre sus tareas.",
+  },
 ];
 
 let pestana = PESTANAS.find((p) => p.id === location.hash.slice(1)) || PESTANAS[0];
@@ -247,6 +262,7 @@ function pestanasDeTarea(d) {
       ] },
       { rotulo: "Si hace falta", pestanas: [{ id: "segunda", titulo: "Segunda oportunidad" }] },
       { rotulo: "Resultado", pestanas: [{ id: "puntajes", titulo: "Puntajes" }] },
+      ...(conTests ? [] : [{ rotulo: "Cuando quieras", pestanas: [{ id: "tutoria", titulo: "Responder dudas" }] }]),
     ],
   });
 }
@@ -1383,10 +1399,13 @@ function dibujar() {
 async function iniciar() {
   try {
     const [semestres, parametros] = await Promise.all([api("/api/semestres"), parametrosSitio()]);
-    if (!seMuestra(leerModulos(parametros.find((p) => p.clave === "MODULOS")?.valor), "tareas")) {
+    const modulos = leerModulos(parametros.find((p) => p.clave === "MODULOS")?.valor);
+    if (!seMuestra(modulos, "tareas")) {
       app.replaceChildren(avisoApagado("tareas"));
       return;
     }
+    conTests = seMuestra(modulos, "tests");
+    if (conTests && pestana.id === "tutoria") pestana = PESTANAS[0];
     const activo = semestres.find((s) => s.activo);
     if (!activo) {
       app.replaceChildren(caja("aviso", "Elige un semestre en Configuración."));

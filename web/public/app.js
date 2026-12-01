@@ -9,13 +9,18 @@
 // Las pestañas de un módulo apagado en MODULOS (modulos.js) no aparecen: sin
 // «Analizar las respuestas», Originalidad y Correlaciones; sin el experimento,
 // Grupos y su filtro; sin «Seguir el avance», Curso.
+//
+// Dudas (dudas.js) no depende de ningún módulo: lista lo que los alumnos
+// preguntaron sobre su corrección, de Tests y de Tareas, y lo que les respondió
+// la IA, o que espera a una persona. Sale de log_envios.csv, como Ajustes.
 
 import {
   api, avisoApagado, caja, confirmar, el, esOscuro, evaluacionDeTexto, modulosActivos, navegacion, normalizar,
   pedirTrabajo, respuestaLegible, seguirTrabajo, textoHtml, vistaCorreo,
 } from "./comun.js";
-import { dudasRespondidas, listaDeAjustes } from "./ajustes.js";
+import { listaDeAjustes } from "./ajustes.js";
 import { descargar, exportarCsv, leerCsv } from "./csv.js";
+import { dudasDe, ESPERA, listaDeDudas, RESPONDIDA, textoFicha } from "./dudas.js";
 import {
   ARCHIVO as ARCHIVO_ESCALA, dominioNotas as dominioEscala, leerEscala, limitesAjuste, POR_DEFECTO, problemaNota,
   texto as textoNota,
@@ -44,7 +49,7 @@ const rampa = () => (esOscuro() ? RAMPA_OSCURA : RAMPA_CLARA);
 
 const PESTANAS = [
   { id: "Alumnos" }, { id: "Curso" }, { id: "Originalidad" }, { id: "Grupos" }, { id: "Correlaciones" },
-  { id: "Pendientes" }, { id: "Ajustes", etiqueta: "Ajustes de nota" },
+  { id: "Pendientes" }, { id: "Dudas" }, { id: "Ajustes", etiqueta: "Ajustes de nota" },
   { id: "Descargar", etiqueta: "Descargar datos" },
 ];
 
@@ -62,6 +67,9 @@ const estado = {
   listaGrupos: LEGADO,
   semanasAbiertas: new Map(), // correo -> semanas abiertas en su ficha
   pestana: "Alumnos", alumno: null,
+  // Resultados › Dudas: el estado elegido («todas», RESPONDIDA o ESPERA) y, al
+  // llegar desde una ficha, el alumno.
+  dudas: { filtro: "todas", alumno: null },
   // preguntas.csv del semestre, para mostrar en la ficha lo que se le preguntó a cada uno.
   preguntas: null,
   // correo_correccion.md, que envuelve la corrección del agente en el correo.
@@ -1162,7 +1170,11 @@ function fichaAlumno(correo) {
   const elegidas = estado.selItems.size && estado.selItems.size < estado.items.length ? estado.selItems : null;
   // El grupo con que se le envió: el suyo o, sin uno que exista, el primero (como enviar.py).
   const grupo = grupoEfectivo(f.Grupo, estado.listaGrupos).clave;
+  // Sus dudas de cada instancia, cuando llega el log: un lugar por instancia.
+  const lugaresDudas = [];
   for (const c of f.Casillas) {
+    const nodoDudas = el("div", { class: "dudas-instancia" });
+    lugaresDudas.push([nodoDudas, c.Item]);
     const est = c.NotaTexto ? `nota ${c.NotaTexto}` : c.Descartada ? "descartada, sin feedback"
       : c.PorRevisar ? "corregida, esperando revisión" : c.Respondio ? "respondió, sin evaluar"
       : c.Item === itemEnCurso() ? "en curso, aún sin evaluar" : "sin responder";
@@ -1193,8 +1205,19 @@ function fichaAlumno(correo) {
         ? [el("p", {}, el("strong", {}, "El correo que recibió")), correoEvaluacion({ ...c, Nombre: f.Nombre, Correo: f.Correo })]
         : null,
       c.Modelo ? el("p", { class: "tenue" }, `Modelo: ${c.Modelo}`) : null,
+      nodoDudas,
       c.Respondio || c.NotaTexto ? formularioAjuste(c) : null)));
   }
+  dudasDelSemestre(estado.semestre).then((lista) => {
+    for (const [nodo, item] of lugaresDudas) {
+      // Dentro de la instancia, en el orden en que pasaron: se leen como una conversación.
+      const suyas = dudasDe(lista, correo, "test", item).reverse();
+      if (suyas.length) {
+        nodo.replaceChildren(el("p", {}, el("strong", {}, suyas.length === 1 ? "Su duda sobre esta corrección"
+          : `Sus ${suyas.length} dudas sobre esta corrección`)), ...suyas.map((d) => tarjetaDuda(d, { enFicha: true })));
+      }
+    }
+  }).catch(() => {});
   return partes;
 }
 
@@ -1326,15 +1349,136 @@ function logDelSemestre(id) {
   return logs.get(id);
 }
 
-/** «Dudas respondidas por la IA: 2 en Tests · 1 en Tareas». Se llena al llegar el log; sin dudas, no dice nada. */
+// Las dudas del semestre (dudas.js), armadas una vez desde el mismo log. Si
+// falla, se reintenta la próxima vez.
+const listasDudas = new Map();
+function dudasDelSemestre(id) {
+  if (!listasDudas.has(id)) {
+    const nombres = new Map(estado.filas.map((f) => [String(f.Correo).toLowerCase(), f.Nombre]));
+    listasDudas.set(id, logDelSemestre(id).then((texto) => listaDeDudas(texto, nombres))
+      .catch((e) => { listasDudas.delete(id); throw e; }));
+  }
+  return listasDudas.get(id);
+}
+
+/** «Control 2» o «Tarea T1». */
+const dondeFue = (flujo, item) => (flujo === "test" ? rotuloItem(item) : `Tarea ${item}`);
+
+/**
+ * «Dudas: 2 respondidas por la IA en Tests · 1 espera a una persona. Verlas en Dudas».
+ * Se llena al llegar el log; sin dudas, no dice nada.
+ */
 function lineaDudas(correo) {
   const nodo = el("p", { class: "nota-pie" });
-  logDelSemestre(estado.semestre).then((texto) => {
-    const n = dudasRespondidas(texto, correo);
-    const partes = [n.test && `${n.test} en Tests`, n.tarea && `${n.tarea} en Tareas`].filter(Boolean);
-    if (partes.length) nodo.textContent = `Dudas respondidas por la IA: ${partes.join(" · ")}.`;
+  dudasDelSemestre(estado.semestre).then((lista) => {
+    const suyas = dudasDe(lista, correo);
+    if (!suyas.length) return;
+    nodo.replaceChildren(`Dudas: ${textoFicha(suyas)}. `, el("button", {
+      class: "enlace", type: "button", onclick: () => irADudas({ alumno: correo }),
+    }, "Verlas en Dudas"));
   }).catch(() => {});
   return nodo;
+}
+
+/**
+ * Una duda plegada: quién (o, en la ficha, el comienzo de la duda), dónde,
+ * cuándo y su estado. Abierta, lo que escribió el alumno y la respuesta de la
+ * IA como le llegó (vistaCorreo: sin scripts ni nada que se pida afuera), o
+ * por qué la IA no la respondió.
+ */
+function tarjetaDuda(d, { enFicha = false } = {}) {
+  const espera = d.Estado === ESPERA;
+  const fecha = fechaValida(d.Cuando);
+  const texto = respuestaLegible(d.Duda);
+  // Su primera línea, para reconocerla con la duda plegada.
+  const linea = texto.split("\n")[0];
+  const comienzo = linea.length > 140 ? `${linea.slice(0, 140).trimEnd()}…` : linea;
+  const enRoster = estado.filas.some((f) => String(f.Correo).toLowerCase() === d.Correo);
+  return el("details", { class: "casilla duda" },
+    el("summary", {},
+      el("span", { class: "nombre" }, enFicha ? comienzo || "(sin texto)" : d.Nombre),
+      el("span", { class: "meta" }, [enFicha ? null : dondeFue(d.Flujo, d.Item), fecha ? fechaHora(fecha) : null,
+        d.Ronda ? `vuelta ${d.Ronda}` : null].filter(Boolean).join(" · ")),
+      enFicha || !texto ? null : el("span", { class: "extracto" }, comienzo),
+      el("span", { class: `estado ${espera ? "fallido" : "terminado"}` },
+        espera ? "espera a una persona" : "respondida por la IA")),
+    el("div", { class: "contenido" },
+      el("p", {}, el("strong", {}, "Lo que preguntó")),
+      texto ? el("div", { class: "respuesta" }, texto) : el("p", { class: "tenue" }, "El correo no traía texto."),
+      espera
+        ? caja("aviso", `La IA no la respondió: ${d.Motivo || "no quedó el motivo"}. Respóndala desde el correo del curso.`)
+        : [el("p", {}, el("strong", {}, "Lo que respondió la IA")),
+          d.Respuesta ? vistaCorreo({ para: d.Correo, nombre: d.Nombre === d.Correo ? "" : d.Nombre, html: true,
+            cuerpo: d.Respuesta }) : el("p", { class: "tenue" }, "La respuesta no quedó guardada.")],
+      d.Modelo ? el("p", { class: "tenue" }, `Modelo: ${d.Modelo}`) : null,
+      !enFicha && d.Flujo === "test" && enRoster
+        ? el("button", { class: "ir-ficha", type: "button", onclick: () => irAFicha(d.Correo) }, "Ver su ficha completa →")
+        : null));
+}
+
+/** #Dudas, #Dudas/espera o #Dudas/<correo>: lo elegido va en la dirección, para volver o mandar el enlace. */
+function hashDudas() {
+  const { filtro, alumno } = estado.dudas;
+  return alumno ? `#Dudas/${encodeURIComponent(alumno)}` : filtro !== "todas" ? `#Dudas/${filtro}` : "#Dudas";
+}
+
+/** Lo que viene después de #Dudas/: un correo elige al alumno; «espera» o «respondida», el estado. */
+function leerHashDudas(resto) {
+  const r = String(resto || "").trim().toLowerCase();
+  estado.dudas = r.includes("@") ? { filtro: "todas", alumno: r }
+    : { filtro: [ESPERA, RESPONDIDA].includes(r) ? r : "todas", alumno: null };
+}
+
+function irADudas({ alumno = null, filtro = "todas" } = {}) {
+  cerrarDetalle();
+  estado.pestana = "Dudas";
+  estado.dudas = { filtro, alumno };
+  history.replaceState(null, "", hashDudas());
+  dibujar();
+  requestAnimationFrame(() => contenedorPestana?.scrollIntoView({ block: "start" }));
+}
+
+// Todo el semestre, sin los filtros de arriba: una duda de Tareas no tiene instancia.
+let vistaDudas = { semestre: null, lista: null, error: null };
+
+function seccionDudas() {
+  const id = estado.semestre;
+  if (vistaDudas.semestre !== id) {
+    vistaDudas = { semestre: id, lista: null, error: null };
+    dudasDelSemestre(id)
+      .then((lista) => { if (vistaDudas.semestre === id) vistaDudas.lista = lista; })
+      .catch((e) => { if (vistaDudas.semestre === id) vistaDudas.error = e.message; })
+      .finally(() => { if (vistaDudas.semestre === id && estado.pestana === "Dudas") dibujarPestana(); });
+  }
+  const intro = el("p", { class: "nota-pie" }, "Lo que los alumnos preguntaron al contestar su corrección, de Tests y "
+    + "de Tareas, y lo que les respondió la IA. Todo el semestre, sin filtros; lo más reciente arriba.");
+  if (vistaDudas.error) return [intro, caja("aviso", `No pude leer el registro del semestre: ${vistaDudas.error}`)];
+  if (!vistaDudas.lista) return [intro, el("p", { class: "tenue" }, "Cargando las dudas…")];
+  if (!vistaDudas.lista.length) return [intro, caja("info", "Este semestre ningún alumno ha contestado su corrección con una duda.")];
+
+  const { filtro, alumno } = estado.dudas;
+  const elegir = (cambio) => {
+    estado.dudas = { ...estado.dudas, ...cambio };
+    history.replaceState(null, "", hashDudas());
+    dibujarPestana();
+  };
+  const base = alumno ? dudasDe(vistaDudas.lista, alumno) : vistaDudas.lista;
+  const cuantas = (e) => base.filter((d) => d.Estado === e).length;
+  const opciones = [["todas", `Todas (${base.length})`], [RESPONDIDA, `Respondidas por la IA (${cuantas(RESPONDIDA)})`],
+    [ESPERA, `Esperan a una persona (${cuantas(ESPERA)})`]];
+  const lista = filtro === "todas" ? base : base.filter((d) => d.Estado === filtro);
+  const nombre = alumno && (base[0]?.Nombre || alumno);
+  return [
+    intro,
+    alumno ? el("p", {}, `Solo las de ${nombre}. `,
+      el("button", { class: "enlace", type: "button", onclick: () => elegir({ alumno: null }) }, "Ver las de todos")) : null,
+    el("div", { class: "chips filtro-dudas", role: "group", "aria-label": "Estado de las dudas" },
+      opciones.map(([valor, texto]) => el("button", {
+        class: "chip", type: "button", "aria-pressed": String(filtro === valor), onclick: () => elegir({ filtro: valor }),
+      }, texto))),
+    lista.length ? lista.map((d) => tarjetaDuda(d))
+      : el("p", { class: "tenue" }, base.length ? "Ninguna con ese estado." : "No tiene dudas este semestre."),
+  ];
 }
 
 // Las notas cambiadas a mano, de todo el semestre (sin los filtros de arriba).
@@ -1357,18 +1501,17 @@ function seccionAjustes() {
   if (!ajustes.lista.length) return [intro, caja("info", "Este semestre no tiene notas ajustadas a mano.")];
 
   const enRoster = new Set(estado.filas.map((f) => String(f.Correo).toLowerCase()));
-  const dondeFue = (a) => (a.Flujo === "test" ? rotuloItem(a.Item) : `Tarea ${a.Item}`);
   const fecha = (a) => { const d = fechaValida(a.Cuando); return d ? fechaHora(d) : a.Cuando; };
   const filas = ajustes.lista.map((a) => ({
     Alumno: a.Flujo === "test" && enRoster.has(a.Correo)
       ? el("button", { class: "enlace", type: "button", onclick: () => irAFicha(a.Correo) }, a.Nombre) : a.Nombre,
-    "En": dondeFue(a), Antes: a.Antes || "sin nota", Ahora: a.Despues, Cambio: a.Cambio,
+    "En": dondeFue(a.Flujo, a.Item), Antes: a.Antes || "sin nota", Ahora: a.Despues, Cambio: a.Cambio,
     Motivo: a.Motivo + (a.Avisado ? " (se le avisó por correo)" : ""), "Lo pidió": a.Por, Fecha: fecha(a),
   }));
   const descargarAjustes = () => {
     const cols = ["Alumno", "Correo", "En", "Antes", "Ahora", "Cambio", "Motivo", "Lo pidió", "Fecha"];
     descargar(`ajustes_${id}.csv`, exportarCsv(cols, ajustes.lista.map((a) => [
-      a.Nombre, a.Correo, dondeFue(a), a.Antes, a.Despues, a.Cambio, a.Motivo, a.Por, a.Cuando])));
+      a.Nombre, a.Correo, dondeFue(a.Flujo, a.Item), a.Antes, a.Despues, a.Cambio, a.Motivo, a.Por, a.Cuando])));
   };
   return [
     intro,
@@ -1392,7 +1535,8 @@ function seccionDescargar() {
 
 const SECCIONES = {
   Curso: seccionCurso, Originalidad: seccionOriginalidad, Grupos: seccionGrupos, Correlaciones: seccionCorrelaciones,
-  Alumnos: seccionAlumnos, Pendientes: seccionPendientes, Ajustes: seccionAjustes, Descargar: seccionDescargar,
+  Alumnos: seccionAlumnos, Pendientes: seccionPendientes, Dudas: seccionDudas, Ajustes: seccionAjustes,
+  Descargar: seccionDescargar,
 };
 
 // ---------------------------------------------------------------- pantalla
@@ -1591,7 +1735,11 @@ function dibujar() {
   const visibles = PESTANAS.filter((p) => seVe(p.id));
   const pestanas = el("div", { class: "pestanas", role: "tablist" }, visibles.map((p) => el("button", {
     class: "pestana", role: "tab", type: "button", "aria-selected": String(p.id === estado.pestana),
-    onclick: () => { estado.pestana = p.id; history.replaceState(null, "", `#${p.id}`); dibujar(); },
+    onclick: () => {
+      estado.pestana = p.id;
+      history.replaceState(null, "", p.id === "Dudas" ? hashDudas() : `#${p.id}`);
+      dibujar();
+    },
   }, p.id === "Pendientes" && nPendientes ? `Pendientes (${entero(nPendientes)})` : (p.etiqueta || p.id))));
 
   contenedorPestana = el("div", { role: "tabpanel" });
@@ -1613,7 +1761,8 @@ window.addEventListener("hashchange", () => {
   const [pedida, correo] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (!py || !estado.semestre || !PESTANAS.some((p) => p.id === pedida)) return;
   if (pedida === "Alumnos" && correo) { irAFicha(correo.toLowerCase()); return; }
-  if (pedida === estado.pestana) return;
+  if (pedida === "Dudas") leerHashDudas(correo);
+  else if (pedida === estado.pestana) return;
   cerrarDetalle();
   estado.pestana = pedida;
   dibujar();
@@ -1624,6 +1773,7 @@ async function iniciar() {
   // #Alumnos/<correo> abre directo la ficha de ese alumno (el buscador de Inicio).
   const [pedida, correo] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (PESTANAS.some((p) => p.id === pedida)) estado.pestana = pedida;
+  if (pedida === "Dudas") leerHashDudas(correo);
   const alumnoPedido = pedida === "Alumnos" && correo ? correo.toLowerCase() : null;
   try {
     app.replaceChildren(el("p", { class: "cargando" }, "Cargando…"));
