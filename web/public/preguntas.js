@@ -96,9 +96,11 @@ const idsDe = (datos) => [...new Set(datos.filas.map((f) => numeroDe(datos, f)).
 
 /** Las instancias del archivo, en orden: [{ numero, nombre, tema, fecha, estado?, envio?, cierre?, avisos }]. */
 export function semanasDe(datos) {
+  const conRepetida = new Set(repeticiones(datos).flatMap((r) => r.ids));
   return idsDe(datos).map((n) => {
     const s = leerSemana(datos, n);
-    return { ...s, preguntas: undefined, nombre: nombreDe(s), avisos: avisosDe(s, true) };
+    return { ...s, preguntas: undefined, nombre: nombreDe(s),
+      avisos: [...avisosDe(s, true), ...(conRepetida.has(n) ? ["pregunta repetida"] : [])] };
   });
 }
 
@@ -905,6 +907,59 @@ export function nombresRepetidos(datos) {
   return problemas;
 }
 
+/** El enunciado para comparar: sin tildes, mayúsculas, signos ni espacios de más (preguntas.py, _comparable). */
+const comparable = (texto) => normalizar(texto).replace(/[^\p{L}\p{N}_\s]/gu, " ").split(/\s+/).filter(Boolean)
+  .join(" ");
+
+/** Cada enunciado que está en dos instancias o más: [{ texto, ids }], en el orden de los ids. */
+function repeticiones(datos) {
+  if (!datos?.columnas?.length || !columnaId(datos)) return [];
+  const donde = new Map();
+  for (const n of idsDe(datos)) {
+    const fila = datos.filas.find((f) => numeroDe(datos, f) === n);
+    for (const g of GRUPOS) {
+      for (let i = 1; i <= MAX_PREGUNTAS; i++) {
+        const texto = String(fila[datos.columnas.indexOf(columna(g, i, false))] ?? "").trim();
+        const clave = comparable(texto);
+        if (!clave) continue;
+        if (!donde.has(clave)) donde.set(clave, { texto: texto.split(/\s+/).join(" "), ids: [] });
+        const d = donde.get(clave);
+        if (!d.ids.includes(n)) d.ids.push(n);
+      }
+    }
+  }
+  return [...donde.values()].filter((d) => d.ids.length > 1);
+}
+
+/**
+ * La misma pregunta en dos instancias o más: «Control 2 y Control 5 repiten una
+ * pregunta: «…»». Dentro de una instancia no cuenta. Es un aviso: se guarda
+ * igual. Gemela de preguntas_repetidas (modulos/tests/preguntas.py).
+ */
+export function preguntasRepetidas(datos) {
+  return repeticiones(datos).map(({ texto, ids }) => {
+    const letras = [...texto];
+    const corto = letras.length <= 80 ? texto : `${letras.slice(0, 80).join("").trimEnd()}…`;
+    return `${enLista(ids.map((n) => nombreDe(leerSemana(datos, n))))} repiten una pregunta: «${corto}»`;
+  });
+}
+
+/** Las otras instancias del archivo que tienen ese enunciado («Control 5»), para el aviso de una pregunta. */
+export function otrasConLaPregunta(datos, numero, texto) {
+  const clave = comparable(texto);
+  if (!clave || !datos?.columnas?.length || !columnaId(datos)) return [];
+  return idsDe(datos).filter((n) => n !== numero).map((n) => leerSemana(datos, n))
+    .filter((s) => s.preguntas.some((p) => GRUPOS.some((g) => comparable(p[g].texto) === clave)))
+    .map(nombreDe);
+}
+
+/** «La pregunta 2 ya está en Control 5.» si el enunciado se repite en otra instancia; si no, []. */
+export function avisoPreguntaRepetida(datos, numero, p, i) {
+  const textos = p.igual ? [p.control.texto] : GRUPOS.map((g) => p[g].texto);
+  const otras = [...new Set(textos.flatMap((t) => otrasConLaPregunta(datos, numero, t)))];
+  return otras.length ? [`La pregunta ${i + 1} ya está en ${enLista(otras)}.`] : [];
+}
+
 /** Lo que le pasa a la instancia, en pocas palabras, para la lista y el encabezado. */
 export function estadoInstancia(s, enviados = 0) {
   if (enviados > 0) return { clase: "enviada", texto: `enviada a ${enviados}` };
@@ -1223,7 +1278,9 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     avisoFecha.textContent = sinFecha ? "Falta la fecha: el correo diría «La fecha de entrega es:» y nada más." : "";
     campoFecha?.classList.toggle("falta", sinFecha);
     for (const { nodo, p, i } of avisosPorTarjeta) {
-      nodo.replaceChildren(...avisosDePregunta(p, i).map((a) => el("p", { class: "aviso-campo" }, a)));
+      // La misma pregunta en otra instancia: solo avisa, se guarda igual.
+      nodo.replaceChildren(...[...avisosDePregunta(p, i), ...avisoPreguntaRepetida(datos, actual, p, i)]
+        .map((a) => el("p", { class: "aviso-campo" }, a)));
     }
     avisos.replaceChildren(borrador.preguntas.length ? ""
       : caja("aviso", legado ? "La semana no tiene preguntas: no se puede enviar." : "No tiene preguntas: no se puede enviar."));
@@ -1295,7 +1352,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     const s = { ...borrador, envio: enviarAhora ? isoAhora() : borrador.envio };
     const problemas = problemasAlConfirmar(s, { enviarAhora });
     if (problemas.length) { mensaje.replaceChildren(caja("aviso", problemas.join(" "))); return; }
-    const avisosAntes = avisosDe(s);
+    const avisosAntes = [...avisosDe(s), ...s.preguntas.flatMap((p, i) => avisoPreguntaRepetida(datos, actual, p, i))];
     const sale = enviarAhora ? "sale ahora" : `sale ${textoProgramado(new Date(s.envio))}`;
     // El modo no se fija al confirmar: lo lee la evaluación al correr. Se dice
     // el que tiene ahora el interruptor de la instancia.

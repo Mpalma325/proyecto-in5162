@@ -18,6 +18,7 @@ El id es el `Item` de notas.csv, del log y del panel en los dos formatos.
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -157,7 +158,54 @@ def leer_archivo(ruta: Path | None = None) -> ArchivoPreguntas:
         por_id[i] = fila
     if columna == "Instancia":
         problemas.extend(_nombres_repetidos(por_id))
+    problemas.extend(preguntas_repetidas(por_id, legado=columna == "Semana"))
     return ArchivoPreguntas(columna, por_id, problemas, repetidos)
+
+
+def _comparable(texto: str) -> str:
+    """El enunciado para comparar: sin tildes, mayúsculas, signos ni espacios de más."""
+    # Como normalizar() de web/public/comun.js: NFD y sin los diacríticos combinantes.
+    sin_tildes = re.sub("[̀-ͯ]", "", unicodedata.normalize("NFD", texto or ""))
+    return " ".join(re.sub(r"[^\w\s]", " ", sin_tildes.lower()).split())
+
+
+def _nombre_fila(fila: dict, i: int, legado: bool) -> str:
+    if legado:
+        return f"Semana {i}"
+    return f"{(fila.get('Tipo') or TIPO_POR_DEFECTO).strip()} {_numero(fila.get('Numero', ''), i)}"
+
+
+def preguntas_repetidas(por_id: dict[int, dict], legado: bool = False) -> list[str]:
+    """La misma pregunta en dos instancias o más: «Control 2 y Control 5 repiten una pregunta: «…».».
+
+    Se compara el enunciado de cada pregunta de los dos grupos sin tildes,
+    mayúsculas, signos ni espacios de más. Dentro de una misma instancia no
+    cuenta (Control y Tratamiento suelen recibir lo mismo). Es un aviso: las
+    dos instancias se usan igual. Gemela de preguntasRepetidas (web/public/preguntas.js).
+    """
+    donde: dict[str, list[int]] = {}
+    original: dict[str, str] = {}
+    for i in sorted(por_id):
+        for grupo in ("Control", "Tratamiento"):
+            for n in (1, 2, 3):
+                texto = (por_id[i].get(f"{grupo} P{n}") or "").strip()
+                clave = _comparable(texto)
+                if not clave:
+                    continue
+                original.setdefault(clave, " ".join(texto.split()))
+                ids = donde.setdefault(clave, [])
+                if i not in ids:
+                    ids.append(i)
+    avisos = []
+    for clave, ids in donde.items():
+        if len(ids) < 2:
+            continue
+        nombres = [_nombre_fila(por_id[i], i, legado) for i in ids]
+        lista = nombres[0] if len(nombres) == 1 else f"{', '.join(nombres[:-1])} y {nombres[-1]}"
+        texto = original[clave]
+        corto = texto if len(texto) <= 80 else texto[:80].rstrip() + "…"
+        avisos.append(f"{lista} repiten una pregunta: «{corto}»")
+    return avisos
 
 
 def _nombres_repetidos(por_id: dict[int, dict]) -> list[str]:
