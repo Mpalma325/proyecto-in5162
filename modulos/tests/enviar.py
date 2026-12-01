@@ -15,7 +15,9 @@ from modulos.mail import enviar_correo, texto_html
 from modulos.mail.vista import mostrar_correo
 
 from . import config
-from .preguntas import SemanaInfo, asunto as _asunto, cargar_semana
+from modulos.semestre import configuracion as _configuracion
+
+from .preguntas import SemanaInfo, asunto as _asunto, cargar_semana, nombres_de
 from modulos.progreso import avanzar
 
 SEMILLA_GRUPOS = config.GRUPO_SEED
@@ -49,7 +51,7 @@ def _construir_bloque_preguntas(preguntas: list[str], legado: bool = True) -> st
 
 def _construir_cuerpo(template: str, alumno: dict, info: SemanaInfo, escala=None) -> str:
     nombre_corto = alumno["Nombre"].split()[0] if alumno.get("Nombre") else "estudiante"
-    grupo_info = info.para_grupo(alumno.get("Grupo", "control").strip().lower())
+    grupo_info = info.para_grupo(alumno.get("Grupo"))
     if "{ESCALA}" in template:
         # «4,0 a 7,0», de escala_notas.json; los correos de 2026-2 no lo usan.
         template = template.replace("{ESCALA}", (escala or _leer_escala()).rango())
@@ -66,6 +68,16 @@ def _construir_cuerpo(template: str, alumno: dict, info: SemanaInfo, escala=None
         .replace("{SEMANA}", str(info.numero))
         .replace("{TITULO}", texto_html(info.nombre))
     )
+
+
+def _grupo(alumno: dict, info: SemanaInfo) -> "_configuracion.Grupo":
+    """El grupo con que se le envía: el suyo o, si no tiene uno que exista, el primero."""
+    return _configuracion.grupo_efectivo(alumno.get("Grupo"), info.grupos)
+
+
+def _cuantos(alumnos: list[dict], grupos) -> str:
+    """«Grupo 1: 12 · Grupo 2: 12 · Grupo 3: 11», contando a todos los que tienen grupo."""
+    return " · ".join(f"{g.nombre}: {n}" for g, n in datos.alumnos.cuantos_por_grupo(alumnos, grupos))
 
 
 def _construir_asunto(info: SemanaInfo) -> str:
@@ -122,11 +134,15 @@ def main(semana: int, dry_run: bool = False) -> int:
         alumnos, nuevos = datos.alumnos.con_grupos(SEMILLA_GRUPOS)
         if nuevos:
             print(f"Asignaría grupo a {nuevos} alumno(s) nuevo(s); la simulación no lo guarda.")
+            if not _configuracion.es_legado(info.grupos):
+                print("Quedarían así: " + _cuantos(alumnos, info.grupos))
     elif config.GRUPO_CONTROL_TRATAMIENTO:
         nuevos = datos.alumnos.asignar_grupos_faltantes(SEMILLA_GRUPOS)
+        alumnos = datos.alumnos.leer()
         if nuevos:
             print(f"Asigné grupo a {nuevos} alumno(s) nuevo(s).")
-        alumnos = datos.alumnos.leer()
+            if not _configuracion.es_legado(info.grupos):
+                print("Quedaron así: " + _cuantos(alumnos, info.grupos))
     else:
         alumnos = datos.alumnos.leer()
 
@@ -147,16 +163,23 @@ def main(semana: int, dry_run: bool = False) -> int:
     asunto = _construir_asunto(info)
 
     if dry_run:
-        for grupo in ("control", "tratamiento"):
-            gi = info.para_grupo(grupo)
-            print(f"Preguntas {grupo.upper()}:")
+        # Una vez cada versión, con los grupos que la reciben. En un semestre
+        # de antes, control y tratamiento aunque reciban lo mismo, como siempre.
+        if _configuracion.es_legado(info.grupos):
+            versiones = [([g], info.para_grupo(g.clave)) for g in info.grupos]
+            rotulo = lambda gs: gs[0].clave.upper()  # noqa: E731
+        else:
+            versiones = info.distintas()
+            rotulo = lambda gs: nombres_de(gs, corto=True)  # noqa: E731
+        for gs, gi in versiones:
+            print(f"Preguntas {rotulo(gs)}:")
             for i, p in enumerate(gi.preguntas, 1):
                 print(f"  P{i}: {p[:200]}{'...' if len(p) > 200 else ''}")
-        for grupo in ("control", "tratamiento"):
-            ej = next((a for a in pendientes
-                       if a.get("Grupo", "control").strip().lower() == grupo), None)
+        for gs, _ in versiones:
+            claves = {g.clave for g in gs}
+            ej = next((a for a in pendientes if _grupo(a, info).clave in claves), None)
             if ej:
-                print(f"\nEjemplo {grupo.upper()} — {ej.get('Nombre')} → {ej.get('Correo')}")
+                print(f"\nEjemplo {rotulo(gs)} — {ej.get('Nombre')} → {ej.get('Correo')}")
                 mostrar_correo(ej["Correo"].strip(), asunto, _construir_cuerpo(template, ej, info),
                                html=True, nombre=ej.get("Nombre", ""))
         # Se recorre igual, sin mandar nada, para que la página muestre la barra.
@@ -168,7 +191,8 @@ def main(semana: int, dry_run: bool = False) -> int:
     enviados = fallidos = 0
     for alumno in avanzar(pendientes, "correos"):
         correo = alumno["Correo"].strip()
-        grupo = alumno.get("Grupo", "control").strip().lower()
+        grupo = (alumno.get("Grupo", "control").strip().lower() if _configuracion.es_legado(info.grupos)
+                 else _grupo(alumno, info).nombre)
         try:
             cuerpo = _construir_cuerpo(template, alumno, info)
             message_id = enviar_correo(correo, asunto, cuerpo, html=True)

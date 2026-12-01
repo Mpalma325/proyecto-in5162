@@ -58,6 +58,19 @@ from .agregaciones import (  # noqa: F401  (se reexportan)
 )
 
 
+def _grupo(valor, grupos) -> str:
+    """El Grupo del panel: en un semestre de antes, lo que dice alumnos.csv en
+    minúsculas, como siempre; con la lista de grupos, la clave del grupo
+    (`g3`) aunque el docente haya escrito el nombre. Un valor que no es
+    ningún grupo queda como está, para que se note en Resultados."""
+    texto = (valor or "").strip().lower()
+    from modulos.semestre import configuracion
+    if configuracion.es_legado(grupos):
+        return texto
+    g = configuracion.resolver(valor, grupos)
+    return g.clave if g else texto
+
+
 def panel(semestre_id: str | None = None, flujo: str = TESTS) -> list[dict]:
     """Una fila por (alumno, ítem), con todo lo que se sabe de esa casilla.
 
@@ -68,6 +81,8 @@ def panel(semestre_id: str | None = None, flujo: str = TESTS) -> list[dict]:
     """
     gente = {a["Correo"].strip().lower(): a
              for a in _alumnos.leer(semestre_id) if a.get("Correo", "").strip()}
+    from modulos.semestre import configuracion
+    grupos = configuracion.grupos(semestre_id)
 
     textos = {}
     for fila in _log.como_interacciones(semestre_id):
@@ -98,7 +113,7 @@ def panel(semestre_id: str | None = None, flujo: str = TESTS) -> list[dict]:
         filas.append({
             "Correo": correo,
             "Nombre": alumno.get("Nombre", "") or correo,
-            "Grupo": (alumno.get("Grupo", "") or "").strip().lower(),
+            "Grupo": _grupo(alumno.get("Grupo"), grupos),
             "EnRoster": correo in gente,
             "Item": item,
             "Enviado": enviado,

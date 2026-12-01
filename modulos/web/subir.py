@@ -103,7 +103,10 @@ def _grupos_cambiados(semestre_id: str, token: str, datos: bytes) -> list[str]:
             return []
         raise
     filas = lambda b: list(_csv.lector_bytes(b))  # noqa: E731
-    return _alumnos.grupos_cambiados(filas(nube("alumnos.csv")), filas(datos), filas(notas))
+    # Los grupos, del configuracion.json de la carpeta que se sube.
+    from modulos.semestre import configuracion
+    return _alumnos.grupos_cambiados(filas(nube("alumnos.csv")), filas(datos), filas(notas),
+                                     configuracion.grupos(semestre_id))
 
 
 def _archivos_de(semestre_id: str) -> list:
