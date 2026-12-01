@@ -5,7 +5,7 @@ modulos: siempre
 | Término | Definición |
 |---|---|
 | Alumno | Persona registrada en el CSV de alumnos que recibirá los correos |
-| Instancia | Un control, un test o una evaluación de Tests: de una a tres preguntas, con su fecha de envío y su fecha de cierre |
+| Instancia | Un control, un test o una evaluación de Tests: de una a tres preguntas (o hasta el tope que fije el semestre), con su fecha de envío y su fecha de cierre |
 | Preguntas (CSV de preguntas) | Las instancias del semestre, con sus preguntas y sus pautas |
 | Pauta | Lo que se espera de la respuesta a una pregunta. Solo la ve la IA, que corrige con ella |
 | Rúbrica | Para una pregunta, cinco niveles por criterio que dicen qué distingue una respuesta débil de una buena. El semestre corrige con la pauta o con la rúbrica, nunca con las dos |

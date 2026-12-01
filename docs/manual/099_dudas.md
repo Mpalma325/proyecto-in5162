@@ -7,7 +7,7 @@ Cuando un estudiante contesta el correo de feedback con una duda, la IA le respo
 - «Simular respuestas» muestra a quién respondería, sin llamar a la IA.
 - Sin «Solo simular», «Responder dudas» llama a la IA y manda cada respuesta, después de pedir confirmación.
 
-Con «Todas» marcada, revisa todas las instancias a la vez; al desmarcarla se elige una. La nota nunca cambia, y la IA sabe si una nota se ajustó a mano. Cada estudiante tiene hasta cuatro rondas por instancia.
+Con «Todas» marcada, revisa todas las instancias a la vez; al desmarcarla se elige una. La nota nunca cambia, y la IA sabe si una nota se ajustó a mano. Cada estudiante tiene hasta cuatro rondas por instancia, o las que diga el «Límite de respuestas por conversación» del semestre (Configuración › La IA › Parámetros).
 
 Si el curso usa Tareas, con «Todas» marcada también se responden las dudas sobre el feedback de cada tarea, con la pregunta de esa tarea. Con una instancia elegida, esas quedan sin leer para la vez siguiente.
 

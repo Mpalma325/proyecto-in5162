@@ -2,7 +2,7 @@
 titulo: CSV de preguntas
 modulos: tests
 ---
-Una fila es una instancia (un test, un control, una evaluación), con hasta tres preguntas por grupo. Lo normal es armarla en Configuración › Tests › Preguntas, que escribe estas columnas sola; a mano conviene tocar solo los textos. La vista «Tabla completa» de esa pestaña tiene «Descargar CSV» para bajar el archivo con sus columnas.
+Una fila es una instancia (un test, un control, una evaluación), con hasta tres preguntas por grupo. Un semestre que subió «Preguntas por test» (Configuración › Semestre › Notas y correo) lee también `P4` y las que siguen, hasta ese número. Lo normal es armarla en Configuración › Tests › Preguntas, que escribe estas columnas sola; a mano conviene tocar solo los textos. La vista «Tabla completa» de esa pestaña tiene «Descargar CSV» para bajar el archivo con sus columnas.
 
 | Columna | Descripción | Tipo de dato | Obligatoria |
 |---|---|---|---|
@@ -23,7 +23,7 @@ Un semestre con Control y Tratamiento (2026-2 y anteriores) usa `Control P1` a `
 
 ## Reglas de redacción de las preguntas
 
-- Una instancia por fila, con un id distinto. Cada instancia lleva de una a tres preguntas por grupo, cada una con su pauta.
+- Una instancia por fila, con un id distinto. Cada instancia lleva de una a tres preguntas por grupo, o hasta el tope del semestre, cada una con su pauta.
 - Enunciado claro y autocontenido: que se entienda sin necesidad de ver otras preguntas.
 - Longitud: la plataforma no corta ni limita el enunciado; va completo al correo.
 - Comillas dentro del texto: si el enunciado contiene comillas, escríbalas duplicadas dentro de una celda entre comillas. Por ejemplo: "Explique la frase ""pensar en voz alta""." Excel hace esto automáticamente al exportar.

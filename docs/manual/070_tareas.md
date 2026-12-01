@@ -4,13 +4,14 @@ modulos: tareas
 ---
 El semestre también puede incluir tareas. En Tareas la IA lee el informe de cada grupo y escribe una pregunta distinta para cada integrante, con su pauta. Cada estudiante la recibe por correo y la responde en un plazo de minutos. La IA corrige y el estudiante recibe su comentario con la nota.
 
-Las tareas se configuran en tres pestañas de Configuración:
+Las tareas se configuran en cuatro pestañas de Configuración:
 
 | Pestaña | Para qué sirve |
 |---|---|
 | Entregas | Subir y procesar los informes que entregó cada grupo en cada tarea |
 | Feedback | Ver el registro de cada tarea: las preguntas, las respuestas y las notas |
 | Contexto | Entregar a la IA material del curso, para que escriba las preguntas con ese contexto |
+| Tolerancias | El atraso que se le tolera a un envío programado y el largo mínimo de una entrega |
 
 ## Preparar la tarea
 
@@ -21,6 +22,13 @@ En Configuración › Tareas:
 - **Feedback**: el registro de cada tarea (`feedback_<T>.csv`), con las preguntas, las respuestas y las notas. Se crea al generar las preguntas.
 
 La escala de notas de Tareas (nota mínima y máxima) y la tarea por defecto están en Configuración › La IA › Parámetros, «Escala de las tareas». Es aparte de la escala de Tests.
+
+## Tolerancias
+
+Dos márgenes del semestre, en Configuración › Tareas › Tolerancias. Valen desde el próximo trabajo.
+
+- **Atraso tolerado del envío (minutos)**: un envío programado puede salir algo tarde. Si el atraso no pasa de este número, el plazo para responder se cuenta desde la hora programada; si pasa, desde que salió, y la recolección agendada puede llegar antes de que venza, así que conviene recolectar de nuevo después del plazo. Por defecto, 5; de 0 a 60.
+- **Mínimo de caracteres de una entrega**: se suman las cuatro preguntas del informe. Una entrega más corta cuenta como casi vacía: la revisión de entregas la marca y no se le generan preguntas. Con 0 no se mira el largo. Por defecto, 8.000; de 0 a 100.000.
 
 ## Revisar las entregas
 

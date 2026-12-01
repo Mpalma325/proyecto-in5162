@@ -132,7 +132,7 @@ La nota se guarda **apenas se corrige a cada alumno**, no al final. Si el proces
 
 La nota **no se modifica**. El agente explica la corrección y enseña; recorregir sería otra cosa. Si el alumno insiste en apelar, se le dice que por esa vía no se cambian notas y que lo converse con el equipo docente.
 
-Estos correos se reconocen porque responden al feedback y no a la pregunta original, lo que se sabe por el Message-ID al que contestan. `evaluar` los deja sin leer para que los tome `tutoria`. La conversación se corta a las cuatro vueltas por alumno y semana.
+Estos correos se reconocen porque responden al feedback y no a la pregunta original, lo que se sabe por el Message-ID al que contestan. `evaluar` los deja sin leer para que los tome `tutoria`. La conversación se corta a las cuatro vueltas por alumno y semana, o a las que fije el semestre en `limite_respuestas_tutoria` (`configuracion.json`).
 
 ## Probar un prompt antes de cambiarlo
 

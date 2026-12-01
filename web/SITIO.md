@@ -45,7 +45,7 @@ El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa
 | `analisis` | Resultados › Originalidad y Correlaciones; el gráfico de originalidad de Curso |
 | `experimento` | Resultados › Grupos, el filtro por grupo y la sección de grupos de Parámetros |
 | `criterio` | Configuración › La IA › Probar criterio |
-| `rubricas` | Configuración › Tests › Rúbricas |
+| `rubricas` | Configuración › Tests › Rúbricas y Criterios |
 
 `criterio` y `rubricas` no se prenden a mano: van con la corrección del semestre (`correccion` en `configuracion.json`). Con pauta se ve Probar criterio y no Rúbricas; con rúbrica, al revés, diga lo que diga `MODULOS` (`conCorreccion` en `public/modulos.js`). Módulos activos no tiene casilla para ellos y, al guardar, los deja en la lista como estaban.
 
@@ -203,6 +203,36 @@ La salida de `datos.escala` termina con una línea `@@escala {…}` que la pági
 lee para la confirmación; `sinProgreso` (comun.js) la oculta, igual que las de
 `@@progreso`.
 
+## Las opciones del semestre en configuracion.json
+
+Cinco claves opcionales; sin ellas todo funciona como antes de existir:
+
+| Clave | Por defecto | Rango | Dónde se cambia |
+|---|---|---|---|
+| `preguntas_por_test` | 3 | 1 a 9 | Semestre › Notas y correo |
+| `limite_respuestas_tutoria` | 4 | 1 a 20 | La IA › Parámetros, junto a la tutoría |
+| `tareas_atraso_tolerado` | 5 (minutos) | 0 a 60 | Tareas › Tolerancias |
+| `tareas_minimo_caracteres` | 8000 | 0 a 100000 | Tareas › Tolerancias |
+| `correo_partes` | todas, con su rótulo | `{parte: {mostrar, rotulo}}` | Semestre › Notas y correo |
+
+`modulos/semestre/configuracion.py` las lee (`OPCIONES`, `opciones_de`,
+`correo_partes`) y `public/configuracion.js` es su gemela (`opcionesDe`,
+`conOpcion`, `partesParaGuardar`): un valor que no se entiende rige con el de
+defecto y se avisa con el mismo texto en los dos lados. El Worker rechaza al
+guardar un `configuracion.json` con una de estas claves mal escrita o fuera de rango
+(`src/configuracion.ts`, `problemasOpciones`). La página no escribe una clave
+igual a su valor por defecto, y las secciones que escriben el archivo en una
+misma pestaña comparten el objeto leído (`confDelSemestre` en `datos.js`) para
+no pisarse.
+
+`preguntas_por_test` no baja de la pregunta más alta que ya usa alguna
+instancia (`maxPreguntasUsadas`). `correo_partes` vale solo para las
+correcciones en JSON; las de 2026-2, en HTML, salen como siempre. La vista
+previa arma el bloque con `armarHtml` y una corrección inventada
+(`correccionDeEjemplo` en `public/correccion.js`). `scripts/probar-opciones.mjs`
+compara cada gemela con Python, y `pruebas/configurabilidad.py` prueba que sin
+la clave todo queda como antes y que con otro valor cambia.
+
 Resultados, el ajuste de notas, Tests › Revisar y Probar criterio leen
 `escala_notas.json`: los ejes, los tramos de los histogramas y la validación de
 una nota salen de la escala. `public/escala.js` y `public/correccion.js` son
@@ -220,6 +250,18 @@ validación) y `scripts/probar-rubricas.mjs` las compara. Generar y Probar piden
 `tests.rubrica` y `tests.probar_rubrica`; la tabla de la prueba sale del último
 `probar_rubrica_<instancia>_*.csv`. Los criterios son los del semestre o, sin
 ellos, la copia que `npm run preparar` deja en `public/py/criterios.json`.
+
+Configuración › Tests › Criterios (`public/criterios-rubrica.js`) edita
+`tests_semanales/criterios.json` del semestre; sin ese archivo muestra los de
+la plataforma, y el primer Guardar los deja como propios. Guarda con el etag
+leído (`if-match`, o `if-none-match: *` si no existía) y con detalle para el
+Historial. `validarCriterios`, `idNuevo`, `textoCambiosCriterios` y
+`rubricasQueCambian` están en `public/rubrica.js`, gemelas de
+`validar_criterios` y `huella_criterios`. «Ver qué cambia» pide la lista de
+archivos de nuevo, lee cada `rubricas/<instancia>.json` y compara la huella de
+los criterios de antes y de después: cuáles quedan desactualizadas y cuáles
+vuelven a quedar al día. El nombre y `en_nota` no entran en la huella;
+`en_nota` no se edita en pantalla y se guarda como estaba.
 
 Guardar desde el editor deja la rúbrica «editada», que cuenta como aprobada.
 «Escribir a mano» abre el editor en blanco, con los criterios de ahora, y

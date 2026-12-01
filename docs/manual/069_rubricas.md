@@ -20,6 +20,16 @@ Cada criterio tiene cinco niveles. Los que trae la plataforma:
 - **Solidez del argumento**: si el paso de la causa a la conclusión está justificado.
 - **Originalidad**: si la elaboración es propia. Se evalúa, pero no va a la nota.
 
+## Cambiar los criterios
+
+Cada semestre puede tener los suyos, en Configuración › Tests › Criterios, la pestaña que está junto a Rúbricas. Mientras no se guarde nada ahí, el semestre usa los de la plataforma; el primer «Guardar» los deja como propios del semestre, en `tests_semanales/criterios.json`. «Partir de los de la plataforma» vuelve a poner en pantalla los de la plataforma, sin guardar.
+
+En cada criterio se edita el nombre, «Qué evalúa» y los cinco niveles, del 1 (el más bajo) al 5. La casilla «Solo se evalúa en las preguntas que cumplen una condición» abre «Cuándo aplica», que la IA usa para marcar el criterio como que no aplica en las demás preguntas. La «Guía para la IA» es opcional y lleva una indicación por línea. Las flechas cambian el orden; «Quitar» lo saca al guardar. «+ Agregar criterio» suma uno nuevo, que va a la nota como los demás; su id sale del nombre al guardar y después no cambia, porque las rúbricas guardadas lo usan. Arriba se elige además el «Largo esperado de una respuesta»: de tres a cinco líneas, un párrafo o de dos a cuatro párrafos.
+
+El criterio de originalidad lleva la marca «no suma a la nota». Esa marca no se cambia en esta pestaña, que la guarda como estaba. Es también el que da la originalidad del correo: si lo quita, el correo de una corrección con rúbrica deja de traerla, y la plataforma lo advierte antes.
+
+Cambiar qué evalúa un criterio, sus niveles, su condición, su guía, el orden o el largo esperado deja desactualizadas las rúbricas generadas antes. Cambiar solo el nombre, no. «Ver qué cambia» lo dice antes de guardar: qué criterios cambian y qué rúbricas guardadas quedan desactualizadas, por instancia y pregunta. Si alguna queda así, «Guardar» pide confirmar. Las correcciones ya hechas no cambian; las rúbricas desactualizadas se generan de nuevo en Rúbricas, y mientras tanto esas instancias no se corrigen.
+
 ## Generar, revisar y aprobar
 
 La tabla muestra cada pregunta de la instancia con su estado: «sin rúbrica», «propuesta», «aprobada» o «editada». Si la pregunta, la pauta o los criterios cambiaron desde que se generó, aparece además «desactualizada» y qué cambió.

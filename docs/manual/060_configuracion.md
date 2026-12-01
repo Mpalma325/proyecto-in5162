@@ -29,12 +29,12 @@ La pantalla tiene dos zonas:
 
 | Bloque | Pestañas | Para qué sirve |
 |---|---|---|
-| Tests | Alumnos · Preguntas · Corrección · Rúbricas | Quiénes reciben las preguntas, cuáles son y cómo se corrigen |
-| Tareas | Entregas · Feedback · Contexto | Configuración de las tareas y de su evaluación |
+| Tests | Alumnos · Preguntas · Corrección · Rúbricas · Criterios | Quiénes reciben las preguntas, cuáles son y cómo se corrigen |
+| Tareas | Entregas · Feedback · Contexto · Tolerancias | Configuración de las tareas y de su evaluación |
 | La IA | Prompts · Probar criterio · Parámetros | Instrucciones y ajustes de la IA, y los textos de los correos |
-| Semestre | Notas y correo | La escala de notas de Tests y lo que muestra el correo de corrección |
+| Semestre | Notas y correo | La escala de notas de Tests, cuántas preguntas lleva cada instancia y lo que muestra el correo de corrección |
 | Registro | Historial | Registro de los cambios hechos a los archivos |
 
-Solo se ven los bloques y las pestañas de las partes que usa el curso. Sin Tests, el primer bloque se llama Semestre y tiene solo Alumnos. Rúbricas y Probar criterio dependen de cómo corrige el semestre (Tests › Corrección): con rúbrica se ve Rúbricas, y con pauta, Probar criterio.
+Solo se ven los bloques y las pestañas de las partes que usa el curso. Sin Tests, el primer bloque se llama Semestre y tiene solo Alumnos. Rúbricas, Criterios y Probar criterio dependen de cómo corrige el semestre (Tests › Corrección): con rúbrica se ven Rúbricas y Criterios, y con pauta, Probar criterio.
 
 La pestaña activa aparece resaltada con una línea azul arriba.

@@ -8,13 +8,13 @@ modulos: tests
 Sí, todos reciben las preguntas de la instancia. Si el curso usa grupos, cada grupo puede tener su versión; el que no la tiene recibe la del primer grupo. Compárelas en la tarjeta de la instancia, en Tests › «1 · Enviar preguntas».
 
 **¿Puedo cambiar el número de preguntas por estudiante?**
-Por estudiante, no. Cada instancia tiene de una a tres preguntas, y todos los estudiantes de un grupo reciben las mismas.
+Por estudiante, no. Cada instancia tiene de una a tres preguntas, y todos los estudiantes de un grupo reciben las mismas. Para permitir más en todas las instancias del semestre, hasta nueve, suba «Preguntas por test» en Configuración › Semestre › Notas y correo.
 
 **¿Se pueden repetir preguntas entre instancias?**
 Sí. El editor de Preguntas marca la pregunta que ya está en otra instancia, sin impedir guardar, y también avisa cuando dos instancias tienen el mismo tipo y número, por ejemplo dos «Control 2». El buscador del editor encuentra un texto en todas las instancias.
 
 **¿Cuántas preguntas necesito cargar?**
-Una instancia por cada control o test que vaya a enviar, con una a tres preguntas cada una. Puede agregar instancias durante el semestre.
+Una instancia por cada control o test que vaya a enviar, con una a tres preguntas cada una (o hasta el tope del semestre). Puede agregar instancias durante el semestre.
 
 **¿Puedo incluir imágenes, tablas o fórmulas en las preguntas?**
 Las preguntas admiten solo texto. Escriba las fórmulas en texto plano.
@@ -87,10 +87,10 @@ Son respuestas que llegaron y todavía no tienen nota. Aparecen en «Requiere at
 Sí. Antes de que salga el feedback, con «Editar» en Tests › Revisar; después, con «Ajustar nota a mano» en la ficha del estudiante. Se explica en «Ajustar una nota de Tests».
 
 **¿Puedo cambiar los criterios de evaluación?**
-Sí: la pauta de cada pregunta, en Preguntas; la rúbrica, si el semestre corrige con rúbrica, en Configuración › Tests › Rúbricas; y las instrucciones de corrección, en Configuración › La IA › Prompts. Pruébelos antes con respuestas ya corregidas.
+Sí: la pauta de cada pregunta, en Preguntas; si el semestre corrige con rúbrica, la rúbrica de cada pregunta en Configuración › Tests › Rúbricas y los criterios con que se generan en Configuración › Tests › Criterios; y las instrucciones de corrección, en Configuración › La IA › Prompts. Pruébelos antes con respuestas ya corregidas.
 
 **¿Los estudiantes reciben retroalimentación?**
-Sí. Qué números muestra el correo de corrección se elige por semestre, como se explica en «Escala de notas y correo de corrección».
+Sí. Qué números y qué partes muestra el correo de corrección se elige por semestre, como se explica en «Escala de notas y correo de corrección».
 
 **Un estudiante reclama por su nota, ¿qué hago?**
 Revise su respuesta y la evaluación en su ficha, en Resultados › Alumnos. Si corresponde, ajuste la nota y avísele.

@@ -206,8 +206,11 @@ Reglas que no hay que romper al tocarlo:
 - **La nota no se modifica nunca.** El prompt lo prohíbe explícitamente y el
   flujo no llama a `notas.registrar_nota`. Si alguna vez se quisiera permitir
   recorregir, es otra funcionalidad y merece su propio comando.
-- Se corta a `MAX_RONDAS` vueltas por alumno y semana, para que una duda no se
-  convierta en una negociación indefinida.
+- Se corta a `MAX_RONDAS` (4) vueltas por alumno y semana, para que una duda no
+  se convierta en una negociación indefinida. Cada semestre lo cambia con
+  `limite_respuestas_tutoria` en `configuracion.json` (de 1 a 20), que la
+  página llama «Límite de respuestas por conversación»; vale también para
+  Tareas.
 - Lo que no responde queda sin leer y en el log como `espera`, con el motivo:
   el sitio lo muestra en Resultados › Dudas como «espera a una persona». Ese
   evento no lleva `Ronda` ni entra al historial del modelo.

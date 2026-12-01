@@ -6,7 +6,7 @@ La plataforma toma dos archivos CSV, uno con estudiantes y otro con preguntas, y
 
 Entender este proceso le ayudará a saber qué parte depende de usted, cuál depende de la plataforma y cuál de la inteligencia artificial.
 
-Los tests se organizan por instancias: un control, un test, una evaluación. Cada instancia tiene de una a tres preguntas, cada pregunta con su pauta, y una fecha de envío y otra de cierre. Todos los estudiantes reciben las mismas preguntas, salvo que el curso use grupos con versiones distintas.
+Los tests se organizan por instancias: un control, un test, una evaluación. Cada instancia tiene de una a tres preguntas (el semestre puede subir el tope hasta nueve), cada pregunta con su pauta, y una fecha de envío y otra de cierre. Todos los estudiantes reciben las mismas preguntas, salvo que el curso use grupos con versiones distintas.
 
 ```
 Entradas (usted las prepara):
