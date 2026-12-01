@@ -718,11 +718,42 @@ def _json(datos: dict) -> bytes:
     return (json.dumps(datos, ensure_ascii=False) + "\n").encode("utf-8")
 
 
-def preguntar(preg, env, escribir, de_nuevo: bool = False) -> Perfil:
-    """Las respuestas del .env o, si faltan (o con `de_nuevo`), el cuestionario."""
+def revisar_textos(textos: dict) -> tuple[dict, list[dict]]:
+    """Todo el cuestionario respondido de una vez, como lo manda una página:
+    {clave: texto} de las preguntas que la persona tocó. Las que no tocó toman
+    su valor por defecto, como con Enter.
+
+    Devuelve (respuestas normalizadas de las que sirvieron, una fila por
+    pregunta que aplica: su ficha, el texto recibido y el error o None). Las
+    respuestas están completas si ninguna fila tiene error: con ellas se arma
+    el Perfil, igual que en la terminal."""
+    respuestas: dict = {}
+    filas = []
+    for p in PREGUNTAS:
+        if not aplica(p, respuestas):
+            continue
+        texto = textos.get(p.clave)
+        if isinstance(texto, (list, tuple)):
+            texto = ",".join(map(str, texto))
+        texto = "" if texto is None else str(texto)
+        fila = {**ficha(p, respuestas), "texto_recibido": texto}
+        valor, error = validar(p, texto, respuestas)
+        if error is None:
+            respuestas[p.clave] = valor
+            fila["valor"] = al_env(valor)
+        fila["error"] = error
+        filas.append(fila)
+    return respuestas, filas
+
+
+def preguntar(preg, env, escribir, de_nuevo: bool = False,
+              como_cambiar: str = "python instalar.py cuestionario") -> Perfil:
+    """Las respuestas del .env o, si faltan (o con `de_nuevo`), el cuestionario.
+    `como_cambiar` es el comando que se nombra para responder de nuevo (el
+    enlace de instalación no nombra ninguno: se cambian en la página)."""
     guardado = Perfil.desde_env(env)
     if guardado and not de_nuevo:
-        escribir("  Ya respondido (para cambiarlo: python instalar.py cuestionario):")
+        escribir(f"  Ya respondido (para cambiarlo: {como_cambiar}):" if como_cambiar else "  Sus respuestas:")
         for linea in guardado.resumen():
             escribir(f"    {linea}")
         return guardado

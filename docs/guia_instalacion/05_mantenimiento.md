@@ -1,6 +1,6 @@
 # 5. Mantenimiento
 
-Todo lo de esta página, salvo la última sección, se hace en Cloud Shell, desde la carpeta del sistema. El instalador tiene seis comandos:
+Si instaló con el enlace, lea primero la sección 5.10: el enlace no deja la carpeta del sistema en Cloud Shell. Todo lo demás de esta página, salvo la sección 5.8, se hace en Cloud Shell, desde la carpeta del sistema. El instalador tiene seis comandos:
 
 ```
 python3 instalar.py                  # instala, o completa lo que falte
@@ -84,7 +84,7 @@ La opción 1 también permite cambiar el correo del curso por otro. Hágalo solo
 python3 instalar.py estado
 ```
 
-Solo consulta. Muestra una línea por cada pieza: `✓` si está, `✗` si falta y `?` si no se pudo saber (Cloudflare no respondió). La lista completa de una instalación sana está en la página 3, sección 3.7. Si algo aparece con `✗`, `python3 instalar.py` lo crea sin tocar lo que ya existe.
+Solo consulta. Muestra una línea por cada pieza: `✓` si está, `✗` si falta y `?` si no se pudo saber (Cloudflare no respondió). La lista completa de una instalación sana está en la página 7, sección 7.7. Si algo aparece con `✗`, `python3 instalar.py` lo crea sin tocar lo que ya existe.
 
 Úselo cuando el sitio no responde o un trabajo queda sin avanzar: la línea `motor responde` dice si el motor está en pie. Esa línea y la de `plantilla de semestre en el sitio` muestran el código HTTP de la respuesta: `HTTP 200` si está bien y, si no, el código y el comienzo del texto que devolvió el servidor. La página 6, «El motor no responde», dice qué hacer con cada caso.
 
@@ -157,7 +157,7 @@ El archivo `.env` de la carpeta del sistema guarda todas las respuestas del inst
 
 Si la carpeta se perdió, los datos del curso no se pierden: están en Cloudflare. Para recuperar la instalación:
 
-1. Abra Cloud Shell y descargue de nuevo el sistema (página 3, sección 3.1).
+1. Abra Cloud Shell y descargue de nuevo el sistema (página 7, sección 7.1).
 2. Corra `python3 instalar.py`. Las claves anteriores no se pueden volver a ver, así que cree otras cuando el instalador las pida, con los enlaces que muestra: contraseña de aplicación (página 2, sección 2.1), clave de OpenAI (2.2) y token de Cloudflare (2.3).
 3. Responda el resto con los mismos datos de la instalación original: el mismo código de curso y, cuando pregunte el proyecto de Google Cloud, el id del proyecto original. Si era `abc123-cursos`, basta con Enter; si el instalador le había agregado cuatro caracteres al final, escríbalo completo (está en `console.cloud.google.com`, en el selector de proyectos). La cuenta de Cloudflare la encuentra el token.
 4. El instalador encuentra el sitio, la base, el almacenamiento, el motor y Access que ya existen y no los duplica. Genera de nuevo los tokens internos entre el sitio y el motor, y publica los dos con ellos.
@@ -186,3 +186,33 @@ No toca la cuenta de facturación, el equipo de Zero Trust (que pueden usar otro
 Si algo no se pudo borrar, el comando lo dice. Córralo de nuevo: lo que ya no existe se salta.
 
 Para ver qué existe del curso sin borrar nada, use `python3 instalar.py estado` (sección 5.4).
+
+<!-- enlace: final -->
+## 5.10 Si instaló con el enlace
+
+El enlace no deja la carpeta del sistema ni su archivo `.env`: lo que el instalador fue anotando vivió en la memoria del servicio y se borró al terminar. Lo instalado no depende de eso, porque todo quedó en Cloudflare y en Google Cloud. Las claves que usa el motor siguen en Secret Manager; el token de Cloudflare no quedó guardado en ninguna parte. Para el mantenimiento hay dos caminos.
+
+### Con el enlace: cambiar una clave, cambiar quién entra o traer la versión nueva
+
+Abra el enlace e instale de nuevo con los mismos datos:
+
+1. El mismo código de curso.
+2. En el paso Google Cloud, el id del proyecto que mostró el resumen final. Si era `abc123-cursos`, puede dejarlo en blanco.
+3. Las tres claves. La que quiere cambiar, nueva; las otras, las mismas si las guardó o nuevas si no (página 2: secciones 2.1, 2.2 y 2.3). Después borre las que ya no use: la contraseña de aplicación en `myaccount.google.com/apppasswords` y la clave en `platform.openai.com/api-keys`.
+4. En «Quién puede entrar al sitio», la lista completa como debe quedar.
+
+La instalación encuentra lo que ya existe y no lo duplica. Guarda en Secret Manager las claves que cambiaron, deja la lista nueva en Access y publica el sitio y el motor con la versión que trae el enlace. Los datos del curso (alumnos, preguntas, notas) no se tocan.
+
+Las respuestas del cuestionario no cambian lo que ya está configurado: los parámetros del sitio y los archivos de la plantilla que ya existen quedan como están. Para cambiarlos, use Configuración en el sitio (página 4) o el comando `cuestionario` desde la terminal (sección 5.6).
+
+**No verificado.** Instalar de nuevo sobre un curso que ya existe se probó con la nube de prueba del enlace. Con los servicios reales lo respalda el mismo diseño que recupera una carpeta perdida (sección 5.7), sin una prueba propia.
+
+### Desde la terminal: revisar el estado, responder el cuestionario o desmontar
+
+Los comandos `estado`, `cuestionario` y `desmontar` corren en Cloud Shell y necesitan el `.env`. La primera vez:
+
+1. Abra Cloud Shell con la cuenta dueña del proyecto (su cuenta `@uchile.cl`) y descargue el sistema (página 7, sección 7.1).
+2. Corra `python3 instalar.py` con los mismos datos de la instalación, como en la sección 5.7. Cuando pregunte el id del proyecto, escriba el que mostró el resumen final del enlace. El instalador encuentra lo que existe, arma el `.env` de esa carpeta y vuelve a publicar el sitio y el motor.
+3. Desde ahí sirven todos los comandos de esta página, en esa carpeta.
+
+**No verificado.** Que la Universidad de Chile tenga Cloud Shell habilitado para las cuentas `@uchile.cl`. Si no abre, quien mantiene el sistema puede correr esos comandos por usted.

@@ -56,6 +56,18 @@ class Contexto:
     esperar: object = time.sleep
     # Lo que se fue sabiendo en esta corrida (no siempre va al .env).
     datos: dict = field(default_factory=dict)
+    # Lo que cambia cuando corre desde el enlace de instalación (instalador/enlace/):
+    # `enlace` cambia lo que se dice de la terminal y del .env; `cuenta_google` es
+    # la cuenta del permiso de una hora con que entró la persona (gcloud no tiene
+    # sesión propia), y `entregar(nombre, contenido)` le pasa un archivo a la
+    # página en vez de escribirlo al lado del .env.
+    enlace: bool = False
+    cuenta_google: str = ""
+    entregar: object = None
+
+
+# La clave de «¿Sigo de todos modos?» para el enlace de instalación.
+SEGUIR = "seguir_sin_comprobar"
 
 
 # ---------------------------------------------------------------- preguntas
@@ -79,7 +91,7 @@ def _valor(ctx: Contexto, clave: str, texto: str, *, secreto: bool = False, defe
         texto += " (Enter para dejarla igual)" if secreto else ""
         defecto = actual
     while True:
-        v = ctx.preg.pedir(texto, defecto=defecto, secreto=secreto)
+        v = ctx.preg.pedir(texto, defecto=defecto, secreto=secreto, clave=clave)
         v = normalizar(v) if normalizar else v.strip()
         error = revisar(v) if revisar else None
         if not error:
@@ -105,7 +117,7 @@ def _comprobar(ctx: Contexto, que: str, preguntar, probar) -> tuple:
             ctx.escribir(f"  ✓ {mensaje}")
             return valores
         ctx.escribir(f"  ✗ {mensaje}")
-        if ok is None and ctx.preg.si_no("No pude comprobarlo. ¿Sigo de todos modos?"):
+        if ok is None and ctx.preg.si_no("No pude comprobarlo. ¿Sigo de todos modos?", clave=SEGUIR):
             return valores
         de_nuevo = True
 
@@ -123,7 +135,8 @@ def preguntar_curso(ctx: Contexto) -> None:
 
 def preguntar_cuestionario(ctx: Contexto, de_nuevo: bool = False) -> cuestionario.Perfil:
     paso("Qué quiere hacer con la plataforma", ctx.escribir)
-    return cuestionario.preguntar(ctx.preg, ctx.env, ctx.escribir, de_nuevo=de_nuevo)
+    return cuestionario.preguntar(ctx.preg, ctx.env, ctx.escribir, de_nuevo=de_nuevo,
+                                  como_cambiar="" if ctx.enlace else "python instalar.py cuestionario")
 
 
 def preguntar_correo(ctx: Contexto, de_nuevo: bool = False) -> None:
@@ -199,7 +212,7 @@ def preguntar_cloudflare(ctx: Contexto, de_nuevo: bool = False) -> None:
             ctx.escribir(f"  ✓ {mensaje}")
             return
         ctx.escribir(f"  ✗ {mensaje}")
-        if ok is None and ctx.preg.si_no("No pude comprobarlo. ¿Sigo de todos modos?"):
+        if ok is None and ctx.preg.si_no("No pude comprobarlo. ¿Sigo de todos modos?", clave=SEGUIR):
             return
         otra_vez = True
         enlace = bool(detalle["faltan"])  # un token nuevo desde el enlace trae los cinco
@@ -219,7 +232,9 @@ def elegir_cuenta_cf(ctx: Contexto, token: str, de_nuevo: bool = False) -> str:
         for i, c in enumerate(cuentas, 1):
             ctx.escribir(f"    {i}. {c['name']} ({c['id']})")
         while True:
-            r = ctx.preg.pedir("¿Cuál es la del curso? (el número)").strip()
+            r = ctx.preg.pedir("¿Cuál es la del curso? (el número)", clave="CLOUDFLARE_CUENTA",
+                               opciones=[(str(i), f"{c['name']} ({c['id']})")
+                                         for i, c in enumerate(cuentas, 1)]).strip()
             if r.isdigit() and 1 <= int(r) <= len(cuentas):
                 elegida = cuentas[int(r) - 1]
                 break
@@ -247,17 +262,20 @@ def activar_en_cloudflare(ctx: Contexto, token: str, cuenta: str, detalle: dict)
             ctx.escribir(f"  ✗ No pude activar Zero Trust desde aquí ({motivo}).")
             ctx.escribir(f"    Actívelo en {validar.enlace_zero_trust(cuenta)}: elija un nombre de equipo")
             ctx.escribir("    y el plan Free. Cloudflare puede pedir una tarjeta aunque no cobre.")
-            ctx.preg.esperar("Presione Enter cuando esté activado")
+            ctx.preg.esperar("Presione Enter cuando esté activado", clave="ZERO_TRUST")
     if detalle["r2"] is False:
         ctx.escribir("  Falta activar R2, donde quedan los archivos de cada semestre. Actívelo")
         ctx.escribir(f"  con el plan gratuito en {validar.enlace_r2(cuenta)}")
         ctx.escribir("  Cloudflare puede pedir una tarjeta aunque no cobre. No cree ningún bucket.")
-        ctx.preg.esperar("Presione Enter cuando esté activado")
+        ctx.preg.esperar("Presione Enter cuando esté activado", clave="R2")
 
 
 def preguntar_google(ctx: Contexto) -> None:
     paso("Google Cloud (el motor)", ctx.escribir)
-    if not ctx.ej.simular:
+    if ctx.cuenta_google:
+        # Desde el enlace gcloud no tiene sesión: usa el permiso de una hora de la página.
+        ctx.escribir(f"  ✓ Google Cloud con el permiso de {ctx.cuenta_google}")
+    elif not ctx.ej.simular:
         ok, mensaje = validar.probar_gcloud_sesion(ctx.ej)
         if not ok:
             raise Falla(mensaje)
@@ -276,8 +294,11 @@ def preguntar_google(ctx: Contexto) -> None:
                          "https://console.cloud.google.com/billing/budgets")
     if validar.error_region(ctx.env.get("GCP_REGION") or ""):
         ctx.env.set("GCP_REGION", DEFECTO_REGION)
-    ctx.escribir(f"  Región: {ctx.env.get('GCP_REGION')} (entra en la capa gratuita; para usar otra, "
-                 "cambie GCP_REGION en el .env antes de instalar)")
+    if ctx.enlace:
+        ctx.escribir(f"  Región: {ctx.env.get('GCP_REGION')} (entra en la capa gratuita)")
+    else:
+        ctx.escribir(f"  Región: {ctx.env.get('GCP_REGION')} (entra en la capa gratuita; para usar otra, "
+                     "cambie GCP_REGION en el .env antes de instalar)")
 
 
 def elegir_proyecto(ctx: Contexto) -> str:
@@ -289,12 +310,16 @@ def elegir_proyecto(ctx: Contexto) -> str:
         ctx.escribir(f"  Id del proyecto de Google Cloud: {proyecto}")
     else:
         proyecto = ""
-        ctx.escribir("  El motor va en un proyecto de Google Cloud solo para este curso. Si ya")
-        ctx.escribir("  creó uno, escriba su id; si no, presione Enter y lo creo.")
+        if ctx.enlace:
+            ctx.escribir("  El motor va en un proyecto de Google Cloud solo para este curso.")
+        else:
+            ctx.escribir("  El motor va en un proyecto de Google Cloud solo para este curso. Si ya")
+            ctx.escribir("  creó uno, escriba su id; si no, presione Enter y lo creo.")
     sugerido = f"{c}-cursos"
     while True:
         if not proyecto:
-            proyecto = ctx.preg.pedir("Id del proyecto de Google Cloud", defecto=sugerido).strip().lower()
+            proyecto = ctx.preg.pedir("Id del proyecto de Google Cloud", defecto=sugerido,
+                                      clave="GCP_PROYECTO").strip().lower()
             error = validar.error_proyecto(proyecto)
             if error:
                 ctx.escribir(f"  ✗ {error}")
@@ -324,7 +349,8 @@ def activar_facturacion(ctx: Contexto, proyecto: str) -> None:
             # Que gcloud falle no quiere decir que no haya cuentas: no se manda a crear otra.
             ctx.escribir(f"  ✗ No pude listar las cuentas de facturación ({error or 'sin detalle'}).")
             ctx.escribir("    Su id está en console.cloud.google.com/billing (tiene la forma XXXXXX-XXXXXX-XXXXXX).")
-            r = ctx.preg.pedir("Id de la cuenta de facturación (Enter para volver a intentar)").strip().upper()
+            r = ctx.preg.pedir("Id de la cuenta de facturación (Enter para volver a intentar)",
+                               clave="GCP_FACTURACION").strip().upper()
             if not r:
                 continue
             if not gcp.ID_FACTURACION.match(r):
@@ -335,7 +361,7 @@ def activar_facturacion(ctx: Contexto, proyecto: str) -> None:
             ctx.escribir("  Google Cloud pide una cuenta de facturación con tarjeta, aunque el uso de un")
             ctx.escribir("  curso quede dentro de la capa gratuita. Créela con la cuenta del curso en")
             ctx.escribir(f"  {gcp.ENLACE_CREAR_FACTURACION}")
-            ctx.preg.esperar("Presione Enter cuando esté creada")
+            ctx.preg.esperar("Presione Enter cuando esté creada", clave="GCP_FACTURACION")
             continue
         if len(cuentas) == 1:
             cuenta, nombre = cuentas[0]
@@ -343,7 +369,9 @@ def activar_facturacion(ctx: Contexto, proyecto: str) -> None:
             ctx.escribir("  Hay varias cuentas de facturación:")
             for i, (cid, cnombre) in enumerate(cuentas, 1):
                 ctx.escribir(f"    {i}. {cnombre} ({cid})")
-            r = ctx.preg.pedir("¿Con cuál se paga este curso? (el número)").strip()
+            r = ctx.preg.pedir("¿Con cuál se paga este curso? (el número)", clave="GCP_FACTURACION",
+                               opciones=[(str(i), f"{cnombre} ({cid})")
+                                         for i, (cid, cnombre) in enumerate(cuentas, 1)]).strip()
             if not (r.isdigit() and 1 <= int(r) <= len(cuentas)):
                 ctx.escribir(f"  ✗ Un número del 1 al {len(cuentas)}.")
                 continue
@@ -358,7 +386,7 @@ def activar_facturacion(ctx: Contexto, proyecto: str) -> None:
             return
         ctx.escribir(f"  ✗ No pude vincular la facturación ({motivo or 'sin detalle'}). Vincúlela en")
         ctx.escribir(f"    https://console.cloud.google.com/billing/linkedaccount?project={proyecto}")
-        ctx.preg.esperar("Presione Enter cuando esté vinculada")
+        ctx.preg.esperar("Presione Enter cuando esté vinculada", clave="GCP_FACTURACION")
     ctx.escribir(f"  ✓ {proyecto} tiene la facturación activada")
 
 
@@ -380,7 +408,8 @@ def pedir_equipo_nuevo(ctx: Contexto) -> list[str]:
         ctx.escribir(f"  Hoy entran: {actual.replace(',', ', ')}")
     ctx.escribir("  La lista nueva reemplaza a la actual: quien no esté en ella deja de entrar.")
     while True:
-        texto = ctx.preg.pedir("Correos del equipo docente, separados por coma", defecto=actual)
+        texto = ctx.preg.pedir("Correos del equipo docente, separados por coma", defecto=actual,
+                               clave="ACCESO_CORREOS")
         correos, error = validar.lista_correos(texto)
         if not error:
             return correos
@@ -492,7 +521,8 @@ def preparar_cloudflare(ctx: Contexto, cf: Cloudflare) -> None:
             ctx.escribir(f"  de la dirección del sitio: https://{c}.<subdominio>.workers.dev")
     while not sub:
         pedido = ctx.preg.pedir("Subdominio (minúsculas, números y guiones)",
-                                defecto=f"{c}-cursos-{secrets.token_hex(2)}").strip().lower()
+                                defecto=f"{c}-cursos-{secrets.token_hex(2)}",
+                                clave="CLOUDFLARE_SUBDOMINIO").strip().lower()
         if not validar.SUBDOMINIO.match(pedido):
             ctx.escribir("  ✗ Solo minúsculas, números y guiones.")
             continue
@@ -641,7 +671,8 @@ def subir_plantilla(ctx: Contexto, perfil: cuestionario.Perfil | None = None,
 
 def instalar(ctx: Contexto, args) -> int:
     ctx.escribir("Instalación del sistema de tests y tareas para un curso nuevo.")
-    ctx.escribir("Si algo falla, corríjalo y corra de nuevo: retoma donde quedó.")
+    ctx.escribir("Si algo falla, corríjalo y " + ("use «Retomar»: sigue donde quedó." if ctx.enlace
+                                                 else "corra de nuevo: retoma donde quedó."))
     revisar_programas(ctx)
     preguntar_curso(ctx)
     perfil = preguntar_cuestionario(ctx)
@@ -683,13 +714,21 @@ def guardar_manual(ctx: Contexto, perfil: cuestionario.Perfil) -> None:
     """El manual del profesor con lo que eligió (modulos/manual.py), en HTML,
     al lado del .env. El mismo, al día con los módulos, está en <sitio>/ayuda."""
     curso = ctx.env.get("CURSO")
-    destino = ctx.env.ruta.parent / f"manual_{(curso or 'curso').lower()}.html"
+    nombre = f"manual_{(curso or 'curso').lower()}.html"
     web = ctx.env.get("WEB_URL")
+    tambien = f" (también en {web.rstrip('/')}/ayuda)" if web else ""
     if ctx.ej.simular:
-        ctx.escribir(f"Manual:  [simular] no escribo {destino.name}")
+        ctx.escribir(f"Manual:  [simular] no escribo {nombre}")
         return
-    destino.write_text(_manual.exportar(perfil.parametros()["MODULOS"], "html", curso), encoding="utf-8")
-    ctx.escribir(f"Manual:  {destino}" + (f" (también en {web.rstrip('/')}/ayuda)" if web else ""))
+    contenido = _manual.exportar(perfil.parametros()["MODULOS"], "html", curso)
+    if ctx.entregar:
+        # Desde el enlace no hay carpeta: la página ofrece descargarlo.
+        ctx.entregar(nombre, contenido)
+        ctx.escribir(f"Manual:  {nombre}, para descargar desde esta página{tambien}")
+        return
+    destino = ctx.env.ruta.parent / nombre
+    destino.write_text(contenido, encoding="utf-8")
+    ctx.escribir(f"Manual:  {destino}{tambien}")
 
 
 def mostrar_guia(ctx: Contexto, pasos: list[str]) -> None:
@@ -863,7 +902,7 @@ def credenciales(ctx: Contexto, args) -> int:
     ctx.escribir("  1. El correo del curso o su contraseña de aplicación")
     ctx.escribir("  2. La clave de OpenAI")
     ctx.escribir("  3. El token de Cloudflare")
-    opcion = ctx.preg.pedir("¿Cuál? (1, 2 o 3)").strip()
+    opcion = ctx.preg.pedir("¿Cuál? (1, 2 o 3)", clave="credencial").strip()
     if opcion == "1":
         preguntar_correo(ctx, de_nuevo=True)
     elif opcion == "2":
@@ -940,19 +979,27 @@ def leer_argumentos(argv: list[str] | None):
     return p.parse_args(argv)
 
 
-def main(argv: list[str] | None = None, ctx: Contexto | None = None) -> int:
-    args = leer_argumentos(argv)
-    if ctx is None:
-        ej = Ejecutor(simular=args.simular)
-        ctx = Contexto(ej=ej, env=Entorno(simular=args.simular), preg=Preguntador())
+def correr(ctx: Contexto, args) -> int:
+    """Corre el comando `args.accion` con lo que pasa si falla. Lo usan la
+    terminal (main) y el enlace de instalación, que arma su propio Contexto:
+    respuestas desde la página (instalador/remoto.py) y avance por `escribir`."""
     if ctx.ej.simular:
         ctx.escribir("SIMULACIÓN: se muestran los comandos y pedidos; no se crea ni cambia nada.")
     try:
         return COMANDOS[args.accion](ctx, args)
     except Falla as e:
         ctx.escribir(f"\n✗ {e}")
-        ctx.escribir("\nCuando esté corregido, corra de nuevo el mismo comando: retoma donde quedó.")
+        ctx.escribir("\nCuando esté corregido, " + ("use «Retomar»: sigue donde quedó." if ctx.enlace
+                                                    else "corra de nuevo el mismo comando: retoma donde quedó."))
         return 1
     except KeyboardInterrupt:
         ctx.escribir("\nInterrumpido. Se puede correr de nuevo: retoma donde quedó.")
         return 130
+
+
+def main(argv: list[str] | None = None, ctx: Contexto | None = None) -> int:
+    args = leer_argumentos(argv)
+    if ctx is None:
+        ej = Ejecutor(simular=args.simular)
+        ctx = Contexto(ej=ej, env=Entorno(simular=args.simular), preg=Preguntador())
+    return correr(ctx, args)

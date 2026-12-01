@@ -1,5 +1,6 @@
 # 6. Problemas
 
+<!-- enlace: avance -->
 ## Cómo falla el instalador
 
 Cuando un paso no se puede completar, el instalador se detiene y muestra:
@@ -22,11 +23,64 @@ No pude comprobarlo. ¿Sigo de todos modos? (s/N):
 
 Presionar Enter (no) vuelve a preguntar el dato y a comprobarlo. Escribir `s` sigue sin comprobar; úselo solo si está seguro del dato y el servicio sigue sin responder después de varios intentos.
 
-Esta página sigue el orden de la instalación. Busque el mensaje con Ctrl+F.
+Si instala con el enlace, vea antes «En el enlace». Esta página sigue el orden de la instalación. Busque el mensaje con Ctrl+F.
+
+## En el enlace
+
+El enlace de instalación (página 3) corre el mismo instalador, así que los mensajes de esta página son los mismos. Cambia la forma de responder:
+
+| En la terminal | En el enlace |
+|---|---|
+| Presione Enter (para seguir, o para dejar el mismo dato) | «Seguir», con el campo en blanco si lo hay |
+| Responda `s` a `¿Sigo de todos modos?` | «Sí» |
+| Presione Enter en `¿Sigo de todos modos? (s/N)` | «No» |
+| Corra de nuevo el mismo comando | «Retomar» |
+| Ctrl+C | «Detener la instalación» |
+| Abra el enlace con Ctrl y clic | Haga clic en el enlace: se abre en otra pestaña |
+
+Cuando la instalación se detiene, el último mensaje con `✗` dice qué pasó, y debajo aparece «Retomar». Lo que ya se creó no se vuelve a crear.
+
+<!-- enlace: google -->
+### Al entrar con Google
+
+**`No se pudo abrir la ventana de Google. Revise que el navegador no bloquee las ventanas emergentes de esta página.`** El navegador bloqueó la ventana. En la barra de direcciones aparece un ícono de ventana bloqueada: haga clic en él, elija permitir las ventanas emergentes de esta página y vuelva a hacer clic en «Entrar con Google».
+
+**`Se cerró la ventana de Google antes de terminar.`** Se cerró la ventana antes de elegir la cuenta o de aceptar los permisos. Si Google mostró «Acceso bloqueado» o `org_internal`, la cuenta no es `@uchile.cl`: vuelva a entrar y elija su cuenta de la Universidad de Chile. Con una cuenta de otra institución, instale desde la terminal (página 7).
+
+**`El enlace admite solo cuentas @uchile.cl, y entró con ....`** Entre de nuevo con su cuenta `@uchile.cl`.
+
+**`Google dio el permiso sin «Ver, editar, configurar y borrar sus datos de Google Cloud». ...`** En la pantalla de permisos de Google quedó sin marcar la casilla de Google Cloud. Entre de nuevo y déjela marcada.
+
+**`Google no reconoce el permiso o ya venció. Entre de nuevo con Google.`** o **`La sesión venció o no existe. Entre de nuevo con Google.`** Haga clic en «Entrar con Google» (o en «Renovar el permiso», arriba) con la misma cuenta. Si tenía una instalación en curso, la página la vuelve a mostrar.
+
+**`Entró con ..., pero la instalación es de .... Renueve el permiso con ....`** Al renovar eligió otra cuenta de Google. Haga clic de nuevo en «Renovar el permiso» y elija la cuenta que nombra el mensaje.
+
+**`Demasiados intentos de entrar. Espere unos minutos.`**, **`Demasiados pedidos seguidos. Espere un minuto.`** o **`Demasiadas comprobaciones seguidas. Espere unos minutos.`** El servicio limita cuántas veces se puede entrar y comprobar claves seguidas. Espere y siga.
+
+<!-- enlace: avance, revisar -->
+### Durante la instalación
+
+**`Al permiso de Google le queda poco. Renuévelo antes de empezar.`** Para empezar, al permiso le tienen que quedar 20 minutos. Haga clic en «Renovar el permiso», arriba, y después en «Instalar» o «Retomar».
+
+**`Al permiso de Google le quedan ... minutos: renuévelo para seguir. La instalación espera.`** La instalación se pausó antes de un paso de Google Cloud. Haga clic en «Renovar el permiso» con la misma cuenta: sigue sola.
+
+**`Nadie renovó el permiso de Google. Renuévelo y use «Retomar»: sigue donde quedó.`** o **`Google rechazó el permiso: venció o se revocó. ...`** Renueve el permiso y haga clic en «Retomar».
+
+**`La pregunta quedó 30 minutos sin respuesta. Use «Retomar» para seguir.`** Haga clic en «Retomar»: la instalación vuelve a hacer la misma pregunta.
+
+**`Ya tiene una instalación corriendo. Espere a que termine.`** o **`Ya hay una instalación de ABC123 corriendo.`** Hay otra instalación de su cuenta o de ese curso en marcha, quizá en otra pestaña. Entre con la misma cuenta y use «Ver esa instalación».
+
+**`Hay varias instalaciones corriendo ahora. Pruebe de nuevo en unos minutos.`** El servicio atiende pocas instalaciones a la vez. Espere y haga clic de nuevo en «Instalar».
+
+**`No encuentro esa instalación. Si pasaron más de dos horas, se borró.`**, o la página dice `El servicio ya no tiene su instalación anterior`. El servicio borra una instalación dos horas después de su último movimiento, y también la pierde si se reinicia. Lo creado sigue en sus cuentas: entre con Google, pegue de nuevo las tres claves y haga clic en «Instalar» con los mismos datos. Lo que ya existe no se vuelve a crear.
+
+**`Hay datos que corregir antes de instalar.`** seguido de nombres de campos. La página lleva al paso del primero; el error está en rojo bajo el campo.
+
+**`✗ Error inesperado del servicio: ...`** Haga clic en «Retomar». Si se repite en el mismo punto, mande el mensaje completo a quien mantiene el sistema; mientras tanto puede instalar desde la terminal (página 7).
 
 ## Al abrir Cloud Shell
 
-**`git clone` responde `Repository not found` o pide usuario y contraseña.** La dirección del repositorio está mal escrita o el repositorio no es público. Copie la dirección exacta de la página 3; si el error sigue, avise a quien mantiene el sistema.
+**`git clone` responde `Repository not found` o pide usuario y contraseña.** La dirección del repositorio está mal escrita o el repositorio no es público. Copie la dirección exacta de la página 7; si el error sigue, avise a quien mantiene el sistema.
 
 **`ls instalar.py` responde `No such file or directory`.** No está en la carpeta del sistema. Escriba `cd ~/cloudshell_open/proyecto-in5162` (si usó el botón) o `cd ~/proyecto-in5162` (si clonó a mano).
 
@@ -36,14 +90,15 @@ Esta página sigue el orden de la instalación. Busque el mensaje con Ctrl+F.
 
 **`Este instalador necesita Python 3.11 o más nuevo (tiene ...).`** Cloud Shell trae una versión más nueva, así que este mensaje no debería aparecer ahí. Si aparece, escriba `python3 --version` y mande el resultado a quien mantiene el sistema.
 
-**`No pude instalar Node.js 22. En Cloud Shell: nvm install 22 && nvm use 22, y corra de nuevo.`** Cloud Shell trae una versión de Node más antigua y el instalador no logró instalar la 22 con nvm. Escriba `nvm install 22`, luego `nvm use 22`, y corra de nuevo el instalador. Ver página 3, sección 3.2.
+**`No pude instalar Node.js 22. En Cloud Shell: nvm install 22 && nvm use 22, y corra de nuevo.`** Cloud Shell trae una versión de Node más antigua y el instalador no logró instalar la 22 con nvm. Escriba `nvm install 22`, luego `nvm use 22`, y corra de nuevo el instalador. Ver página 7, sección 7.2.
 
-**`Falta npx. Cloud Shell lo trae; si corre en otro equipo, instálelo.`**, lo mismo con `gcloud`, o **`No encontré el programa «...». ¿Está instalado y en el PATH?`** Está corriendo el instalador fuera de Cloud Shell. Ábralo en Cloud Shell (página 3, sección 3.1).
+**`Falta npx. Cloud Shell lo trae; si corre en otro equipo, instálelo.`**, lo mismo con `gcloud`, o **`No encontré el programa «...». ¿Está instalado y en el PATH?`** Está corriendo el instalador fuera de Cloud Shell. Ábralo en Cloud Shell (página 7, sección 7.1).
 
 **`Se cortó la entrada antes de terminar las preguntas.`** Se presionó Ctrl+D o se cortó la conexión mientras el instalador esperaba una respuesta. Corra de nuevo.
 
 **`Falta este dato.`** Presionó Enter sin escribir nada en una pregunta que no tiene valor por defecto. Escriba el dato.
 
+<!-- enlace: curso -->
 ## El curso
 
 **`Solo letras, números y guiones, empezando por una letra (ej. IN3401).`** El código tiene un carácter no permitido (espacio, punto, tilde) o empieza con un número. Escríbalo de nuevo, por ejemplo `ABC123`.
@@ -54,6 +109,7 @@ Esta página sigue el orden de la instalación. Busque el mensaje con Ctrl+F.
 
 **`Parece una clave o un token, no un nombre: eso va más adelante, donde se pide.`** Pegó una clave donde iba el nombre del curso o la firma. Escriba el nombre; las claves se piden después, cada una en su pregunta.
 
+<!-- enlace: cuestionario -->
 ## Qué quiere hacer con la plataforma
 
 Si una respuesta no sirve, el instalador dice por qué con `✗` y repite la pregunta.
@@ -68,6 +124,7 @@ Si una respuesta no sirve, el instalador dice por qué con `✗` y repite la pre
 
 **`Solo horas en punto, como 18:00.`** La tutoría corre a la hora en punto. Escriba, por ejemplo, `18` o `18:00`.
 
+<!-- enlace: correo -->
 ## El correo
 
 **`No parece un correo (nombre@dominio.cl).`** Revise que el correo esté completo, sin espacios.
@@ -83,6 +140,7 @@ El instalador inicia sesión primero en el servidor de envío (SMTP, `smtp.gmail
 
 **`No pude conectarme a smtp.gmail.com:587, el servidor de envío (SMTP) (...). ¿Hay conexión?`**, **`El envío (SMTP) funcionó, pero no pude conectarme a imap.gmail.com:993, el servidor de lectura (IMAP) (...). ¿Hay conexión?`** o **`El servidor de envío (SMTP, smtp.gmail.com) cortó la conexión (...).`** (o lo mismo con el de lectura). Gmail no respondió. Presione Enter para reintentar. Si sigue igual después de unos minutos y está seguro de la contraseña, responda `s`.
 
+<!-- enlace: openai -->
 ## OpenAI
 
 El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sabe si la clave sirve y si la cuenta tiene saldo.
@@ -101,6 +159,7 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 
 **`No pude conectarme a OpenAI (...)`** o **`OpenAI respondió ...: ...`** OpenAI no respondió bien. Presione Enter para reintentar; si después del número viene un mensaje de OpenAI, ese mensaje dice la causa.
 
+<!-- enlace: cloudflare -->
 ## Cloudflare: token, cuenta, Zero Trust y R2
 
 **`Cloudflare no reconoce el token o no está activo. Revise que lo haya copiado entero, o cree otro con el enlace.`** El token se copió incompleto, venció o se borró. El instalador muestra de nuevo el enlace: cree otro token (página 2, sección 2.3) y péguelo. Cloudflare no vuelve a mostrar un token, así que el anterior no se puede recuperar.
@@ -125,6 +184,7 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 
 **No verificado.** La revisión del token no se ha probado con tokens creados como tokens de la cuenta («Account API Tokens»). El enlace del instalador crea un token de usuario; si usó otro tipo y el instalador no lo reconoce, cree el token con el enlace.
 
+<!-- enlace: proyecto -->
 ## Google Cloud: proyecto y facturación
 
 **`gcloud no tiene una sesión iniciada. En Cloud Shell viene iniciada; si no, corra: gcloud auth login`** Cierre Cloud Shell y vuelva a abrirlo. Si sigue igual, escriba `gcloud auth login`, abra el enlace que muestra, elija la cuenta del curso, copie el código que da Google, péguelo en la terminal y corra de nuevo el instalador.
@@ -153,17 +213,19 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 
 La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. Para usar otra, cambie la línea `GCP_REGION=` del `.env` antes de instalar.
 
+<!-- enlace: equipo -->
 ## Quién entra
 
 **`Escriba al menos un correo.`** o **`No parecen correos: ...`** Revise los correos que nombra el mensaje. Se separan con coma. Los mismos mensajes aparecen en `python3 instalar.py acceso`, que vuelve a preguntar la lista.
 
+<!-- enlace: avance -->
 ## Cloudflare: sitio, base y archivos
 
 **`✗ Cloudflare no aceptó el subdominio abc123-cursos (...).`** El instalador intentó registrar el subdominio que sale del código del curso y Cloudflare lo rechazó, casi siempre porque ya es de otra cuenta. Pregunta otro, con uno propuesto entre corchetes: presione Enter.
 
 **`✗ Solo minúsculas, números y guiones.`** El subdominio tiene un carácter no permitido. Escriba otro.
 
-**`✗ Cloudflare no lo aceptó (...). Pruebe con otro.`** El subdominio ya es de otra cuenta. Pruebe con otro nombre. Si Cloudflare rechaza todos los nombres, revise que el token tenga Workers Scripts con «Edit» o créelo en el panel como dice la página 3, sección 3.5, y corra de nuevo el instalador.
+**`✗ Cloudflare no lo aceptó (...). Pruebe con otro.`** El subdominio ya es de otra cuenta. Pruebe con otro nombre. Si Cloudflare rechaza todos los nombres, revise que el token tenga Workers Scripts con «Edit» o créelo en el panel como dice la página 7, sección 7.5, y corra de nuevo el instalador.
 
 **`No pude leer el subdominio de workers.dev: ...`**, **`No pude listar las bases D1: ...`**, **`No pude crear la base D1 ...: ...`**, **`No pude consultar el bucket ...: ...`**, **`No pude crear el bucket ...: ...`** o **`La consulta a D1 falló: ...`** Después de los dos puntos viene el código y el mensaje de Cloudflare. Si el mensaje habla de autenticación o permisos (por ejemplo, el código 10000), revise que el token tenga las cinco filas con «Edit» (página 2, sección 2.3). Si habla de un error interno o de un servicio no disponible, espere unos minutos y corra de nuevo.
 
@@ -173,6 +235,7 @@ La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. P
 
 **`web/wrangler.toml cambió: no encuentro una sola línea «...». Hay que actualizar instalador/cloudflare.py.`** Es un error de la versión del sistema que descargó. Avise a quien mantiene el sistema.
 
+<!-- enlace: avance -->
 ## Google Cloud: el motor
 
 **`Falló: gcloud services enable ...`** Lea las últimas líneas. Si hablan de facturación («billing»), revise que el proyecto tenga la facturación vinculada en `console.cloud.google.com/billing/linkedaccount?project=` seguido del id del proyecto; si la acaba de vincular, espere unos minutos y corra de nuevo.
@@ -183,6 +246,7 @@ La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. P
 
 **`Cloud Run no devolvió la dirección del motor.`** o **`No pude leer el número del proyecto ....`** Corra de nuevo.
 
+<!-- enlace: avance -->
 ## Access, publicación y plantilla
 
 **`Falló: node scripts/acceso.mjs ...`** con `Zero Trust no está activado en esta cuenta. Actívelo en one.dash.cloudflare.com (plan Free).` Active Zero Trust (página 2, sección 2.3) y corra de nuevo. Si las últimas líneas muestran un error de Cloudflare con el código 10000, al token le faltan los permisos de Access: revise las dos filas «Access: ...» del token.
@@ -209,7 +273,7 @@ Para resolver el caso `Forbidden`, el motor tiene que ir en un proyecto sin orga
 
 1. Use una cuenta @gmail.com (la del curso) con una cuenta de facturación (página 2, sección 2.4). Los proyectos que crea una cuenta @gmail.com quedan «Sin organización».
 2. Si esa cuenta es la misma con la que abre Cloud Shell, entre a la carpeta del sistema y abra el `.env` con `nano .env`. Borre la línea completa que empieza con `GCP_PROYECTO=` y, si está, la que empieza con `GCP_PRESUPUESTO=` (Ctrl+K borra la línea donde está el cursor). Guarde con Ctrl+O y Enter, salga con Ctrl+X, y corra `python3 instalar.py`. Cuando pregunte el id del proyecto, escriba uno nuevo, por ejemplo `abc123-motor`: no presione Enter, porque el id propuesto puede ser el del proyecto anterior. El instalador lo crea y lo vincula a la facturación.
-3. Si esa cuenta es otra, su Cloud Shell no tiene la carpeta del sistema. Ábralo con esa cuenta, descargue el sistema (página 3, sección 3.1) y corra `python3 instalar.py` con los mismos datos de antes; las claves, créelas de nuevo cuando las pida (página 5, sección 5.7). Cuando pregunte el id del proyecto, escriba uno nuevo. El instalador encuentra lo que ya existe en Cloudflare y no lo duplica.
+3. Si esa cuenta es otra, su Cloud Shell no tiene la carpeta del sistema. Ábralo con esa cuenta, descargue el sistema (página 7, sección 7.1) y corra `python3 instalar.py` con los mismos datos de antes; las claves, créelas de nuevo cuando las pida (página 5, sección 5.7). Cuando pregunte el id del proyecto, escriba uno nuevo. El instalador encuentra lo que ya existe en Cloudflare y no lo duplica.
 
 En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve a publicar el sitio con la dirección nueva del motor.
 
@@ -233,6 +297,7 @@ En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve
 
 **`estado` muestra `? proyecto de Google Cloud` con `No pude revisar la facturación del proyecto (...).`** La cuenta de Cloud Shell no puede leer la facturación. Si la página «Facturación» del proyecto la muestra vinculada, no hay nada que hacer.
 
+<!-- enlace: final -->
 ## En el sitio
 
 **No llega el código para entrar.** Revise la carpeta de spam. El correo tiene que estar escrito igual que en la lista del equipo. Para ver la lista, corra `python3 instalar.py acceso` en Cloud Shell: la muestra en la línea `Hoy entran:`. Si el correo falta o está mal escrito, escriba la lista corregida (página 5, sección 5.5); si está bien, presione Ctrl+C para salir sin cambiar nada.
