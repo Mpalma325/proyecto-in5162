@@ -276,6 +276,10 @@ details.candidato summary .interruptor { display: inline-flex; gap: 8px; align-i
 .fuera { margin-top: 16px; }
 .fuera-fila { display: grid; gap: 4px; font-size: 14px; padding: 8px 0; border-top: 1px solid var(--linea); }
 .fuera-fila select.elegir-correo { width: 100%; max-width: 480px; min-width: 0; }
+.fuera-alias { margin-top: 12px; }
+.fuera-alias ul { margin: 4px 0 0; padding-left: 20px; font-size: 14px; }
+.tardias .fila-campos { gap: 8px; align-items: center; }
+.tardias .fila-campos input { max-width: 220px; }
 .campo-ancho { width: 100%; margin: 8px 0; }
 .campo-ancho textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1.45; }
 input[type=datetime-local] {

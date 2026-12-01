@@ -278,6 +278,28 @@ except ValueError:
 programado = evaluar_cmd({"instancia": 4, "prueba": False, "a_las": "2026-12-01T10:00:00-03:00"})
 check("el evaluar programado no lleva modo ni elegidos: lo decide la instancia al correr",
       programado == ["-m", "modulos.tests.evaluar", "4"], programado)
+# Las respuestas tardías (Tests › Evaluar respuestas, «Respuestas tardías»).
+tarde = evaluar_cmd({"instancia": 4, "prueba": False, "tardias": True, "solo": ["ana@x.cl"],
+                     "a_las": "2026-12-01T10:00:00-03:00"})
+check("tardias:true agrega --tardias, con los elegidos", "--tardias" in tarde and "ana@x.cl" in " ".join(tarde)
+      and "--dry-run" not in tarde, tarde)
+check("sin tardias, evaluar no cambia", "--tardias" not in evaluar_cmd({"instancia": 4, "tardias": False}))
+try:
+    evaluar_cmd({"instancia": 4, "tardias": "true"})
+    check("tardias en texto se rechaza", False)
+except ValueError:
+    check("tardias en texto se rechaza", True)
+_, tardias_cmd = trabajo.FLUJOS["tests.tardias"]
+check("tests.tardias sin instancia revisa todas las cerradas", tardias_cmd({}) == ["-m", "modulos.tests.tardias"],
+      tardias_cmd({}))
+check("tests.tardias con instancia, solo esa", tardias_cmd({"instancia": 7}) == ["-m", "modulos.tests.tardias", "7"],
+      tardias_cmd({"instancia": 7}))
+try:
+    tardias_cmd({"instancia": "7; rm -rf /"})
+    check("tests.tardias rechaza una instancia con comandos", False)
+except ValueError:
+    check("tests.tardias rechaza una instancia con comandos", True)
+check("tests.tardias usa los archivos de tests", trabajo.FLUJOS["tests.tardias"][0] == "tests")
 _, feedback_cmd = trabajo.FLUJOS["tests.feedback"]
 check("tests.feedback es prueba salvo prueba:false", "--dry-run" in feedback_cmd({"instancia": 4})
       and "--dry-run" not in feedback_cmd({"instancia": 4, "prueba": False}))

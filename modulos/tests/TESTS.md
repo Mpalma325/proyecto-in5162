@@ -21,6 +21,7 @@ tres: es un flujo, y orquestar es justamente su trabajo.
 | `feedback.py` | Manda las correcciones que el docente aprobó en Tests › Revisar |
 | `resumen.py` | Resume cómo le fue al curso esa semana |
 | `chequeo.py` | Dice qué pasaría al evaluar, **sin enviar nada** |
+| `tardias.py` | Lista las respuestas que llegaron después del cierre, **sin enviar nada** |
 | `tutoria.py` | Responde las dudas del alumno sobre su corrección. **No cambia la nota.** |
 | `reconstruir.py` | Rearma el historial leyendo el buzón, cuando el registro local se perdió |
 | `experimento.py` | Reevalúa respuestas viejas con otro prompt, para comparar. **No manda nada** |
@@ -32,7 +33,8 @@ viejo, en retirada), `ia_prompts.py` (los prompts de este flujo),
 `probar_rubrica`), `decisiones.py` (lo que decidió el docente en la revisión),
 `respuestas.py` (con qué se reconoce en el buzón una respuesta a la instancia),
 `buzon.py` (de qué alumno es cada correo y qué quedó fuera de la evaluación),
-`asignados.py` (lo que el equipo asignó a mano en la página),
+`asignados.py` (lo que el equipo asignó a mano en la página, y las direcciones
+que valen para todo el semestre),
 `config.py` (proxy al config del subproyecto, donde está el `.env`).
 
 ## La corrección y la nota
@@ -138,17 +140,52 @@ alumno (escribió desde otra dirección sin responder el hilo). `buzon.py` busca
 además las leídas que responden por hilo al envío de la instancia (solo por
 In-Reply-To y References, con el buzón en solo lectura) y descarta las ya
 registradas en el log, las dudas sobre el feedback y las de alumnos que ya
-tienen su respuesta. Lo que queda, junto con las sin alumno, va a
-`tests_semanales/cache/fuera_<id>.json` y a la salida del trabajo, con nombre.
-Lo escriben `evaluar` (también al simular) y `chequeo`.
+tienen su respuesta.
 
-Las leídas no se evalúan solas: pudo abrirlas alguien que decidió no
-evaluarlas, y evaluar manda feedback y deja nota. En Tests › Evaluar
-respuestas, «Respuestas fuera de la evaluación» (`web/public/fuera.js`) las
-muestra y deja asignar cada una a un alumno, o marcarla «No es de un alumno».
-Eso queda en `tests_semanales/data/correos_asignados.csv` (Instancia,
-MessageId, Remitente, Alumno), y lo asignado entra en la evaluación siguiente,
-leído o no. La tutoría no se toca: nada de esto marca ni desmarca correos.
+De esas leídas, la que responde al hilo de la pregunta que se le mandó a ese
+alumno en esa instancia (su In-Reply-To o su References trae el Message-ID de
+ese envío) se evalúa sola, como una sin leer. Si la escribió otro alumno desde
+su propia dirección, queda fuera con el alumno del hilo: no se adivina de quién
+es. Las demás leídas, junto con las sin alumno, van a
+`tests_semanales/cache/fuera_<id>.json` y a la salida del trabajo, con nombre.
+Lo escriben `evaluar` (también al simular) y `chequeo`. Una leída evaluada deja
+su Message-ID en el log, y la corrida siguiente no la vuelve a tomar.
+
+En Tests › Evaluar respuestas, «Respuestas fuera de la evaluación»
+(`web/public/fuera.js`) las muestra y deja asignar cada una a un alumno, o
+marcarla «No es de un alumno». Eso queda en
+`tests_semanales/data/correos_asignados.csv` (Instancia, MessageId, Remitente,
+Alumno), y lo asignado entra en la evaluación siguiente, leído o no. Si la
+dirección no es de ningún alumno (ni en alumnos.csv ni ya asignada), la página
+agrega una fila `semestre,,<dirección>,<alumno>`: desde ahí esa dirección es de
+ese alumno en todas las instancias (`asignados.alias()`, después del hilo y de
+alumnos.csv). El panel lista esas direcciones y «Deshacer» borra la fila; lo ya
+evaluado no cambia. La tutoría no se toca: nada de esto marca ni desmarca
+correos.
+
+## Las respuestas tardías
+
+Una respuesta es tardía si su fecha (el encabezado Date) es posterior al Cierre
+de la instancia y su alumno todavía no tiene corrección. Cuenta la primera: si
+el alumno manda otra, espera con ella. Si respondió a tiempo, lo que mande
+después del cierre es una respuesta repetida y recibe el aviso de duplicado,
+como siempre. El formato antiguo (columna Semana) no tiene Cierre y nada es
+tardío.
+
+La evaluación regular, también la programada al cierre, no las corrige ni las
+marca leídas. `tardias.py` las deja en `tests_semanales/cache/tardias_<id>.json`
+(alumno, hora de llegada, cuánto tarde); lo escriben `evaluar`, `chequeo` y
+`python -m modulos.tests.tardias [instancia]`, que revisa las instancias
+cerradas sin tocar el buzón. El sitio pide ese trabajo (`tests.tardias`) una
+vez al día, a la hora de la tutoría.
+
+En Tests › Evaluar respuestas, «Respuestas tardías» (`web/public/tardias.js`)
+las lista. «Corregir ahora» pide `evaluar --tardias --solo ...`, que corrige
+solo esas; «Programar» pide el mismo trabajo con `a_las`, y la fila lo muestra
+con «Cancelar»; «No corregir» escribe `tests_semanales/data/tardias.csv`
+(Instancia, Alumno, Decision) y se deshace ahí mismo. Elegir a un alumno a mano
+manda sobre «No corregir». La respuesta corregida queda en el log con
+`tardia; atraso_min=N` en el Detalle (`datos.log.es_tardia`).
 
 ## La tutoría
 

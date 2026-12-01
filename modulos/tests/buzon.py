@@ -2,8 +2,10 @@
 Cómo se empareja un correo del buzón con un alumno, y qué respuestas quedan fuera.
 
 evaluar.py toma los correos sin leer que responden a la instancia
-(respuestas.py) y los empareja con alumnos.csv: por el hilo (el In-Reply-To
-apunta al envío de un alumno), por el remitente o por CorreosAlternativos. Dos
+(respuestas.py) y los empareja con alumnos.csv: por lo asignado a mano, por el
+hilo (el In-Reply-To o el References apunta a la pregunta que se le mandó a un
+alumno en esa instancia), por el remitente o CorreosAlternativos, y por las
+direcciones que la página dejó para todo el semestre (asignados.alias). Dos
 casos quedaban fuera sin que nadie se enterara:
 
 - La respuesta que alguien abrió en Gmail antes de evaluar: queda leída y la
@@ -11,18 +13,18 @@ casos quedaban fuera sin que nadie se enterara:
 - La que no calza con ningún alumno: escribió desde otra dirección sin
   responder el hilo, o su correo cambió en alumnos.csv después del envío.
 
-Este módulo las encuentra (`leidas`, y `fila_fuera` para las sin alumno que
-evaluar ve pasar) y las deja en `tests_semanales/cache/fuera_<id>.json`
-(`guardar_fuera`). La página las muestra en Tests › Evaluar respuestas y ahí se
-asignan a un alumno (asignados.py). Lo asignado entra en la evaluación
-siguiente, leído o no.
+Este módulo busca además las leídas (`leidas`). La que responde al hilo de la
+pregunta de su alumno entra en la evaluación sola, como una sin leer. Las demás
+leídas, y las sin alumno que evaluar ve pasar (`fila_fuera`), quedan en
+`tests_semanales/cache/fuera_<id>.json` (`guardar_fuera`). La página las
+muestra en Tests › Evaluar respuestas y ahí se asignan a un alumno
+(asignados.py). Lo asignado entra en la evaluación siguiente, leído o no.
 
-Las leídas sin asignar no se evalúan solas: pudo abrirlas alguien que decidió
-no evaluarlas, y evaluar manda el feedback y deja la nota. Se avisan con
-nombre. Una leída no cuenta como perdida si su Message-ID ya está en el log, si
+Una leída no cuenta como perdida si su Message-ID ya está en el log, si
 contesta un feedback (es una duda: la atiende la tutoría) o si el alumno ya
 tiene su respuesta registrada (el log de 2026-2 no guardaba el Message-ID de
-las respuestas).
+las respuestas). Una leída que responde al hilo de una pregunta pero viene de
+la dirección de otro alumno no entra sola: queda fuera, con el alumno del hilo.
 
 Nada de esto marca ni desmarca correos: la tutoría usa «sin leer» como señal de
 duda pendiente.
@@ -36,6 +38,7 @@ from pathlib import Path
 from modulos import datos as _datos
 from modulos import semestre as _semestre
 from modulos.datos import esquema as _esquema
+from modulos.mail.lectura import ids_de_cabeceras
 
 from . import asignados as _asignados
 from . import respuestas as _respuestas
@@ -62,13 +65,47 @@ def mapa_correos(filas_alumnos: list[dict]) -> dict:
     return mapa
 
 
+def envios(semana: int | str) -> dict[str, str]:
+    """La pregunta que se le mandó a cada alumno en esa instancia: {Message-ID sin ángulos: su correo}."""
+    return {sin_angulos(f.get("MessageId")): (f.get("Correo") or "").strip().lower()
+            for f in _datos.log.leer(flujo=_datos.TESTS, item=str(semana), evento="envio")
+            if sin_angulos(f.get("MessageId"))}
+
+
+def alumno_del_hilo(corr: dict, semana: int | str, envios_: dict | None = None) -> str:
+    """El correo del alumno a cuya pregunta responde, por In-Reply-To o References; "" si a ninguna.
+
+    Manda el padre directo: el In-Reply-To primero y después References, del
+    más reciente al más antiguo. `envios_` es lo de envios(semana); sin
+    pasarlo, se lee el log.
+    """
+    envios_ = envios(semana) if envios_ is None else envios_
+    for mid in ids_de_cabeceras(corr):
+        correo = envios_.get(sin_angulos(mid))
+        if correo:
+            return correo
+    return ""
+
+
+def _del_remitente(corr: dict, correos_a_alumno: dict, alias: dict) -> dict | None:
+    """El alumno por la dirección que escribió: la de alumnos.csv o una que vale para todo el semestre."""
+    remitente = (corr.get("remitente") or "").strip().lower()
+    if remitente in correos_a_alumno:
+        return correos_a_alumno[remitente]
+    return correos_a_alumno.get(alias.get(remitente, ""))
+
+
 def identificar_alumno(corr_recibido: dict, semana: int, filas_alumnos: list[dict],
-                       asignados: dict | None = None) -> dict | None:
+                       asignados: dict | None = None, alias: dict | None = None,
+                       envios_: dict | None = None) -> dict | None:
     """El alumno de un correo: el asignado a mano, el del hilo o el del remitente.
 
-    `asignados` es lo de asignados.leer(semana); sin pasarlo, se lee el archivo.
-    Lo asignado a mano manda. Si ese alumno ya no está en la lista, se sigue
-    como si no se hubiera asignado.
+    `asignados` es lo de asignados.leer(semana) y `alias`, lo de
+    asignados.alias(); sin pasarlos, se lee el archivo. Lo asignado a mano
+    manda. Si ese alumno ya no está en la lista, se sigue como si no se hubiera
+    asignado. Después, la pregunta a la que responde el hilo (In-Reply-To o
+    References); después, la dirección: primero alumnos.csv y al final las
+    direcciones que la página dejó para todo el semestre.
     """
     correos_a_alumno = mapa_correos(filas_alumnos)
 
@@ -78,17 +115,11 @@ def identificar_alumno(corr_recibido: dict, semana: int, filas_alumnos: list[dic
     if elegido and elegido != NINGUNO and elegido in correos_a_alumno:
         return correos_a_alumno[elegido]
 
-    irt = corr_recibido.get("in_reply_to", "").strip()
-    if irt:
-        correo_match = _datos.log.correo_de_message_id(irt, _datos.TESTS, semana)
-        if correo_match and correo_match.lower() in correos_a_alumno:
-            return correos_a_alumno[correo_match.lower()]
+    del_hilo = alumno_del_hilo(corr_recibido, semana, envios_)
+    if del_hilo and del_hilo in correos_a_alumno:
+        return correos_a_alumno[del_hilo]
 
-    remitente = corr_recibido.get("remitente", "").lower()
-    if remitente in correos_a_alumno:
-        return correos_a_alumno[remitente]
-
-    return None
+    return _del_remitente(corr_recibido, correos_a_alumno, _asignados.alias() if alias is None else alias)
 
 
 def es_repregunta(corr: dict) -> bool:
@@ -123,11 +154,13 @@ def _ids_del_log() -> set[str]:
             if sin_angulos(f.get("MessageId"))}
 
 
-def fila_fuera(corr: dict, alumno: dict | None = None) -> dict:
+def fila_fuera(corr: dict, alumno: dict | None = None, remitente_conocido: bool = False) -> dict:
     """Lo que la página muestra de una respuesta que quedó fuera.
 
     `alumno`, si se sabe de quién es (una leída que calzó por el hilo); vacío si
-    no calzó con nadie.
+    no calzó con nadie. `remitente_conocido`: si la dirección ya es de un alumno
+    (en alumnos.csv o para todo el semestre). Si no lo es, asignar la respuesta
+    en la página deja esa dirección para todo el semestre.
     """
     fecha = corr.get("fecha")
     return {
@@ -138,6 +171,7 @@ def fila_fuera(corr: dict, alumno: dict | None = None) -> dict:
         "leida": bool(corr.get("leida")),
         "alumno": (alumno or {}).get("Correo", "").strip().lower(),
         "nombre": (alumno or {}).get("Nombre", ""),
+        "remitente_conocido": bool(remitente_conocido),
         "respuesta": (corr.get("texto") or "").strip()[:3000],
     }
 
@@ -145,13 +179,23 @@ def fila_fuera(corr: dict, alumno: dict | None = None) -> dict:
 @dataclass
 class Leidas:
     """Lo que hay entre los leídos de una instancia."""
-    incluidas: list[dict] = field(default_factory=list)  # asignadas a mano: entran en la evaluación
+    asignadas: list[dict] = field(default_factory=list)  # asignadas a mano: entran en la evaluación
+    del_hilo: list[dict] = field(default_factory=list)   # responden a la pregunta de su alumno: entran solas
     fuera: list[dict] = field(default_factory=list)      # sin evaluar ni asignar, como fila_fuera()
     error: str = ""                                      # si no se pudo revisar el buzón
 
+    @property
+    def incluidas(self) -> list[dict]:
+        """Las que entran en la evaluación."""
+        return [*self.asignadas, *self.del_hilo]
 
-def leidas(info, filas: list[dict], asignados: dict) -> Leidas:
+
+def leidas(info, filas: list[dict], asignados: dict, alias: dict | None = None) -> Leidas:
     """Las respuestas ya leídas de esta instancia que no se han procesado.
+
+    Entran en la evaluación las asignadas a mano y las que responden al hilo de
+    la pregunta que se le mandó a ese alumno en esta instancia (In-Reply-To o
+    References), si no las escribió otro alumno. Las demás quedan fuera.
 
     Nunca levanta excepción: si el buzón falla, lo dice en `error` y la
     evaluación sigue con las no leídas, como antes.
@@ -168,6 +212,9 @@ def leidas(info, filas: list[dict], asignados: dict) -> Leidas:
     conocidos = _ids_del_log()
     estados = {e["Correo"].strip().lower(): e
                for e in _datos.notas.leer(flujo=_datos.TESTS, item=info.semana)}
+    alias = _asignados.alias() if alias is None else alias
+    envios_ = envios(info.semana)
+    correos_a_alumno = mapa_correos(filas)
     for corr in correos:
         mid = sin_angulos(corr.get("message_id"))
         if mid and mid in conocidos:
@@ -177,15 +224,21 @@ def leidas(info, filas: list[dict], asignados: dict) -> Leidas:
         elegido = asignados.get(mid)
         if elegido == NINGUNO:
             continue
-        alumno = identificar_alumno(corr, info.semana, filas, asignados)
+        alumno = identificar_alumno(corr, info.semana, filas, asignados, alias, envios_)
         if alumno and elegido:
-            resultado.incluidas.append(corr)
+            resultado.asignadas.append(corr)
             continue
+        por_remitente = _del_remitente(corr, correos_a_alumno, alias)
         if alumno:
-            estado = estados.get(alumno.get("Correo", "").strip().lower()) or {}
+            correo = alumno.get("Correo", "").strip().lower()
+            estado = estados.get(correo) or {}
             if (estado.get("Respondio") or "").strip() or _datos.notas.esta_corregida(estado):
                 continue  # su respuesta ya está registrada
-        resultado.fuera.append(fila_fuera(corr, alumno))
+            de_otro = por_remitente is not None and por_remitente.get("Correo", "").strip().lower() != correo
+            if alumno_del_hilo(corr, info.semana, envios_) == correo and not de_otro:
+                resultado.del_hilo.append(corr)
+                continue
+        resultado.fuera.append(fila_fuera(corr, alumno, por_remitente is not None))
     return resultado
 
 
@@ -197,10 +250,16 @@ def _orden(corr: dict) -> datetime:
 
 
 def juntar(no_leidas: list[dict], incluidas: list[dict]) -> list[dict]:
-    """Las sin leer y las leídas asignadas a mano, por fecha: la primera respuesta es la que cuenta."""
+    """Las sin leer y las leídas que entran, por fecha: la primera respuesta es la que cuenta.
+
+    Un correo que alguien abrió en Gmail entre las dos búsquedas aparece en las
+    dos: va una sola vez, la de las sin leer (se marca leído al procesarlo).
+    """
     if not incluidas:
         return no_leidas
-    return sorted([*no_leidas, *incluidas], key=_orden)
+    vistos = {sin_angulos(c.get("message_id")) for c in no_leidas} - {""}
+    nuevas = [c for c in incluidas if not sin_angulos(c.get("message_id")) or sin_angulos(c.get("message_id")) not in vistos]
+    return sorted([*no_leidas, *nuevas], key=_orden)
 
 
 def ruta_fuera(item: int | str) -> Path:

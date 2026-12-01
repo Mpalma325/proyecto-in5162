@@ -20,7 +20,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "pruebas")
-from comun import check, puntajes_ia, resultado, respuestas_falsas, semestre_desechable, sin_red, titulo  # noqa: E402
+from comun import (CIERRE_ABIERTO, check, puntajes_ia, resultado, respuestas_falsas,  # noqa: E402
+                   semestre_desechable, sin_red, titulo)
 
 CABECERA = ("Instancia,Tipo,Numero,Estado,Envio,Cierre,Revision,Tema,Fecha de Entrega,"
             "Control P1,Control P2,Control P3,Control Pauta P1,Control Pauta P2,Control Pauta P3,"
@@ -50,7 +51,7 @@ def _escribir_preguntas(tmp, cambios=None):
     w.writeheader()
     for i, columnas in INSTANCIAS.items():
         w.writerow({"Instancia": str(i), "Tipo": "Control", "Numero": str(i), "Estado": "confirmada",
-                    "Envio": "2026-11-23T10:15:00-03:00", "Cierre": "2026-11-30T10:15:00-03:00", "Tema": "Costos",
+                    "Envio": "2026-11-23T10:15:00-03:00", "Cierre": CIERRE_ABIERTO, "Tema": "Costos",
                     **columnas, **((cambios or {}).get(i) or {})})
     (tmp / "tests_semanales" / "data" / "preguntas.csv").write_text(buf.getvalue(), encoding="utf-8")
 

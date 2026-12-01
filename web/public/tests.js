@@ -28,6 +28,7 @@ import { panelFuera } from "./fuera.js";
 import { moduloDePestana, pestanaVisible, seMuestra } from "./modulos.js";
 import { interruptorDeInstancia, leerSemana, resumenSemana, semanasDe } from "./preguntas.js";
 import { pestanaRevisar } from "./revision.js";
+import { panelTardias } from "./tardias.js";
 
 document.getElementById("nav").replaceWith(navegacion());
 const app = document.getElementById("app");
@@ -349,7 +350,8 @@ function estadoParaPestana(id, n) {
 /** Debajo de un resumen terminado, el enlace para bajar el archivo. */
 function descarga(t) {
   // Después de revisar en modo prueba: elegir qué respuestas evaluar de verdad.
-  if (t.flujo === "tests.evaluar" && t.prueba && t.estado === "terminado" && idDe(t.argumentos)) {
+  if (t.flujo === "tests.evaluar" && t.prueba && t.estado === "terminado" && idDe(t.argumentos)
+    && t.argumentos.tardias !== true) {
     // El semestre y la lista son los de esta revisión, no los del selector.
     const semana = idDe(t.argumentos);
     const clave = t.argumentos.instancia ? "instancia" : "semana";
@@ -379,7 +381,7 @@ function seguir(id, destino) {
   return seguirTrabajo(id, destino, { extra: descarga, alTerminar: (t) => {
     historial.dibujar(semestre);
     refrescarEstado();
-    if (t.flujo === "tests.evaluar" || t.flujo === "tests.chequeo") alRevisarBuzon(idDe(t.argumentos));
+    if (["tests.evaluar", "tests.chequeo", "tests.tardias"].includes(t.flujo)) alRevisarBuzon(idDe(t.argumentos));
   } });
 }
 
@@ -409,10 +411,16 @@ function formulario(p, destino) {
   const zonaFuera = p.id === "evaluar" ? el("div") : null;
   const pintarFuera = () => {
     const n = Number(semana.value);
-    zonaFuera?.replaceChildren(n >= 1 ? panelFuera({
+    // Las que llegaron después del cierre: solo en el formato nuevo, que tiene hora de cierre.
+    const info = n >= 1 ? instanciaDe(n) : null;
+    const tardias = info?.cierre && info.estado !== "borrador" ? panelTardias({
+      semestre, instancia: n, nombre: mencion(n), cierre: info.cierre, revisar: enRevision(n),
+      alPedir: (id) => seguir(id, destino), alRevisar: () => historial.dibujar(semestre),
+    }) : null;
+    zonaFuera?.replaceChildren(...(n >= 1 ? [panelFuera({
       semestre, instancia: n, nombre: mencion(n), argumentos: { [legado() ? "semana" : "instancia"]: n },
       alRevisar: () => historial.dibujar(semestre),
-    }) : "");
+    }), tardias].filter(Boolean) : []));
   };
   alRevisarBuzon = zonaFuera ? (n) => { if (Number(n) === Number(semana.value)) pintarFuera(); } : () => {};
 

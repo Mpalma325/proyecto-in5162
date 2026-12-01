@@ -10,8 +10,9 @@ compatibility_date = "2026-09-01"
 
 # Cada hora (en UTC): encola los trabajos programados que ya caben en la cola y,
 # a la hora de Santiago del parámetro TUTORIA_HORA (18:00 si no está), responde
-# las dudas. La hora la filtra el Worker, así el cambio de horario de Chile no
-# la mueve (programado() en src/index.ts).
+# las dudas y busca las respuestas de Tests que llegaron después del cierre. La
+# hora la filtra el Worker, así el cambio de horario de Chile no la mueve
+# (programado() en src/index.ts).
 [triggers]
 crons = ["0 * * * *"]
 

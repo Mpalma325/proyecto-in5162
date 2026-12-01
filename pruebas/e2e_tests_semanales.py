@@ -23,7 +23,7 @@ import sys
 from unittest.mock import patch
 
 sys.path.insert(0, "pruebas")
-from comun import (check, correo_entrante, enviados, nota_ia, resultado,
+from comun import (CIERRE_ABIERTO, check, correo_entrante, enviados, nota_ia, resultado,
                    respuestas_falsas, semestre_desechable, sin_red, titulo)
 
 TRES_TABLAS = ("alumnos.csv", "notas.csv", "log_envios.csv")
@@ -811,7 +811,7 @@ _CABECERA_NUEVA = ("Instancia,Tipo,Numero,Estado,Envio,Cierre,Tema,Fecha de Entr
 def _fila_nueva(instancia, tipo, numero, estado, tema, pregunta):
     """Una fila del formato nuevo, con preguntas inventadas (el repo es público)."""
     valores = {"Instancia": instancia, "Tipo": tipo, "Numero": numero, "Estado": estado,
-               "Envio": "2026-11-23T10:15:00-03:00", "Cierre": "2026-11-30T10:15:00-03:00",
+               "Envio": "2026-11-23T10:15:00-03:00", "Cierre": CIERRE_ABIERTO,
                "Tema": tema, "Control P1": pregunta, "Control Pauta P1": "Lo esperado."}
     return ",".join(f'"{valores.get(c, "")}"' for c in _CABECERA_NUEVA.split(","))
 
@@ -945,7 +945,7 @@ def _instancia_1(tmp, control, tratamiento):
     import io
 
     fila = {"Instancia": "1", "Tipo": "Control", "Numero": "1", "Estado": "confirmada",
-            "Envio": "2026-11-23T10:15:00-03:00", "Cierre": "2026-11-30T10:15:00-03:00", "Tema": "Desigualdades",
+            "Envio": "2026-11-23T10:15:00-03:00", "Cierre": CIERRE_ABIERTO, "Tema": "Desigualdades",
             "Control P1": control, "Control Pauta P1": "Lo esperado.",
             "Tratamiento P1": tratamiento, "Tratamiento Pauta P1": "Lo esperado."}
     buf = io.StringIO()

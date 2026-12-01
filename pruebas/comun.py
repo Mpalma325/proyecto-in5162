@@ -10,13 +10,20 @@ import os
 import shutil
 import sys
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, ".")
 
 _ok = 0
 _fail = 0
+
+# Un Cierre que todavía no llega (en un mes, hora de Santiago), para las
+# instancias de prueba: lo que se responde «ahora» llega a tiempo. Con una
+# fecha fija, la prueba empezaba a fallar el día en que esa fecha pasaba,
+# porque lo que llega después del cierre no se corrige solo (tardias.py).
+CIERRE_ABIERTO = (datetime.now(timezone(timedelta(hours=-3))) + timedelta(days=30)).replace(
+    microsecond=0).isoformat()
 
 # Direcciones a las que se "envió" durante la prueba. Los flujos escriben acá
 # en lugar de tocar SMTP, así que basta mirar la lista para saber qué salió.

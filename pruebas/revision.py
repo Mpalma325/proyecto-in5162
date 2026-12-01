@@ -27,7 +27,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, "pruebas")
-from comun import (check, enviados, mensajes, nota_ia, resultado, respuestas_falsas,  # noqa: E402
+from comun import (CIERRE_ABIERTO, check, enviados, mensajes, nota_ia, resultado, respuestas_falsas,  # noqa: E402
                    semestre_desechable, sin_red, titulo)
 
 SEM = 4
@@ -383,7 +383,7 @@ def _preguntas_nuevas(tmp: Path, modos: dict[int, str | None]) -> None:
     filas = []
     for i, (inst, modo) in enumerate(modos.items(), start=1):
         valores = {"Instancia": str(inst), "Tipo": "Control", "Numero": str(i), "Estado": "confirmada",
-                   "Envio": "2026-11-23T10:15:00-03:00", "Cierre": "2026-11-30T10:15:00-03:00",
+                   "Envio": "2026-11-23T10:15:00-03:00", "Cierre": CIERRE_ABIERTO,
                    "Revision": modo or "", "Tema": f"Tema {i}", "Control P1": "¿Qué es un logit?",
                    "Control Pauta P1": "Lo esperado."}
         filas.append(",".join(f'"{valores.get(c, "")}"' for c in columnas))
