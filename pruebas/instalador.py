@@ -1737,6 +1737,12 @@ check("quita las marcas del pegado entre corchetes",
 check("Ctrl+V como carácter no cuenta como valor", limpiar_pegado("\x16") == "")
 preg = Preguntador(leer=lambda _t: "", leer_secreto=lambda _t: "\x1b[200~tok-1\x1b[201~\r\n", escribir=lambda *_a: None)
 check("pedir un secreto pegado devuelve solo el secreto", preg.pedir("Token", secreto=True) == "tok-1")
+dichos = []
+preg = Preguntador(leer=lambda _t: "", leer_secreto=lambda _t: "cfut_" + "x1Y2z3" * 8 * 1 + "cfut_" + "x1Y2z3" * 8,
+                   escribir=lambda *a: dichos.append(" ".join(map(str, a))))
+check("un token pegado dos veces queda una vez, y se dice cuántos caracteres llegaron",
+      preg.pedir("Token", secreto=True) == "cfut_" + "x1Y2z3" * 8 and any("recibidos 53 caracteres" in d for d in dichos),
+      dichos)
 check("la firma rechaza algo que parece un token",
       validar.error_nombre("cfut_" + "a1B2" * 10) is not None and validar.error_nombre("Equipo PRUEBA1") is None)
 

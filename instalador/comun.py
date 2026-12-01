@@ -243,6 +243,17 @@ def limpiar_pegado(valor: str | None) -> str:
     return _PEGADO.sub("", valor or "").strip()
 
 
+def sin_repetir(valor: str) -> str:
+    """Una clave pegada varias veces en un campo oculto (no se ve, así que se pega
+    de nuevo) queda una sola vez."""
+    for veces in range(2, 6):
+        if len(valor) % veces == 0:
+            parte = valor[:len(valor) // veces]
+            if len(parte) >= 20 and parte * veces == valor:
+                return parte
+    return valor
+
+
 class Preguntador:
     """Hace las preguntas. Las pruebas le pasan una lista de respuestas."""
 
@@ -258,7 +269,11 @@ class Preguntador:
                 valor = (self._leer_secreto if secreto else self._leer)(f"{texto}{sufijo}: ")
             except EOFError:
                 raise Falla("Se cortó la entrada antes de terminar las preguntas.")
-            valor = limpiar_pegado(valor) or defecto
+            valor = limpiar_pegado(valor)
+            if secreto and valor:
+                valor = sin_repetir(valor)
+                self.escribir(f"  (recibidos {len(valor)} caracteres)")
+            valor = valor or defecto
             if valor:
                 return valor
             self.escribir("  Falta este dato.")
