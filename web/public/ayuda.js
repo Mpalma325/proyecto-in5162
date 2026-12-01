@@ -6,10 +6,14 @@
 // una de módulos se ve si alguno está a la vista (seMuestra). Un id que
 // modulos.js todavía no conoce no se muestra. pruebas/manual.py compara esta
 // elección con la de Python (web/scripts/probar-manual.mjs).
+//
+// Afinar la pauta y Rúbricas siguen la corrección del semestre activo, como en
+// Configuración (conCorreccion): con pauta no se ven las secciones de rúbricas.
 
-import { el, modulosActivos, navegacion } from "./comun.js";
+import { api, el, modulosActivos, navegacion } from "./comun.js";
+import { cargarConfiguracion } from "./configuracion.js";
 import { SECCIONES } from "./manual.js";
-import { DONDE_SE_ACTIVAN, IDS, MODULOS, seMuestra } from "./modulos.js";
+import { conCorreccion, DONDE_SE_ACTIVAN, IDS, MODULOS, seMuestra } from "./modulos.js";
 
 /** Si se muestra una sección con estos `modulos` (vacío: siempre). */
 export function seccionVisible(activos, modulos) {
@@ -50,10 +54,21 @@ function dibujar(app, activos, conTodo) {
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
+/** Con qué corrige el semestre activo; sin semestre o sin poder leerlo, con pauta. */
+async function correccionActiva() {
+  try {
+    const semestre = (await api("/api/semestres")).find((s) => s.activo)?.id;
+    return semestre ? (await cargarConfiguracion(semestre)).correccion || "pauta" : "pauta";
+  } catch {
+    return "pauta";
+  }
+}
+
 async function iniciar() {
   document.getElementById("nav").replaceWith(navegacion());
   const app = document.getElementById("app");
-  const activos = await modulosActivos();
+  const [encendidos, correccion] = await Promise.all([modulosActivos(), correccionActiva()]);
+  const activos = conCorreccion(encendidos, correccion);
   const todo = el("input", { type: "checkbox" });
   const contenido = el("div");
   todo.addEventListener("change", () => dibujar(contenido, activos, todo.checked));
