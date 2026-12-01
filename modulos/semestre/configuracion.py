@@ -68,7 +68,7 @@ Los criterios de las rúbricas no van acá: tienen su archivo,
 `tests_semanales/criterios.json` (modulos/tests/rubrica.py), que la página
 edita en Configuración › Tests › Criterios.
 
-La escribe solo la página (Configuración › Semestre, que ya no muestra el
+La escribe solo la página (Configuración › Tests › Notas y correo, que ya no muestra el
 modo: se elige en cada instancia; la corrección, en Configuración › Tests). Un semestre sin el archivo (2026-2 y
 anteriores) sigue como siempre: `auto` y `nota`. Los semestres nuevos lo
 traen de la plantilla, con `revisar` de respaldo.

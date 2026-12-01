@@ -314,7 +314,7 @@ red = Red([("POST", r"/v1/chat/completions$", 404,
             {"error": {"message": "The model `gpt-5.4-mini` does not exist", "code": "model_not_found"}})])
 ok, msg = validar.probar_openai("sk-x", Ejecutor(abrir=red))
 check("sin el modelo por defecto: sirve, con aviso de dónde cambiarlo y de que el saldo no se vio",
-      ok is True and "gpt-5.4-mini" in msg and "Configuración › IA › Parámetros" in msg
+      ok is True and "gpt-5.4-mini" in msg and "Configuración › IA › Modelo y tutoría" in msg
       and "saldo" in msg, msg)
 
 # ---------------------------------------------------------------- 4. Cloudflare
@@ -808,8 +808,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("el sitio muestra solo lo marcado (Tests, Tareas y el experimento) y dice dónde se prende lo demás",
           "el sitio muestra: Tests por correo, Tareas grupales, Experimento con grupos, Afinar la pauta "
           "(lo demás se activa en "
-          "Configuración › IA › Parámetros)" in texto
-          and "Parámetros › Módulos activos" in " ".join(texto.split()), texto[-2500:])
+          "Configuración › General)" in texto
+          and "General › Módulos activos" in " ".join(texto.split()), texto[-2500:])
 
 # ---------------------------------------------------------------- 13. actualizar, estado, credenciales
 
@@ -1719,7 +1719,7 @@ check("solo Tareas: el sitio muestra Tareas, tutoría automática apagada (a man
 guia_tareas = " ".join(perfil.guia())
 check("solo Tareas: la lista de alumnos está en Configuración › Semestre › Alumnos y lo demás se prende en "
       "Módulos activos",
-      "Configuración › Semestre › Alumnos" in guia_tareas and "Parámetros › Módulos activos" in guia_tareas, guia_tareas)
+      "Configuración › Semestre › Alumnos" in guia_tareas and "General › Módulos activos" in guia_tareas, guia_tareas)
 preg, cola, vista = preguntas_con([])
 salida = []
 otra = C.preguntar(preg, Entorno(env.ruta), salida.append)

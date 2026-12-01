@@ -116,7 +116,7 @@ export function problemasGrupos(nombres) {
 const lleno = (t) => String(t ?? "").trim() !== "";
 
 /**
- * Lo que impide guardar la lista nueva de un semestre (Parámetros › Grupos),
+ * Lo que impide guardar la lista nueva de un semestre (General › Grupos),
  * además de problemasGrupos: quitar un grupo que tiene alumnos o su versión de
  * alguna pregunta, y cambiarle el nombre a un grupo que alumnos.csv escribe con
  * su nombre en vez de su clave (esos alumnos quedarían sin grupo, o en otro).

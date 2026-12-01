@@ -6,7 +6,7 @@ Para comparar versiones de una pregunta, el curso se reparte en grupos y cada es
 
 ## Los grupos del semestre
 
-Se definen en Configuración › IA › Parámetros, en la sección «Grupos de» seguida del nombre del semestre. Ahí se elige cuántos son y cómo se llaman. Un semestre nuevo parte con dos, «Grupo 1» y «Grupo 2», o con los que se pidieron al instalar la plataforma.
+Se definen en Configuración › General, en la sección «Grupos de» seguida del nombre del semestre. Ahí se elige cuántos son y cómo se llaman. Un semestre nuevo parte con dos, «Grupo 1» y «Grupo 2», o con los que se pidieron al instalar la plataforma.
 
 El nombre se puede cambiar cuando quiera. La plataforma anota a cada estudiante con el número de su grupo (`g1`, `g2`…), así que cambiar el nombre no mueve a nadie. Si en la columna Grupo de la lista de estudiantes escribió el nombre en vez del número, la página pide cambiarlo por el número antes de renombrar ese grupo.
 

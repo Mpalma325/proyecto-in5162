@@ -47,7 +47,8 @@ from modulos.semestre import configuracion as _configuracion
 from .plantilla import PLANTILLA
 
 PREFIJO = "CUESTIONARIO_"
-PARAMETROS = "Configuración › IA › Parámetros"
+GENERAL = "Configuración › General"
+MODELO = "Configuración › IA › Modelo y tutoría"
 
 # Los tipos de pregunta.
 UNA = "una"
@@ -144,7 +145,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
                    "El curso se divide al azar en grupos, que pueden recibir versiones distintas de la pregunta."),
         ),
         nota="No lee archivos adjuntos ni se conecta con otras plataformas: la lista de alumnos y las "
-             f"entregas se suben desde la página. Lo que no marque queda oculto y se activa en {PARAMETROS}.",
+             f"entregas se suben desde la página. Lo que no marque queda oculto y se activa en {GENERAL}.",
     ),
     Pregunta(
         "con_nota", UNA, "En Tests, ¿llevan nota?", "Nota",
@@ -260,13 +261,13 @@ PREGUNTAS: tuple[Pregunta, ...] = (
     Pregunta("n_grupos", NUMERO, "En el experimento, ¿en cuántos grupos se divide el curso?", "Grupos",
              defecto=str(_configuracion.GRUPOS_AL_CREAR), minimo=2, maximo=_configuracion.MAX_GRUPOS,
              nota="Parten como «Grupo 1», «Grupo 2»… Los nombres y el número se cambian en cada semestre, en "
-                  f"{PARAMETROS} › Grupos.",
+                  f"{GENERAL} › Grupos.",
              cuando=((usa("experimento"),),)),
 )
 POR_CLAVE = {p.clave: p for p in PREGUNTAS}
 
 # Las partes del sitio que se ocultan si no se usan (parámetro MODULOS), con el
-# nombre de Configuración › IA › Parámetros › Módulos activos
+# nombre de Configuración › General › Módulos activos
 # (web/public/modulos.js), en el orden del sitio. Sin el parámetro el sitio
 # muestra todo, como IN5162.
 MODULOS = {"tests": "Tests por correo", "tareas": "Tareas grupales", "seguimiento": "Seguir el avance",
@@ -676,11 +677,9 @@ class Perfil:
     def guia(self) -> list[str]:
         """«Lo que sigue», según lo que eligió."""
         tests = "tests" in self.modulos()
-        # Sin Tests, el grupo de Alumnos se llama «Semestre» (web/public/modulos.js).
-        grupo = "Tests" if tests else "Semestre"
         pasos = ["Entrar (llega un código al correo), abrir Configuración y crear el semestre con "
                  "«Nuevo semestre…»: queda activo.",
-                 f"Subir la lista de alumnos (columnas Nombre y Correo) en Configuración › {grupo} › Alumnos."]
+                 "Subir la lista de alumnos (columnas Nombre y Correo) en Configuración › Semestre › Alumnos."]
         if tests:
             pasos.append("Escribir las preguntas en Configuración › Tests › Preguntas y revisar la pauta y los "
                          "correos en Configuración › IA › Prompts.")
@@ -689,7 +688,7 @@ class Perfil:
                          "recibe solo comentarios.")
         if self.usa("experimento"):
             n = self.una("n_grupos") or str(_configuracion.GRUPOS_AL_CREAR)
-            pasos.append(f"Ponerles nombre a los {n} grupos en {PARAMETROS} › Grupos y escribir en "
+            pasos.append(f"Ponerles nombre a los {n} grupos en {GENERAL} › Grupos y escribir en "
                          "Configuración › Tests › Preguntas la versión de cada grupo que reciba una distinta: "
                          "el que no tiene la suya recibe la del primero. El reparto se fija con el primer "
                          "envío real.")
@@ -702,7 +701,7 @@ class Perfil:
         tutoria = self.una("tutoria")
         if tutoria == "diaria":
             pasos.append(f"La tutoría responde sola cada día a las {self.una('tutoria_hora')} (hora de Chile). "
-                         f"La hora y el interruptor están en {PARAMETROS}.")
+                         f"La hora y el interruptor están en {MODELO}.")
         elif tutoria == "manual":
             # Sin Tests, el botón está en Tareas (web/public/tareas.js).
             if not tests:
@@ -735,8 +734,7 @@ class Perfil:
                          "Para corregir con pauta: Configuración › Tests › Corrección.")
         # Probar criterio y Rúbricas no tienen casilla: van con la corrección.
         if any(m not in self.modulos() for m in MODULOS if m not in MODULOS_DE_CORRECCION.values()):
-            pasos.append("Lo que no marcó no aparece en el sitio. Se activa en Configuración › IA › "
-                         "Parámetros › Módulos activos.")
+            pasos.append(f"Lo que no marcó no aparece en el sitio. Se activa en {GENERAL} › Módulos activos.")
         return pasos
 
 

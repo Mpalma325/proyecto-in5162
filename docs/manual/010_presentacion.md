@@ -38,7 +38,7 @@ La plataforma realiza ese proceso de manera automática, con menos tiempo de pre
 6. Envía los correos desde la cuenta de correo del curso, a la hora programada o cuando usted lo pida.
 7. Registra las respuestas de cada estudiante, las corrige con IA y le envía su retroalimentación, de inmediato o después de que usted la revise.
 
-Cada curso activa las partes que usa. Este manual muestra solo las activadas en este curso; las demás se activan en Configuración › IA › Parámetros › Módulos activos. Desactivar una parte la oculta y no borra nada.
+Cada curso activa las partes que usa. Este manual muestra solo las activadas en este curso; las demás se activan en Configuración › General › Módulos activos. Desactivar una parte la oculta y no borra nada.
 
 ## Beneficios principales
 

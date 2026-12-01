@@ -1803,7 +1803,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
         dibujar();
       } }, "+ Agregar pregunta")
       : el("p", { class: "nota-pie" }, `Hasta ${maximo} ${maximo === 1 ? "pregunta" : "preguntas"} por `
-        + `${legado ? "semana" : "instancia"}. Se cambia en Semestre › Notas y correo, «Preguntas por test».`);
+        + `${legado ? "semana" : "instancia"}. Se cambia en Tests › Notas y correo, «Preguntas por test».`);
 
     const nombre = legado ? `Semana ${borrador.numero}` : nombreDe(borrador);
     botonGuardar.textContent = legado ? `Guardar semana ${borrador.numero}` : `Guardar ${nombre}`;

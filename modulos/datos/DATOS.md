@@ -70,7 +70,7 @@ máxima y con los decimales de la escala. Una nota bajo la mínima (un 3,0 en
 una escala de 4 a 7) se acepta sin logro.
 
 `escala_trabajo.py` es el trabajo `datos.escala`, que pide Configuración ›
-Semestre. Con `--dry-run` dice qué cambiaría; en real escribe
+Tests › Notas y correo. Con `--dry-run` dice qué cambiaría; en real escribe
 `escala_notas.json`, recalcula Nota y Logro de las filas de Tests y deja un
 evento `recalculo` por nota que cambió, con `Detalle` «escala 4-7/1 → 1-7/1;
 por profe@x.cl». No manda correos. Las notas de un ajuste sin logro, las que

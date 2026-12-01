@@ -29,12 +29,23 @@ La pantalla tiene dos zonas:
 
 | Bloque | Pestañas | Para qué sirve |
 |---|---|---|
-| Tests | Alumnos · Preguntas · Corrección · Rúbricas · Criterios | Quiénes reciben las preguntas, cuáles son y cómo se corrigen |
-| Tareas | Entregas · Feedback · Contexto · Tolerancias | Configuración de las tareas y de su evaluación |
-| La IA | Prompts · Probar criterio · Parámetros | Instrucciones y ajustes de la IA, y los textos de los correos |
-| Semestre | Notas y correo | La escala de notas de Tests, cuántas preguntas lleva cada instancia y lo que muestra el correo de corrección |
-| Registro | Historial | Registro de los cambios hechos a los archivos |
+| Semestre | Alumnos · Historial | Quiénes son los estudiantes y el registro de los cambios hechos a los archivos |
+| Tests | Preguntas · Corrección · Rúbricas · Criterios · Notas y correo | Las preguntas, cómo se corrigen, la escala de notas, cuántas preguntas lleva cada instancia y lo que muestra el correo de corrección |
+| Tareas | Entregas · Feedback · Contexto · Escala y tolerancias | Configuración de las tareas y de su evaluación |
+| IA | Prompts · Probar criterio · Modelo y tutoría | Las instrucciones de la IA y los textos de los correos, el modelo, la tutoría automática y los precios de la API |
+| Todos los semestres | General | Las partes que usa el curso, el remitente de los correos, los grupos y las credenciales |
 
-Solo se ven los bloques y las pestañas de las partes que usa el curso. Sin Tests, el primer bloque se llama Semestre y tiene solo Alumnos. Rúbricas, Criterios y Probar criterio dependen de cómo corrige el semestre (Tests › Corrección): con rúbrica se ven Rúbricas y Criterios, y con pauta, Probar criterio.
+Casi todo es del semestre elegido arriba. Valen para todos los semestres General, Modelo y tutoría y la escala de Tareas; cada sección lo indica.
+
+Solo se ven los bloques y las pestañas de las partes que usa el curso. Rúbricas, Criterios y Probar criterio dependen de cómo corrige el semestre (Tests › Corrección): con rúbrica se ven Rúbricas y Criterios, y con pauta, Probar criterio.
 
 La pestaña activa aparece resaltada con una línea azul arriba.
+
+## General
+
+Lo que está en Configuración › General, en el bloque «Todos los semestres», rige para cualquier semestre desde el próximo trabajo.
+
+- **Módulos activos**: las partes de la plataforma que usa el curso. Lo que se desactiva deja de verse en el menú, en las pestañas y en este manual; no se borra nada y al activarlo vuelve como estaba. Hace falta dejar Tests o Tareas. Afinar la pauta (Probar criterio) y Rúbricas no tienen casilla: van con la corrección del semestre, que se elige en Configuración › Tests › Corrección.
+- **Remitente de los correos**: el nombre que ve el estudiante, por ejemplo «Coordinación del curso». La dirección no cambia.
+- **Grupos**: si se reparte a los estudiantes en grupos y la semilla del sorteo; debajo, cuántos grupos tiene el semestre elegido arriba y cómo se llaman. Aparece con «Experimento con grupos» activado y sigue a la vista mientras el reparto esté activado, para poder desactivarlo.
+- **Credenciales**: la clave de la IA y la contraseña del correo no pasan por la plataforma. Las cambia quien instaló el curso, con `python3 instalar.py credenciales`.

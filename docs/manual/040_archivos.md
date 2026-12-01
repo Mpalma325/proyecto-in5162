@@ -47,7 +47,7 @@ Para cargar el archivo, use «Reemplazar con un CSV…» en la pestaña correspo
 
 Conserve siempre el archivo original en Excel, además del CSV. No sobrescriba el CSV de un envío anterior. Guarde los archivos en una ubicación segura y con acceso restringido.
 
-Cada cambio hecho desde la plataforma queda en Configuración › Registro › Historial con la versión anterior, que se puede descargar.
+Cada cambio hecho desde la plataforma queda en Configuración › Semestre › Historial con la versión anterior, que se puede descargar.
 
 ## Validación de los archivos al cargarlos
 

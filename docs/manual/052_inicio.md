@@ -47,7 +47,7 @@ Este apartado informa cuánto cuesta utilizar la inteligencia artificial, en dó
 
 En la línea de abajo se desglosa el gasto por tipo de uso: evaluaciones, dudas de alumnos, resúmenes, pruebas de criterio, rúbricas y tareas. Enviar las preguntas no usa la IA y no tiene costo. Responder las dudas de los estudiantes sí: cada duda respondida es una llamada.
 
-Los montos salen de los precios guardados en Configuración › IA › Parámetros; sin precio, la plataforma muestra los tokens. El gasto se registra desde la fecha indicada en la línea. Los trabajos anteriores que no registraron su costo se calculan con los precios actuales, por lo que esas cifras son aproximadas.
+Los montos salen de los precios guardados en Configuración › IA › Modelo y tutoría; sin precio, la plataforma muestra los tokens. El gasto se registra desde la fecha indicada en la línea. Los trabajos anteriores que no registraron su costo se calculan con los precios actuales, por lo que esas cifras son aproximadas.
 
 El gasto se cobra a la cuenta de OpenAI cuya clave se instaló. Recargarla es tarea del profesor a cargo del curso.
 

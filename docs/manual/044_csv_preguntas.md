@@ -2,7 +2,7 @@
 titulo: CSV de preguntas
 modulos: tests
 ---
-Una fila es una instancia (un test, un control, una evaluación), con hasta tres preguntas por grupo. Un semestre que subió «Preguntas por test» (Configuración › Semestre › Notas y correo) lee también `P4` y las que siguen, hasta ese número. Lo habitual es prepararla en Configuración › Tests › Preguntas, que escribe estas columnas automáticamente; manualmente conviene modificar solo los textos. La vista «Tabla completa» de esa pestaña tiene «Descargar CSV» para descargar el archivo con sus columnas.
+Una fila es una instancia (un test, un control, una evaluación), con hasta tres preguntas por grupo. Un semestre que subió «Preguntas por test» (Configuración › Tests › Notas y correo) lee también `P4` y las que siguen, hasta ese número. Lo habitual es prepararla en Configuración › Tests › Preguntas, que escribe estas columnas automáticamente; manualmente conviene modificar solo los textos. La vista «Tabla completa» de esa pestaña tiene «Descargar CSV» para descargar el archivo con sus columnas.
 
 | Columna | Descripción | Tipo de dato | Obligatoria |
 |---|---|---|---|

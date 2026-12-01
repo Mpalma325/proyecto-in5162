@@ -164,7 +164,7 @@ Una entrega se salta, sin gastar API, cuando no se pudo recortar ninguna de las
 cuatro preguntas, cuando suma menos de 8.000 caracteres, o cuando no hay forma
 de saber quiénes son los integrantes. El mínimo es `tareas_minimo_caracteres`
 de `configuracion.json` (de 0 a 100000; con 0 no se mira el largo), que se
-cambia en Configuración › Tareas › Tolerancias. Ahí mismo está
+cambia en Configuración › Tareas › Escala y tolerancias. Ahí mismo está
 `tareas_atraso_tolerado`: los minutos que un envío programado puede atrasarse y
 seguir contando el plazo desde la hora programada (5 por defecto, de 0 a 60).
 

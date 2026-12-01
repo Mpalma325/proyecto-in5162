@@ -55,7 +55,7 @@ Un semestre con el prompt viejo sigue igual que siempre.
 `nota`, `puntajes` o `nada`. La nota se registra igual en los tres casos.
 El equipo docente ve siempre la corrección completa (`texto_docente`).
 
-La escala se cambia desde Configuración › Semestre › Notas y correo, con el trabajo
+La escala se cambia desde Configuración › Tests › Notas y correo, con el trabajo
 `datos.escala` (modulos/datos/DATOS.md). Las notas de Tests ya registradas se
 recalculan con la escala nueva; cada evaluación queda con la escala con que se
 calculó (`escala=` en Versiones).

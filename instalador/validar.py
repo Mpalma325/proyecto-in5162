@@ -31,9 +31,11 @@ PARECE_CLAVE = re.compile(r"^[A-Za-z0-9_-]{30,}$")
 
 CF_API = "https://api.cloudflare.com/client/v4"
 OPENAI_API = "https://api.openai.com/v1"
-# El modelo que usa config.py si nadie lo cambia en Configuración › IA › Parámetros.
+# El modelo que usa config.py si nadie lo cambia en Configuración › IA › Modelo y tutoría.
 MODELO_POR_DEFECTO = "gpt-5.4-mini"
-PARAMETROS = "Configuración › IA › Parámetros"
+# Dónde se cambia cada cosa en el sitio (web/public/datos.js, SECCIONES).
+GENERAL = "Configuración › General"
+MODELO = "Configuración › IA › Modelo y tutoría"
 
 
 # ---------------------------------------------------------------- formato
@@ -210,7 +212,7 @@ def probar_openai(clave: str, ej: Ejecutor, modelo: str = MODELO_POR_DEFECTO) ->
     if estado == 404 and codigo == "model_not_found":
         return True, (f"La clave sirve, pero la cuenta no tiene el modelo {modelo}, que es el que se usa "
                       "por defecto, así que no se pudo comprobar el saldo. Después de instalar, elija otro "
-                      f"modelo en {PARAMETROS} y revise el saldo en platform.openai.com.")
+                      f"modelo en {MODELO} y revise el saldo en platform.openai.com.")
     if estado == 403:
         return False, (f"OpenAI no deja usar esta clave (403: {mensaje[:160]}). Revise en "
                        "platform.openai.com que la cuenta y el proyecto de la clave estén activos.")

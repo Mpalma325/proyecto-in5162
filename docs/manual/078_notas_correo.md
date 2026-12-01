@@ -2,7 +2,7 @@
 titulo: Escala de notas y correo de corrección
 modulos: tests
 ---
-Se fijan por semestre en Configuración › Semestre › Notas y correo.
+Se fijan por semestre en Configuración › Tests › Notas y correo.
 
 ## En el correo de corrección, mostrar
 

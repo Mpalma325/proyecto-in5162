@@ -39,4 +39,4 @@ Este panel aparece en las instancias que tienen hora de cierre y no están en bo
 
 ## Lo que recibe el estudiante
 
-En modo automático, el feedback sale apenas se corrige. Lo que muestra (puntajes y nota, solo puntajes o ningún número) y si el número va como nota, porcentaje o puntaje se eligen por semestre en Configuración › Semestre › Notas y correo. Si la IA devuelve algo que la plataforma no entiende, esa corrección queda esperando revisión aunque la instancia sea automática.
+En modo automático, el feedback sale apenas se corrige. Lo que muestra (puntajes y nota, solo puntajes o ningún número) y si el número va como nota, porcentaje o puntaje se eligen por semestre en Configuración › Tests › Notas y correo. Si la IA devuelve algo que la plataforma no entiende, esa corrección queda esperando revisión aunque la instancia sea automática.

@@ -30,26 +30,26 @@ Cuando alguien aprieta "Evaluar", el Worker anota el trabajo y le avisa al motor
 - **Desde la página solo se escriben los archivos que se editan a mano**: las listas de alumnos, las preguntas, los prompts, las entregas y la asignación de preguntas de tareas (`EDITABLES` en el Worker). Una entrega ya subida no se reemplaza. Los demás archivos solo los escriben los trabajos.
 - **Toda escritura desde la página tiene que venir de la página.** El Worker rechaza cualquier pedido que no sea de lectura si su `Origin` no es el sitio: así una página ajena, abierta por alguien con sesión, no puede pedir un trabajo a su nombre. La cookie de Access va además con `SameSite=Lax`.
 - **Nada se pisa sin saberlo.** Cada escritura lleva la versión que se leyó (`If-Match`); si en la nube cambió mientras tanto, el Worker responde 409 en vez de reemplazarla. Vale para el motor, la página y `subir`.
-- **Historial.** Antes de reemplazar un archivo, el Worker guarda la versión anterior en R2 (`historial/`) y anota quién la cambió en la tabla `ediciones`. Se ve en Configuración › Registro › Historial.
+- **Historial.** Antes de reemplazar un archivo, el Worker guarda la versión anterior en R2 (`historial/`) y anota quién la cambió en la tabla `ediciones`. Se ve en Configuración › Semestre › Historial.
 - **Dos tokens con lo mínimo.** `TOKEN_MOTOR` lo usa el motor para leer y escribir archivos y trabajos; no sirve para ver la reportería ni para pedir trabajos. `TOKEN_WEB` lo usa el Worker para avisarle al motor.
 
 ## Lo que se muestra: MODULOS
 
-El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa el curso, separadas por coma. Sin el parámetro, o vacío, se ve todo, como en IN5162. El instalador lo llena con los usos del cuestionario, y se cambia en Configuración › IA › Parámetros › Módulos activos. Ocultar nunca borra datos ni archivos y no cambia lo que hacen los trabajos: solo deja de mostrar.
+El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa el curso, separadas por coma. Sin el parámetro, o vacío, se ve todo, como en IN5162. El instalador lo llena con los usos del cuestionario, y se cambia en Configuración › General › Módulos activos. Ocultar nunca borra datos ni archivos y no cambia lo que hacen los trabajos: solo deja de mostrar.
 
 | Módulo | Si está apagado, no se ve |
 |---|---|
-| `tests` | Tests en el menú; Configuración › Tests › Preguntas y Corrección, y Semestre › Notas y correo; en Inicio, la instancia en curso, sus avisos y el buscador de alumnos |
-| `tareas` | Tareas en el menú; el grupo Tareas de Configuración; la escala de Tareas en Parámetros |
+| `tests` | Tests en el menú; el grupo Tests de Configuración (Preguntas, Corrección y Notas y correo); en Inicio, la instancia en curso, sus avisos y el buscador de alumnos |
+| `tareas` | Tareas en el menú; el grupo Tareas de Configuración, con la escala de Tareas |
 | `seguimiento` | El avance de Resultados › Curso; el paso Resumen de Tests |
 | `analisis` | Originalidad y Correlaciones, plegadas al final de Resultados › Curso (sin `seguimiento`, Curso muestra solo esas dos, abiertas) |
-| `experimento` | Resultados › Grupos, el filtro por grupo y la sección de grupos de Parámetros |
+| `experimento` | Resultados › Grupos, el filtro por grupo y la sección de grupos de Configuración › General |
 | `criterio` | Configuración › IA › Probar criterio |
 | `rubricas` | Configuración › Tests › Rúbricas y Criterios |
 
 `criterio` y `rubricas` no se prenden a mano: van con la corrección del semestre (`correccion` en `configuracion.json`). Con pauta se ve Probar criterio y no Rúbricas; con rúbrica, al revés, diga lo que diga `MODULOS` (`conCorreccion` en `public/modulos.js`). Módulos activos no tiene casilla para ellos y, al guardar, los deja en la lista como estaban.
 
-Los cinco últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en la lista. Sin Tests, Alumnos queda en Configuración (la usan las tareas) bajo el rótulo «Semestre». Resultados › Alumnos, con los ajustes de nota, y Descargar datos no dependen de ningún módulo: ahí se ve y se ajusta cada nota. Resultados va por nivel (Alumnos, Grupos y Curso); lo que falta atender está en Tests: las respuestas sin nota en Evaluar respuestas, las correcciones por aprobar en Revisar y las dudas en Responder dudas. Las direcciones de antes (`#Pendientes`, `#Dudas`, `#Originalidad`, `#Correlaciones`, `#Ajustes`) llevan a su lugar nuevo (`irAOtraPagina` y `SECCIONES_DE_ANTES` en `public/app.js`). Una dirección directa a algo apagado (`/tareas`, `/resultados#Grupos`) muestra un aviso con el enlace a Parámetros. En Parámetros, la tutoría automática y el reparto en grupos siguen a la vista mientras estén encendidos, aunque su módulo esté apagado, para que se puedan apagar.
+Los cinco últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en la lista. Alumnos e Historial están en el grupo Semestre de Configuración y se ven siempre (Alumnos la usan también las tareas). Resultados › Alumnos, con los ajustes de nota, y Descargar datos no dependen de ningún módulo: ahí se ve y se ajusta cada nota. Resultados va por nivel (Alumnos, Grupos y Curso); lo que falta atender está en Tests: las respuestas sin nota en Evaluar respuestas, las correcciones por aprobar en Revisar y las dudas en Responder dudas. Las direcciones de antes (`#Pendientes`, `#Dudas`, `#Originalidad`, `#Correlaciones`, `#Ajustes`) llevan a su lugar nuevo (`irAOtraPagina` y `SECCIONES_DE_ANTES` en `public/app.js`). Una dirección directa a algo apagado (`/tareas`, `/resultados#Grupos`) muestra un aviso con el enlace a Parámetros. En Parámetros, la tutoría automática y el reparto en grupos siguen a la vista mientras estén encendidos, aunque su módulo esté apagado, para que se puedan apagar.
 
 La lógica está en `public/modulos.js`, sin pantalla; `scripts/probar-modulos.mjs` la prueba junto con la validación del Worker.
 
@@ -135,7 +135,7 @@ pregunta N ya está en Control 5». `scripts/probar-avisos.mjs` compara las
 gemelas con el Python (`pruebas/avisos.py`).
 
 Los grupos del semestre son `grupos` de `configuracion.json` (`grupos.js`,
-gemela de `modulos/semestre/configuracion.py`). Se editan en Parámetros ›
+gemela de `modulos/semestre/configuracion.py`). Se editan en General ›
 Grupos, en la sección del semestre elegido: cuántos y sus nombres; se quitan
 al final y nunca uno con alumnos o con su versión de alguna pregunta
 (`problemasCambioGrupos`). Un semestre sin la clave sigue con control y
@@ -173,7 +173,7 @@ recorrido completo.
 
 ## El horario de los Tests
 
-Se fija en Configuración › Semestre › Notas y correo: día y hora de
+Se fija en Configuración › Tests › Notas y correo: día y hora de
 envío y de cierre, por ejemplo viernes a las 12:00 y lunes a las 10:15, o «Sin
 horario por defecto». Va en la clave `horario` de `configuracion.json`; sin la
 clave, o con `null` (la plantilla), cada instancia nueva parte con Envío y
@@ -192,7 +192,7 @@ falta a los borradores con la misma regla, sin tocar las fechas que ya están.
 
 ## La escala de notas de Tests
 
-Se cambia en Configuración › Semestre › Notas y correo, y solo en un semestre con
+Se cambia en Configuración › Tests › Notas y correo, y solo en un semestre con
 `configuracion.json`; en los otros la página dice que usa la configuración de
 antes. «Ver qué cambia» pide `datos.escala` en modo prueba y muestra cuántas
 notas cambian, la media antes y después y las que quedan fijas. «Guardar y
@@ -210,11 +210,11 @@ Cinco claves opcionales; sin ellas todo funciona como antes de existir:
 
 | Clave | Por defecto | Rango | Dónde se cambia |
 |---|---|---|---|
-| `preguntas_por_test` | 3 | 1 a 9 | Semestre › Notas y correo |
-| `limite_respuestas_tutoria` | 4 | 1 a 20 | IA › Parámetros, junto a la tutoría |
-| `tareas_atraso_tolerado` | 5 (minutos) | 0 a 60 | Tareas › Tolerancias |
-| `tareas_minimo_caracteres` | 8000 | 0 a 100000 | Tareas › Tolerancias |
-| `correo_partes` | todas, con su rótulo | `{parte: {mostrar, rotulo}}` | Semestre › Notas y correo |
+| `preguntas_por_test` | 3 | 1 a 9 | Tests › Notas y correo |
+| `limite_respuestas_tutoria` | 4 | 1 a 20 | IA › Modelo y tutoría, junto a la tutoría |
+| `tareas_atraso_tolerado` | 5 (minutos) | 0 a 60 | Tareas › Escala y tolerancias |
+| `tareas_minimo_caracteres` | 8000 | 0 a 100000 | Tareas › Escala y tolerancias |
+| `correo_partes` | todas, con su rótulo | `{parte: {mostrar, rotulo}}` | Tests › Notas y correo |
 
 `modulos/semestre/configuracion.py` las lee (`OPCIONES`, `opciones_de`,
 `correo_partes`) y `public/configuracion.js` es su gemela (`opcionesDe`,

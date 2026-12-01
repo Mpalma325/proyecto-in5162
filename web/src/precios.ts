@@ -1,6 +1,6 @@
 /**
  * Precios sugeridos de la API, para no cargar a mano el de cada modelo en
- * Configuración › Parámetros.
+ * Configuración › IA › Modelo y tutoría.
  *
  * Se leen de listas públicas con muchos proveedores (OpenAI, Anthropic, Google,
  * Mistral, DeepSeek...). Cada fuente es una entrada de FUENTES: su lector la

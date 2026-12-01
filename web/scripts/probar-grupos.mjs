@@ -115,7 +115,7 @@ for (const { nombre, texto, recibe: porInstancia } of esperado.deAntes ?? []) {
 check("sin la lista, los grupos salen de las columnas del archivo",
   j(P.gruposDelArchivo(leerCsv(esperado.texto)).map((g) => g.clave)) === j(["g1", "g2", "g3"]));
 
-// ---------------------------------------------------------------- Parámetros › Grupos
+// ---------------------------------------------------------------- General › Grupos
 const cuatro = grupos;
 const alumnos = [{ Correo: "a@x", Grupo: "g4" }, { Correo: "b@x", Grupo: "Rojo" }, { Correo: "c@x", Grupo: "" }];
 const tabla = leerCsv(esperado.texto);

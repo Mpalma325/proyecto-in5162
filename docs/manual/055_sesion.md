@@ -20,7 +20,7 @@ Al terminar, haga clic en «Cerrar sesión», arriba a la derecha. La sesión du
 
 No deje su sesión abierta en computadores compartidos o públicos. No comparta su correo ni el código: quien ingrese con ellos actuará como usted en la plataforma en todo ámbito. Todas las personas de la lista de acceso pueden hacer lo mismo en la plataforma, y la plataforma anota quién hizo cada acción.
 
-Si cree que alguien accedió con su correo, hay que sacarlo de la lista de acceso (ver más abajo). Configuración › Registro › Historial y la columna «Quién» de «Últimos trabajos» muestran quién hizo cada cambio y cada envío.
+Si cree que alguien accedió con su correo, hay que sacarlo de la lista de acceso (ver más abajo). Configuración › Semestre › Historial y la columna «Quién» de «Últimos trabajos» muestran quién hizo cada cambio y cada envío.
 
 ## Problemas frecuentes al ingresar
 

@@ -6,7 +6,7 @@
 // escriben los trabajos, y el Worker rechaza cualquier otra ruta.
 //
 // Los grupos de pestañas de un módulo apagado en MODULOS (modulos.js) no se
-// muestran; los módulos se prenden y apagan en Parámetros › Módulos activos.
+// muestran; los módulos se prenden y apagan en General › Módulos activos.
 // Probar criterio y Rúbricas van con la corrección del semestre (Tests ›
 // Corrección): con pauta se ve la primera; con rúbrica, la segunda.
 
@@ -81,7 +81,7 @@ let sinGuardar = false; // hay un editor con cambios que no se guardaron
 
 // La dirección es #datos/<pestaña>[/<semana>]: la semana (o instancia) de
 // Preguntas o de Rúbricas, que comparten la elegida. "#parametros" era la de
-// Parámetros cuando estaba aparte; sigue funcionando.
+// Parámetros (hoy General) cuando estaba aparte; sigue funcionando.
 const [pestanaInicial, subInicial, semanaInicial] = location.hash.slice(1).split("/");
 // Tareas › Alumnos ya no existe: Tareas usa la misma lista que los tests (alumnos.csv).
 const pestanaDeHash = (p, s) => (p === "parametros" ? "parametros" : s === "alumnos-tareas" ? "alumnos" : s || "alumnos");
@@ -957,7 +957,7 @@ function quienCambio(claves) {
   return el("p", { class: "guardado-por" }, `Último cambio: ${u.por}, ${cuando}`);
 }
 
-// Secciones de Parámetros con cambios sin guardar; sinGuardar es verdadero si hay alguna.
+// Secciones de parámetros con cambios sin guardar; sinGuardar es verdadero si hay alguna.
 const parametrosSinGuardar = new Set();
 
 /**
@@ -1185,81 +1185,48 @@ function mostrarSugerencia(f, guardado, sugerido, duda) {
   return d;
 }
 
-function vistaParametros() {
-  const modelo = el("input", { type: "text", list: "modelos", value: valor("MODELO"), size: 18 });
-  const temperatura = el("input", { type: "range", min: "0", max: "1", step: "0.05", value: valor("TEMPERATURA") });
-  const tempTexto = el("span", {}, Number(valor("TEMPERATURA")).toFixed(2));
-  temperatura.addEventListener("input", () => { tempTexto.textContent = Number(temperatura.value).toFixed(2); });
-  const maxTokens = numero({ min: "500", max: "8000", step: "100", value: valor("MAX_TOKENS") });
+// Los parámetros (tabla `parametros` de D1) valen para todos los semestres y
+// van con su tema: Módulos activos, el remitente y los grupos en General
+// (#datos/parametros, la dirección de siempre); el modelo, la tutoría y los
+// precios en IA › Modelo y tutoría; la escala de Tareas en Tareas › Escala y
+// tolerancias. Cada sección dice que vale para todos los semestres.
+const entre = (input, min, max) => Math.min(max, Math.max(min, Number(input.value)));
 
-  const notaMin = numero({ min: "1", max: "6.9", step: "0.1", value: Number(valor("NOTA_MIN")).toFixed(1) });
-  const notaMax = numero({ min: "1.1", max: "10", step: "0.1", value: Number(valor("NOTA_MAX")).toFixed(1) });
-  const tareaDef = el("input", { type: "text", value: valor("TAREA_DEFAULT"), size: 6, pattern: "T\\d{1,2}" });
-
+/** Configuración › Todos los semestres › General: módulos activos, remitente, grupos y credenciales. */
+function vistaGeneral() {
   const grupos = el("input", { type: "checkbox", checked: valor("GRUPO_CONTROL_TRATAMIENTO") === "true" });
   const semilla = numero({ min: "0", max: "99999", step: "1", value: valor("GRUPO_SEED") });
-  // Sin valor guardado está prendida (DEFECTO): solo "false" la apaga, igual que en el Worker.
-  const tutoria = el("input", { type: "checkbox", checked: valor("TUTORIA_AUTOMATICA") !== "false" });
-  // Horas en punto, como las valida el Worker (el cron corre cada hora). Lo que no
-  // se entienda se muestra como las 18:00, que es lo que hace el Worker con ello.
-  const horaGuardada = HORAS_TUTORIA.includes(valor("TUTORIA_HORA")) ? valor("TUTORIA_HORA") : DEFECTO.TUTORIA_HORA;
-  const horaTutoria = el("select", { "aria-label": "Hora de la tutoría" },
-    HORAS_TUTORIA.map((h) => el("option", { value: h, selected: h === horaGuardada }, h)));
   // Lo mismo que acepta el Worker: va en el encabezado From. Los bordes se recortan al guardar.
   const remitente = el("input", { type: "text", value: valor("NOMBRE_REMITENTE"), size: 32, maxlength: "80",
     pattern: '[^<>"]*', placeholder: "Coordinación del curso", title: "Hasta 80 caracteres, sin < > ni comillas" });
-
-  const entre = (input, min, max) => Math.min(max, Math.max(min, Number(input.value)));
-
-  parametrosSinGuardar.clear();
-  const [precios, leerPrecios_] = camposPrecios();
   const [modulos, leerModulos_] = camposModulos();
-  // Las secciones de un módulo apagado no se ven (seccionesParametros); se
-  // ajustan otra vez al guardar Módulos activos.
-  const secciones = {
-    tareas: formulario("Escala de las tareas", null, [
-      el("label", { class: "campo" }, "Nota mínima", notaMin),
-      el("label", { class: "campo" }, "Nota máxima", notaMax),
-      el("label", { class: "campo" }, "Tarea por defecto", tareaDef),
-    ], () => ({
-      NOTA_MIN: entre(notaMin, 1, 6.9).toFixed(1),
-      NOTA_MAX: entre(notaMax, 1.1, 10).toFixed(1),
-      TAREA_DEFAULT: tareaDef.value.trim(),
-    }), "Guardado."),
-    grupos: formulario("Grupos", "Cada alumno recibe la versión de la pregunta de su grupo. Cuántos grupos hay "
-      + "y cómo se llaman se elige en cada semestre, aquí abajo.", [
-      el("label", { class: "campo interruptor" }, grupos, "Repartir a los alumnos en grupos"),
-      campoExplicado("Semilla del sorteo", semilla, "Solo afecta a quienes aún no tienen grupo."),
-    ], () => ({
-      GRUPO_CONTROL_TRATAMIENTO: grupos.checked ? "true" : "false",
-      GRUPO_SEED: String(Math.round(entre(semilla, 0, 99999))),
-    }), "Guardado.", () => avisarGrupos()),
-    tutoria: formulario("Tutoría automática", "Cada día, a la hora elegida (Santiago), responde por correo las dudas "
-      + "de los alumnos sobre su corrección. Envía correos reales.", [
-      el("label", { class: "campo interruptor" }, tutoria, "Responder dudas todos los días"),
-      el("label", { class: "campo" }, "Hora", horaTutoria),
-    ], () => ({ TUTORIA_AUTOMATICA: tutoria.checked ? "true" : "false", TUTORIA_HORA: horaTutoria.value }), "Guardado."),
-  };
+
+  const seccionGrupos = formulario("Grupos", "Cada alumno recibe la versión de la pregunta de su grupo. Cuántos grupos "
+    + "hay y cómo se llaman se elige en cada semestre, aquí abajo.", [
+    el("label", { class: "campo interruptor" }, grupos, "Repartir a los alumnos en grupos"),
+    campoExplicado("Semilla del sorteo", semilla, "Solo afecta a quienes aún no tienen grupo."),
+  ], () => ({
+    GRUPO_CONTROL_TRATAMIENTO: grupos.checked ? "true" : "false",
+    GRUPO_SEED: String(Math.round(entre(semilla, 0, 99999))),
+  }), "Guardado.", () => avisarGrupos());
   // Un interruptor encendido se ve aunque su módulo esté apagado, para poder
-  // apagarlo. Al apagarlo la sección sigue a la vista hasta volver a la pestaña.
+  // apagarlo (seccionesParametros). Al apagarlo la sección sigue a la vista
+  // hasta volver a la pestaña.
   const avisoGrupos = el("p", { class: "nota-pie" },
     "El experimento con grupos está desactivado, pero el reparto en grupos sigue activo.");
-  secciones.grupos.insertBefore(avisoGrupos, secciones.grupos.querySelector(".fila-campos"));
+  seccionGrupos.insertBefore(avisoGrupos, seccionGrupos.querySelector(".fila-campos"));
   const avisarGrupos = () => {
     avisoGrupos.hidden = seMuestra(activosAhora(), "experimento") || valor("GRUPO_CONTROL_TRATAMIENTO") === "false";
   };
   // La lista del semestre va con la sección de los grupos: se ve y se oculta con ella.
   const gruposSemestre = seccionGruposSemestre();
-  // El límite de respuestas del semestre, con la tutoría.
-  const limiteRespuestas = seccionLimiteRespuestas();
-  function ajustarSecciones() {
-    const visibles = seccionesParametros(activosAhora(), valor);
-    for (const [id, nodo] of Object.entries(secciones)) nodo.hidden = !visibles[id];
-    gruposSemestre.hidden = !visibles.grupos;
-    limiteRespuestas.hidden = !visibles.tutoria;
+  const ajustarGrupos = () => {
+    const ver = seccionesParametros(activosAhora(), valor).grupos;
+    seccionGrupos.hidden = !ver;
+    gruposSemestre.hidden = !ver;
     avisarGrupos();
-  }
-  ajustarSecciones();
+  };
+  ajustarGrupos();
   return [
     el("p", { class: "nota-pie" }, "Valen para todos los semestres, desde el próximo trabajo."),
     formulario("Módulos activos", "Los módulos desactivados se ocultan del menú y de las pestañas. No se elimina ningún dato.",
@@ -1269,8 +1236,44 @@ function vistaParametros() {
       const nueva = pestanasDatos();
       barraDatos?.replaceWith(nueva);
       barraDatos = nueva;
-      ajustarSecciones();
+      ajustarGrupos();
     }),
+    formulario("Remitente de los correos", "El nombre que ve el alumno en los correos. La dirección no cambia.", [
+      campoExplicado("Nombre del remitente", remitente, "Por ejemplo, «Coordinación IN5162». Vacío: solo la dirección."),
+    ], () => ({ NOMBRE_REMITENTE: remitente.value.trim() }), "Guardado."),
+    seccionGrupos,
+    gruposSemestre,
+    el("details", { class: "para-admin" },
+      el("summary", {}, "Credenciales"),
+      el("div", { class: "contenido" },
+        el("p", {}, "La clave de OpenAI y la contraseña del correo están en el motor (Secret Manager de Google "
+          + "Cloud), fuera de esta página."),
+        el("p", { class: "nota-pie" }, "Para cambiarlas, en Cloud Shell, en la carpeta del proyecto: "
+          + "python3 instalar.py credenciales. Sin instalar.py: actualice el .env y ejecute motor/desplegar.ps1."))),
+  ];
+}
+
+/** Configuración › IA › Modelo y tutoría: el modelo de la IA, la tutoría automática y los precios de la API. */
+function vistaModelo() {
+  const modelo = el("input", { type: "text", list: "modelos", value: valor("MODELO"), size: 18 });
+  const temperatura = el("input", { type: "range", min: "0", max: "1", step: "0.05", value: valor("TEMPERATURA") });
+  const tempTexto = el("span", {}, Number(valor("TEMPERATURA")).toFixed(2));
+  temperatura.addEventListener("input", () => { tempTexto.textContent = Number(temperatura.value).toFixed(2); });
+  const maxTokens = numero({ min: "500", max: "8000", step: "100", value: valor("MAX_TOKENS") });
+  // Sin valor guardado está prendida (DEFECTO): solo "false" la apaga, igual que en el Worker.
+  const tutoria = el("input", { type: "checkbox", checked: valor("TUTORIA_AUTOMATICA") !== "false" });
+  // Horas en punto, como las valida el Worker (el cron corre cada hora). Lo que no
+  // se entienda se muestra como las 18:00, que es lo que hace el Worker con ello.
+  const horaGuardada = HORAS_TUTORIA.includes(valor("TUTORIA_HORA")) ? valor("TUTORIA_HORA") : DEFECTO.TUTORIA_HORA;
+  const horaTutoria = el("select", { "aria-label": "Hora de la tutoría" },
+    HORAS_TUTORIA.map((h) => el("option", { value: h, selected: h === horaGuardada }, h)));
+  const [precios, leerPrecios_] = camposPrecios();
+  // La tutoría responde dudas de Tests y de Tareas; encendida se ve siempre, para poder apagarla.
+  const verTutoria = seccionesParametros(activosAhora(), valor).tutoria;
+  return [
+    el("p", { class: "nota-pie" }, verTutoria
+      ? "Valen para todos los semestres, desde el próximo trabajo, salvo el límite de respuestas, que es del semestre elegido arriba."
+      : "Valen para todos los semestres, desde el próximo trabajo."),
     el("datalist", { id: "modelos" }, MODELOS_CONOCIDOS.map((m) => el("option", { value: m }))),
     formulario("Modelo", null, [
       campoExplicado("Modelo", modelo, `Por defecto, ${DEFECTO.MODELO}.`),
@@ -1283,30 +1286,39 @@ function vistaParametros() {
       TEMPERATURA: String(Number(temperatura.value)),
       MAX_TOKENS: String(Math.round(entre(maxTokens, 500, 8000))),
     }), "Guardado."),
-    secciones.tareas,
-    secciones.grupos,
-    gruposSemestre,
-    secciones.tutoria,
-    limiteRespuestas,
-    formulario("Remitente de los correos", "El nombre que ve el alumno en los correos. La dirección no cambia.", [
-        campoExplicado("Nombre del remitente", remitente, "Por ejemplo, «Coordinación IN5162». Vacío: solo la dirección."),
-      ], () => ({ NOMBRE_REMITENTE: remitente.value.trim() }), "Guardado."),
+    verTutoria ? formulario("Tutoría automática", "Cada día, a la hora elegida (Santiago), responde por correo las dudas "
+      + "de los alumnos sobre su corrección. Envía correos reales.", [
+      el("label", { class: "campo interruptor" }, tutoria, "Responder dudas todos los días"),
+      el("label", { class: "campo" }, "Hora", horaTutoria),
+    ], () => ({ TUTORIA_AUTOMATICA: tutoria.checked ? "true" : "false", TUTORIA_HORA: horaTutoria.value }), "Guardado.")
+      : null,
+    // El límite de respuestas del semestre, con la tutoría.
+    verTutoria ? seccionLimiteRespuestas() : null,
     formulario("Precios de la API", "US$ por millón de tokens, para mostrar cuánto costó cada trabajo. "
       + "«En caché» es la entrada reutilizada (cached input); vacía, se cobra como entrada.",
       [precios], leerPrecios_,
       "Guardado."),
-    el("details", { class: "para-admin" },
-      el("summary", {}, "Credenciales"),
-      el("div", { class: "contenido" },
-        el("p", {}, "La clave de OpenAI y la contraseña del correo están en el motor (Secret Manager de Google "
-          + "Cloud), fuera de esta página."),
-        el("p", { class: "nota-pie" }, "Para cambiarlas, en Cloud Shell, en la carpeta del proyecto: "
-          + "python3 instalar.py credenciales. Sin instalar.py: actualice el .env y ejecute motor/desplegar.ps1."))),
   ];
 }
 
+/** Tareas › Escala y tolerancias, la escala: nota mínima y máxima de las tareas, para todos los semestres. */
+function seccionEscalaTareas() {
+  const notaMin = numero({ min: "1", max: "6.9", step: "0.1", value: Number(valor("NOTA_MIN")).toFixed(1) });
+  const notaMax = numero({ min: "1.1", max: "10", step: "0.1", value: Number(valor("NOTA_MAX")).toFixed(1) });
+  const tareaDef = el("input", { type: "text", value: valor("TAREA_DEFAULT"), size: 6, pattern: "T\\d{1,2}" });
+  return formulario("Escala de las tareas", "Vale para todos los semestres. Es aparte de la escala de Tests.", [
+    el("label", { class: "campo" }, "Nota mínima", notaMin),
+    el("label", { class: "campo" }, "Nota máxima", notaMax),
+    el("label", { class: "campo" }, "Tarea por defecto", tareaDef),
+  ], () => ({
+    NOTA_MIN: entre(notaMin, 1, 6.9).toFixed(1),
+    NOTA_MAX: entre(notaMax, 1.1, 10).toFixed(1),
+    TAREA_DEFAULT: tareaDef.value.trim(),
+  }), "Guardado.");
+}
+
 /**
- * Parámetros › Grupos, la lista del semestre elegido: cuántos grupos hay y
+ * General › Grupos, la lista del semestre elegido: cuántos grupos hay y
  * cómo se llaman (configuracion.json, `grupos`; grupos.js). Los alumnos y las
  * preguntas van por el número del grupo (g3, «G3 P1»), así que el nombre se
  * cambia cuando se quiera. Se agregan y se quitan al final, y no se quita un
@@ -1326,7 +1338,7 @@ function seccionGruposSemestre() {
   Promise.all([confDelSemestre(), textoSiExiste(RUTAS.alumnos), textoSiExiste(RUTAS.preguntas)])
     .then(([conf, textoAlumnos, textoPreguntas]) => {
       if (conf.ilegible) {
-        cuerpo.replaceChildren(caja("aviso", "configuracion.json no se puede leer. Se arregla en Semestre › Notas y "
+        cuerpo.replaceChildren(caja("aviso", "configuracion.json no se puede leer. Se arregla en Tests › Notas y "
           + "correo; mientras tanto el semestre usa Control y Tratamiento."));
         return;
       }
@@ -1579,7 +1591,7 @@ function vistaPreguntas() {
 // ---------------------------------------------------------------- opciones del semestre
 
 // configuracion.json leído una vez por pestaña dibujada: las secciones de una
-// misma pestaña que lo escriben (Notas y correo; Parámetros) comparten el
+// misma pestaña que lo escriben (Notas y correo) comparten el
 // objeto, y cada Guardar parte de lo que guardó la otra. dibujar() lo olvida.
 let confVista = null;
 const confDelSemestre = () => {
@@ -1811,7 +1823,7 @@ function seccionPartesCorreo() {
   return seccion;
 }
 
-/** Parámetros › Tutoría, en el semestre elegido: cuántas veces responde la IA en una conversación. */
+/** IA › Modelo y tutoría, en el semestre elegido: cuántas veces responde la IA en una conversación. */
 function seccionLimiteRespuestas() {
   return seccionOpciones(semestre ? `Límite de respuestas por conversación en ${semestre}` : "Límite de respuestas por conversación",
     "Cuántas veces responde la tutoría a un alumno sobre una misma instancia de Tests o tarea. Al llegar al límite "
@@ -1826,14 +1838,18 @@ function seccionLimiteRespuestas() {
 }
 
 /**
- * Tareas › Tolerancias: cuánto puede atrasarse un envío programado de las
- * preguntas de una tarea y seguir contando el plazo desde la hora programada
- * (tareas_atraso_tolerado), y bajo cuántos caracteres una entrega cuenta como
- * casi vacía y no se le hacen preguntas (tareas_minimo_caracteres).
+ * Tareas › Escala y tolerancias: la escala de las tareas (seccionEscalaTareas,
+ * para todos los semestres) y, en el semestre, cuánto puede atrasarse un
+ * envío programado de las preguntas de una tarea y seguir contando el plazo
+ * desde la hora programada (tareas_atraso_tolerado), y bajo cuántos
+ * caracteres una entrega cuenta como casi vacía y no se le hacen preguntas
+ * (tareas_minimo_caracteres).
  */
 function vistaTolerancias() {
   return [
-    el("p", { class: "uso-pestana" }, "Dos márgenes de las tareas de este semestre. Valen desde el próximo trabajo."),
+    el("p", { class: "uso-pestana" }, "La escala de las tareas vale para todos los semestres; las tolerancias, para el "
+      + "semestre elegido. Valen desde el próximo trabajo."),
+    seccionEscalaTareas(),
     seccionOpciones("Tolerancias de Tareas", null, [
       {
         clave: "tareas_atraso_tolerado", etiqueta: "Atraso tolerado del envío (minutos)",
@@ -2245,12 +2261,16 @@ function vistaCorreccion() {
 
 // ---------------------------------------------------------------- pantalla
 
-// Las pestañas, agrupadas por para qué se usan. Los ids son los de siempre:
-// van en la dirección (#datos/<id>) y otras páginas enlazan a ellos.
+// Las pestañas, agrupadas por nivel: lo del semestre, lo de Tests, lo de
+// Tareas, lo de la IA y lo que vale para todos los semestres. Los ids son los
+// de siempre: van en la dirección (#datos/<id>) y otras páginas enlazan a ellos.
 const SECCIONES = [
-  ["Tests", [
+  ["Semestre", [
     ["alumnos", "Alumnos", () => [editorCsv(RUTAS.alumnos,
       { alGuardar: recalcularReporteria, revisar: revisarAlumnos, bloqueo: bloqueoDeGrupos })]],
+    ["historial", "Historial", vistaHistorial],
+  ]],
+  ["Tests", [
     ["preguntas", "Preguntas", vistaPreguntas],
     ["correccion", "Corrección", vistaCorreccion],
     ["rubricas", "Rúbricas", () => vistaRubricas({ semestre, instancia: semanaPreguntas,
@@ -2259,25 +2279,25 @@ const SECCIONES = [
     ["criterios", "Criterios", () => [vistaCriterios({ semestre,
       alCambiar: (hay) => { sinGuardar = hay; },
       alGuardar: async () => { archivos = await api(`/api/archivos/${encodeURIComponent(semestre)}`); } })]],
+    ["semestre", "Notas y correo", vistaSemestre],
   ]],
   ["Tareas", [
     ["entregas", "Entregas", vistaEntregas],
     ["feedback", "Feedback", vistaFeedback],
     ["contexto", "Contexto", vistaContexto],
-    ["tolerancias", "Tolerancias", vistaTolerancias],
+    ["tolerancias", "Escala y tolerancias", vistaTolerancias],
   ]],
   ["IA", [
     ["prompts", "Prompts", vistaPrompts],
     ["probar", "Probar criterio", () => vistaProbarCriterio({ semestre, archivos, alCambiar: (hay) => { sinGuardar = hay; } })],
-    ["parametros", "Parámetros", vistaParametros],
+    ["modelo", "Modelo y tutoría", vistaModelo],
   ]],
-  ["Semestre", [
-    ["semestre", "Notas y correo", vistaSemestre],
-  ]],
-  ["Registro", [
-    ["historial", "Historial", vistaHistorial],
+  ["Todos los semestres", [
+    ["parametros", "General", vistaGeneral],
   ]],
 ];
+// Las que no dependen del semestre elegido: se ven aunque no haya ninguno.
+const SIN_SEMESTRE = new Set(["parametros", "modelo"]);
 // Todas, también las de un módulo apagado: una dirección directa a una de esas muestra el aviso.
 const PESTANAS = SECCIONES.flatMap(([, ps]) => ps);
 
@@ -2318,8 +2338,7 @@ function dibujar() {
   const conSemana = conInstancia(sub) && (sub !== "preguntas" || modoPreguntas === "semana") && semanaPreguntas
     ? `/${semanaPreguntas}` : "";
   history.replaceState(null, "", `#datos/${sub}${conSemana}`);
-  // Parámetros no depende del semestre: valen para todos.
-  const sinSemestre = !semestre && sub !== "parametros";
+  const sinSemestre = !semestre && !SIN_SEMESTRE.has(sub);
   const apagada = !pestanaVisible(activosVista(), "datos", sub);
   barraDatos = pestanasDatos();
   app.replaceChildren(

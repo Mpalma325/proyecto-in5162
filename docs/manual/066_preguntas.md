@@ -13,7 +13,7 @@ La vista «Por instancia» edita una a la vez; «Tabla completa» muestra el arc
 - **Tipo**: Control, Test, Evaluación u otro texto. Con el número forma el nombre que ven los estudiantes, como «Control 2».
 - **Tema**: va en el asunto y en el correo.
 - **Envío** y **Cierre**, en hora de Santiago. El cierre es la fecha de entrega que lee el estudiante y la hora en que se evalúa.
-- **Preguntas**: de una a tres, o hasta el número que fije «Preguntas por test» en Configuración › Semestre › Notas y correo. Cada una con su **Pauta (solo la ve la IA)**, que dice qué se espera de la respuesta. El editor avisa si falta una pauta.
+- **Preguntas**: de una a tres, o hasta el número que fije «Preguntas por test» en Configuración › Tests › Notas y correo. Cada una con su **Pauta (solo la ve la IA)**, que dice qué se espera de la respuesta. El editor avisa si falta una pauta.
 - **Revisar las correcciones antes de enviarlas**: si está activado, las correcciones esperan en Tests › Revisar; si no, el feedback sale apenas la IA corrige. La primera instancia del semestre comienza con la revisión activada y las siguientes copian el modo de la anterior.
 
 «Vista previa del correo» muestra el correo tal como le llegará al estudiante. El enunciado va como texto: los saltos de línea se respetan y signos como «x<y» se ven tal cual. No hay formato especial (LaTeX, imágenes) ni adjuntos.

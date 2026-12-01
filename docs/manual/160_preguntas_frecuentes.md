@@ -84,7 +84,7 @@ La plataforma no pudo realizar el envío, por ejemplo por un error de conexión 
 La contraseña de aplicación de la cuenta dejó de valer, por ejemplo porque se cambió la contraseña del Gmail. Quien instaló el curso pone una nueva con `python3 instalar.py credenciales`.
 
 **¿Desde qué dirección reciben el correo los estudiantes?**
-Desde la cuenta de Gmail del curso, que se fijó al instalarlo. El nombre del remitente que ven se cambia en Configuración › IA › Parámetros.
+Desde la cuenta de Gmail del curso, que se fijó al instalarlo. El nombre del remitente que ven se cambia en Configuración › General.
 
 ## Inteligencia artificial
 
@@ -92,7 +92,7 @@ Desde la cuenta de Gmail del curso, que se fijó al instalarlo. El nombre del re
 No. Los correos con las preguntas de Tests salen de una plantilla, sin IA. La IA escribe la retroalimentación y las respuestas a dudas, a partir de las instrucciones de Prompts y de la respuesta del estudiante.
 
 **¿Por qué dos retroalimentaciones parecidas tienen redacciones distintas?**
-La IA genera texto de forma probabilística, por lo que puede haber leves variaciones. La temperatura, en Configuración › IA › Parámetros, controla cuánto varían: más baja, más uniforme.
+La IA genera texto de forma probabilística, por lo que puede haber leves variaciones. La temperatura, en Configuración › IA › Modelo y tutoría, controla cuánto varían: más baja, más uniforme.
 
 **La IA escribió algo incoherente o inadecuado.**
 Ajuste las instrucciones en Prompts y pruébelas con respuestas ya corregidas antes de usarlas. Si el problema se repite, vea «Soporte y contacto». Si la instancia se revisa antes de enviar, puede editar o descartar esa corrección antes de que salga.
@@ -121,7 +121,7 @@ La columna API de «Últimos trabajos» dice cuánto costó cada trabajo, y el d
 Haga clic en su fila de «Últimos trabajos»: la salida muestra el error. Corregida la causa, pídalo de nuevo. Inicio lo lista en «Requiere atención» hasta que se vuelve a ejecutar.
 
 **¿Dónde veo qué se envió y cuándo?**
-En «Últimos trabajos», en Inicio, Tests y Tareas. La salida de cada trabajo lista los correos enviados. Los cambios a los archivos están en Configuración › Registro › Historial.
+En «Últimos trabajos», en Inicio, Tests y Tareas. La salida de cada trabajo lista los correos enviados. Los cambios a los archivos están en Configuración › Semestre › Historial.
 
 ## Semestres y administración
 

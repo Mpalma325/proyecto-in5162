@@ -234,7 +234,7 @@ export function dominioNotas(valores, e = POR_DEFECTO) {
 }
 
 // ---------------------------------------------------------------- cambiar la escala
-// Configuración › Semestre: «Ver qué cambia» corre datos.escala en prueba y
+// Configuración › Tests › Notas y correo: «Ver qué cambia» corre datos.escala en prueba y
 // «Guardar y recalcular» lo corre en real, después de una confirmación.
 
 /** Los logros de la tabla chica del formulario, en %: cómo queda la nota en cada uno. */

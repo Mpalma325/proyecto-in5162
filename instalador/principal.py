@@ -596,7 +596,7 @@ def aplicar_parametros(ctx: Contexto, cf: Cloudflare, perfil: cuestionario.Perfi
     for clave, valor in valores.items():
         ctx.escribir(f"  ✓ {_parametro_en_palabras(clave, valor)}")
     if not reemplazar:
-        ctx.escribir(f"  (si ya los había cambiado en {validar.PARAMETROS}, quedan como los dejó)")
+        ctx.escribir(f"  (si ya los había cambiado en Configuración, quedan como los dejó)")
 
 
 def remitente_por_defecto(curso: str | None) -> str:
@@ -612,12 +612,12 @@ def _parametro_en_palabras(clave: str, valor: str) -> str:
         nombres = [cuestionario.MODULOS[m] for m in valor.split(",") if m in cuestionario.MODULOS]
         if len(nombres) == len(cuestionario.MODULOS):
             return "el sitio muestra todo"
-        return f"el sitio muestra: {', '.join(nombres)} (lo demás se activa en {validar.PARAMETROS})"
+        return f"el sitio muestra: {', '.join(nombres)} (lo demás se activa en {validar.GENERAL})"
     if clave == "NOMBRE_REMITENTE":
         return f"los correos automáticos llegan a nombre de «{valor}»"
     if clave == "TUTORIA_AUTOMATICA":
         return ("tutoría automática activada" if si else
-                f"tutoría automática desactivada (se activa en {validar.PARAMETROS})")
+                f"tutoría automática desactivada (se activa en {validar.MODELO})")
     if clave == "TUTORIA_HORA":
         return f"la tutoría responde cada día a las {valor} (hora de Chile)"
     if clave == "GRUPO_CONTROL_TRATAMIENTO":
@@ -914,7 +914,7 @@ def cuestionario_de_nuevo(ctx: Contexto, args) -> int:
     aplicar_parametros(ctx, _cf(ctx), perfil, reemplazar=True)
     subir_plantilla(ctx, perfil, pisar=True)
     ctx.escribir("\nLos semestres nuevos nacen con estas respuestas. Los que ya existen no cambian:")
-    ctx.escribir("su escala y su correo se cambian en Configuración › Semestre › Notas y correo, y")
+    ctx.escribir("su escala y su correo se cambian en Configuración › Tests › Notas y correo, y")
     ctx.escribir("el modo de revisión de cada semana, en Configuración › Tests › Preguntas.")
     guardar_manual(ctx, perfil)
     guardar_configuracion(ctx)

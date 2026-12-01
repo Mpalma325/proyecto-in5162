@@ -8,7 +8,7 @@ modulos: tests
 Sí, todos reciben las preguntas de la instancia. Si el curso usa grupos, cada grupo puede tener su versión; el que no la tiene recibe la del primer grupo. Compárelas en la tarjeta de la instancia, en Tests › «1 · Enviar preguntas».
 
 **¿Puedo cambiar el número de preguntas por estudiante?**
-Por estudiante, no. Cada instancia tiene de una a tres preguntas, y todos los estudiantes de un grupo reciben las mismas. Para permitir más en todas las instancias del semestre, hasta nueve, suba «Preguntas por test» en Configuración › Semestre › Notas y correo.
+Por estudiante, no. Cada instancia tiene de una a tres preguntas, y todos los estudiantes de un grupo reciben las mismas. Para permitir más en todas las instancias del semestre, hasta nueve, suba «Preguntas por test» en Configuración › Tests › Notas y correo.
 
 **¿Se pueden repetir preguntas entre instancias?**
 Sí. El editor de Preguntas marca la pregunta que ya está en otra instancia, sin impedir guardar, y también avisa cuando dos instancias tienen el mismo tipo y número, por ejemplo dos «Control 2». El buscador del editor encuentra un texto en todas las instancias.

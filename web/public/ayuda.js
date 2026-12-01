@@ -74,7 +74,7 @@ async function iniciar() {
   todo.addEventListener("change", () => dibujar(contenido, activos, todo.checked));
   app.replaceChildren(
     el("p", { class: "nota-pie" }, `Módulos activos: ${nombresActivos(activos).join(", ")}. Se cambian en `,
-      el("a", { href: DONDE_SE_ACTIVAN }, "Configuración › IA › Parámetros"), "."),
+      el("a", { href: DONDE_SE_ACTIVAN }, "Configuración › General"), "."),
     el("label", { class: "interruptor" }, todo, "Mostrar también los módulos desactivados"),
     contenido);
   dibujar(contenido, activos, false);

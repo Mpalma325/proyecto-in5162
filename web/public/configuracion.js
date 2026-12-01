@@ -5,7 +5,7 @@
 // La misma lectura que modulos/semestre/configuracion.py: sin archivo rige lo
 // de antes (automático); un archivo que no se entiende cuenta como revisión,
 // para que ante la duda nada salga sin que el docente lo vea. La escribe solo
-// Configuración › Semestre; los trabajos la leen al correr.
+// Configuración › Tests › Notas y correo; los trabajos la leen al correr.
 //
 // El modo de revisión se elige en cada instancia (columna Revision de
 // preguntas.csv, modoInstancia). El de configuracion.json queda de respaldo
@@ -21,7 +21,7 @@
 //
 // `grupos` (opcional): los nombres de los grupos del semestre, en orden
 // (grupos.js). Sin la clave, control y tratamiento, como siempre. Se edita en
-// Configuración › Parámetros › Grupos.
+// Configuración › General › Grupos.
 //
 // Las opciones del semestre (OPCIONES, opcionesDe), cada una con su valor por
 // defecto igual a lo de siempre: `preguntas_por_test` (3), `limite_respuestas_tutoria`

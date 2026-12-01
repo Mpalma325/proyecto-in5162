@@ -225,7 +225,7 @@ _NOMBRES_PLACEHOLDER = ("null", "na", "n/a", "-")
 # Bajo esto, sumando las cuatro secciones, la entrega es el template sin
 # desarrollar: en T1 la más corta de las entregas reales pasó los 39.000. Es
 # el valor por defecto de tareas_minimo_caracteres (configuracion.json), que
-# cada semestre puede cambiar en Configuración › Tareas › Tolerancias.
+# cada semestre puede cambiar en Configuración › Tareas › Escala y tolerancias.
 _MINIMO_CONTENIDO = 8000
 
 

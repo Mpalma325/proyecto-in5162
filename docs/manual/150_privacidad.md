@@ -18,7 +18,7 @@ Esta sección describe dónde quedan los datos y quién los recibe. Las garantí
 
 La plataforma no borra datos por su cuenta: los semestres pasados siguen guardados hasta que alguien los elimine de la cuenta de Cloudflare.
 
-- Cada cambio a un archivo guarda la versión anterior, que se descarga desde Configuración › Registro › Historial. Borrar un archivo de contexto de Tareas también deja su versión en el historial.
+- Cada cambio a un archivo guarda la versión anterior, que se descarga desde Configuración › Semestre › Historial. Borrar un archivo de contexto de Tareas también deja su versión en el historial.
 - Al leer las respuestas, la plataforma solo marca los correos como leídos en Gmail; no los mueve ni los borra.
 - Quitar a un estudiante de la lista lo saca de los envíos y de Resultados, pero sus respuestas y notas siguen guardadas.
 

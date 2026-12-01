@@ -6,7 +6,7 @@
 // "(N en caché)" va solo si el proveedor sacó parte de la entrada de su caché,
 // y el US$ solo si el motor tenía precio para el modelo. Ese US$ es lo que
 // costó con los precios de ese momento, y es el que vale: cambiar un precio en
-// Configuración › Parámetros no cambia lo que costó un trabajo viejo. Las
+// Configuración › IA › Modelo y tutoría no cambia lo que costó un trabajo viejo. Las
 // líneas sin US$ (las de antes, o sin precio en su momento) se calculan con
 // los precios de hoy. Sin precio para un modelo, se muestran los tokens y se avisa.
 

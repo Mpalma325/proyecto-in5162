@@ -77,9 +77,9 @@ con los correos de ese grupo a recolectar y a corregir (este último con
 
 ## Parámetros
 
-Modelo, temperatura, tokens, escala de notas de Tareas, tarea por defecto y
-grupos se editan en la página (Configuración › IA › Parámetros) y quedan en
-D1. La escala de Tests no es un parámetro: vive en `escala_notas.json` del
+Modelo, temperatura y tokens (Configuración › IA › Modelo y tutoría), escala de
+notas de Tareas y tarea por defecto (Tareas › Escala y tolerancias) y grupos
+(Configuración › General) se editan en la página y quedan en D1. La escala de Tests no es un parámetro: vive en `escala_notas.json` del
 semestre y la cambia el trabajo `datos.escala`. Antes
 de cada trabajo el motor los lee y se los pasa al script como variables de
 entorno, que `config.py` prefiere sobre el `.env`. Solo pasan las claves de

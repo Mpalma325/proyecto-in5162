@@ -590,7 +590,7 @@ export function textoDocente(c, escala = E.POR_DEFECTO) {
 export const pideJson = (prompt) => /\bJSON\b/.test(String(prompt || "")) && String(prompt || "").includes('"puntaje"');
 
 // Una corrección inventada para la vista previa de las partes del correo
-// (Configuración › Semestre › Notas y correo): los textos dicen qué va en cada parte.
+// (Configuración › Tests › Notas y correo): los textos dicen qué va en cada parte.
 const EJEMPLO_PAUTA = {
   preguntas: [1, 2].map((n) => ({
     rotulo: `P${n}`, respuesta: `(La respuesta del alumno a la pregunta ${n}.)`, puntaje: n === 1 ? 3 : 2,

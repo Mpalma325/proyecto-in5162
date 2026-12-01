@@ -4,7 +4,7 @@ Cambiar la escala de notas de Tests y recalcular las notas que ya están.
     python -m modulos.datos.escala_trabajo --escala '{"tipo": "lineal", "minima": 1.0, "maxima": 7.0,
         "decimales": 1, "aprobacion": null, "exigencia": null, "puntaje_maximo_pregunta": 3}' --por profe@x.cl
 
-Lo pide Configuración › Semestre (trabajo `datos.escala`). Con `--dry-run`
+Lo pide Configuración › Tests › Notas y correo (trabajo `datos.escala`). Con `--dry-run`
 («Ver qué cambia») no escribe nada: dice cuántas notas cambian, cuántas ya le
 llegaron al alumno con número, la media antes y después, el mayor cambio y las
 notas que quedan fijas. En real escribe `escala_notas.json`, recalcula

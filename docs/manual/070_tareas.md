@@ -11,7 +11,7 @@ Las tareas se configuran en cuatro pestañas de Configuración:
 | Entregas | Subir y procesar los informes que entregó cada grupo en cada tarea |
 | Feedback | Ver el registro de cada tarea: las preguntas, las respuestas y las notas |
 | Contexto | Entregar a la IA material del curso, para que escriba las preguntas con ese contexto |
-| Tolerancias | El atraso que se le tolera a un envío programado y el largo mínimo de una entrega |
+| Escala y tolerancias | La escala de notas de las tareas, el atraso que se le tolera a un envío programado y el largo mínimo de una entrega |
 
 ## Preparar la tarea
 
@@ -21,11 +21,11 @@ En Configuración › Tareas:
 - **Contexto**: material del curso para la IA, en .html, .md, .txt, .R o .py. La IA lo usa al generar las preguntas.
 - **Feedback**: el registro de cada tarea (`feedback_<T>.csv`), con las preguntas, las respuestas y las notas. Se crea al generar las preguntas.
 
-La escala de notas de Tareas (nota mínima y máxima) y la tarea por defecto están en Configuración › IA › Parámetros, «Escala de las tareas». Es aparte de la escala de Tests.
+La escala de notas de Tareas (nota mínima y máxima) y la tarea por defecto están en Configuración › Tareas › Escala y tolerancias, «Escala de las tareas». Valen para todos los semestres y son aparte de la escala de Tests.
 
 ## Tolerancias
 
-Dos márgenes del semestre, en Configuración › Tareas › Tolerancias. Valen desde el próximo trabajo.
+Dos márgenes del semestre, en Configuración › Tareas › Escala y tolerancias. Valen desde el próximo trabajo.
 
 - **Atraso tolerado del envío (minutos)**: un envío programado puede salir algo tarde. Si el atraso no pasa de este número, el plazo para responder se cuenta desde la hora programada; si pasa, desde que salió, y la recolección agendada puede llegar antes de que venza, así que conviene recolectar de nuevo después del plazo. Por defecto, 5; de 0 a 60.
 - **Mínimo de caracteres de una entrega**: se suman las cuatro preguntas del informe. Una entrega más corta cuenta como casi vacía: la revisión de entregas la marca y no se le generan preguntas. Con 0 no se mira el largo. Por defecto, 8.000; de 0 a 100.000.

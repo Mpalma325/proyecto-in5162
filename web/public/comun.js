@@ -218,7 +218,7 @@ export function modulosActivos() {
 /** En lugar de una página o pestaña de un módulo apagado: qué pasa y dónde se prende. */
 export function avisoApagado(modulo) {
   return caja("info", el("span", {}, `${textoApagado(modulo)} `,
-    el("a", { href: DONDE_SE_ACTIVAN }, "Se activa en Configuración › IA › Parámetros"), "."));
+    el("a", { href: DONDE_SE_ACTIVAN }, "Se activa en Configuración › General"), "."));
 }
 
 /**
@@ -544,7 +544,7 @@ export function nombreFlujo(t) {
 
 // ---------------------------------------------------------------- registro de ediciones
 
-/** El encabezado que le dice al sitio qué cambió, para el registro (Configuración › Registro). */
+/** El encabezado que le dice al sitio qué cambió, para el registro (Configuración › Semestre › Historial). */
 export const conDetalle = (texto) => ({ "x-in5162-detalle": encodeURIComponent(String(texto || "").slice(0, 380)) });
 
 /** Qué dice una fila del registro: lo que contó la página, o el trabajo que escribió el archivo. */
@@ -797,7 +797,7 @@ function cierreTrabajo(t, cuenta, simulacion) {
   return null;
 }
 
-// Los precios de la API, una sola vez por página (Configuración › Parámetros).
+// Los precios de la API, una sola vez por página (Configuración › IA › Modelo y tutoría).
 let preciosPedidos = null;
 export function preciosApi() {
   preciosPedidos ??= parametrosSitio()
@@ -820,7 +820,7 @@ export function progresoDe(salida) {
 /**
  * La salida sin las líneas para la página, que no son para leer: la línea
  * entera, con su salto. Son el avance y el resumen de datos.escala ("@@escala
- * {…}", que lee la confirmación de Configuración › Semestre).
+ * {…}", que lee la confirmación de Configuración › Tests › Notas y correo).
  */
 export const sinProgreso = (salida) => String(salida || "").replace(/^@@(?:progreso|escala) [^\n]*(?:\n|$)/gm, "");
 

@@ -6,7 +6,7 @@ La plataforma lleva dos registros: el Historial de los archivos y la lista de «
 
 ## Historial de archivos
 
-Configuración › Registro › Historial lista los cambios hechos a los archivos del semestre (estudiantes, preguntas, prompts, configuración, entregas): cuándo, qué, archivo, quién, antes y después. Se filtra por archivo y muestra los últimos 300.
+Configuración › Semestre › Historial lista los cambios hechos a los archivos del semestre (estudiantes, preguntas, prompts, configuración, entregas): cuándo, qué, archivo, quién, antes y después. Se filtra por archivo y muestra los últimos 300.
 
 Cada cambio guarda la versión anterior, que se descarga con «Bajar versión anterior». Para deshacer un cambio, descargue esa versión y vuelva a subirla en su pestaña; el Historial no restaura automáticamente.
 

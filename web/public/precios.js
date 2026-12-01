@@ -1,4 +1,4 @@
-// «Traer precios», en Configuración › Parámetros: qué hacer con cada fila de
+// «Traer precios», en Configuración › IA › Modelo y tutoría: qué hacer con cada fila de
 // la tabla de precios según lo que sugiere el sitio (/api/precios-sugeridos,
 // src/precios.ts). Sin DOM, para probarlo con node (scripts/probar-precios.mjs).
 //

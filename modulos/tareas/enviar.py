@@ -52,7 +52,7 @@ _MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agost
 # Cuánto puede atrasarse un envío programado y seguir contando el plazo desde la
 # hora programada. Más que eso, los alumnos tendrían muy poco tiempo. Es el
 # valor por defecto de tareas_atraso_tolerado (configuracion.json), que cada
-# semestre puede cambiar en Configuración › Tareas › Tolerancias.
+# semestre puede cambiar en Configuración › Tareas › Escala y tolerancias.
 ATRASO_TOLERADO = timedelta(minutes=5)
 
 

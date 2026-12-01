@@ -270,7 +270,7 @@ def pagina_html(elegidas: list[Seccion], curso: str = "", modulos: str = "") -> 
     cuerpo = "\n".join(f'<section id="{ancla(s)}">\n<h2>{html.escape(s.titulo)}</h2>\n{a_html(s.cuerpo)}\n</section>'
                        for s in elegidas)
     encendido = (f'<p class="tenue">Con lo que el curso tiene encendido: {html.escape(modulos)}. '
-                 "Lo demás se activa en Configuración › IA › Parámetros.</p>") if modulos else ""
+                 "Lo demás se activa en Configuración › General.</p>") if modulos else ""
     return ("<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
             f"<title>{html.escape(titulo)}</title>\n<style>{_ESTILO}</style>\n</head>\n<body>\n<main>\n"

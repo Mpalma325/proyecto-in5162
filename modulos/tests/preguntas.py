@@ -242,7 +242,7 @@ def _preguntas_de_mas(por_id: dict[int, dict], legado: bool, grupos: tuple, n_pr
         if de_mas:
             cuales = ", ".join(f"P{n}" for n in de_mas)
             avisos.append(f"{_nombre_fila(fila, i, legado)} tiene {cuales}, pero el semestre usa hasta "
-                          f"{n_preguntas} preguntas por test: no se envía (se cambia en Configuración › Semestre › "
+                          f"{n_preguntas} preguntas por test: no se envía (se cambia en Configuración › Tests › "
                           "Notas y correo, «Preguntas por test»)")
     return avisos
 

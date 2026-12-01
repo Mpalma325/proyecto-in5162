@@ -1,5 +1,5 @@
-// Qué partes del sitio se muestran: el parámetro MODULOS (Configuración › IA
-// › Parámetros › Módulos activos) guarda las encendidas, separadas por coma.
+// Qué partes del sitio se muestran: el parámetro MODULOS (Configuración ›
+// General › Módulos activos) guarda las encendidas, separadas por coma.
 // Sin el parámetro, o vacío, se ve todo: así sigue IN5162. Ocultar no borra
 // datos ni archivos y no cambia lo que hacen los trabajos: solo deja de mostrar.
 //
@@ -18,7 +18,7 @@ export const MODULOS = [
   { id: "tests", nombre: "Tests por correo",
     muestra: "El menú Tests, Preguntas y Notas y correo en Configuración, y la instancia en curso en Inicio." },
   { id: "tareas", nombre: "Tareas grupales",
-    muestra: "El menú Tareas, el grupo Tareas de Configuración y la escala de Tareas en Parámetros." },
+    muestra: "El menú Tareas y el grupo Tareas de Configuración, con la escala de Tareas." },
   { id: "seguimiento", nombre: "Seguir el avance", requiere: "tests",
     muestra: "Resultados › Curso y el paso Resumen de Tests." },
   { id: "analisis", nombre: "Analizar las respuestas", requiere: "tests",
@@ -33,7 +33,7 @@ export const MODULOS = [
 export const IDS = MODULOS.map((m) => m.id);
 const POR_ID = new Map(MODULOS.map((m) => [m.id, m]));
 
-/** Los que se prenden y apagan en Parámetros › Módulos activos. Los demás van con la corrección. */
+/** Los que se prenden y apagan en General › Módulos activos. Los demás van con la corrección. */
 export const INTERRUPTORES = MODULOS.filter((m) => !m.correccion);
 
 /**
@@ -52,7 +52,7 @@ export function conCorreccion(activos, correccion) {
   return salida;
 }
 
-/** Lo que se guarda en Parámetros: los interruptores marcados, y los que van con la corrección, como estaban. */
+/** Lo que se guarda en Módulos activos: los interruptores marcados, y los que van con la corrección, como estaban. */
 export function valorInterruptores(marcados, antes) {
   return valorModulos([...marcados, ...MODULOS.filter((m) => m.correccion && antes.has(m.id)).map((m) => m.id)]);
 }
@@ -153,17 +153,13 @@ export const pestanaVisible = (activos, pagina, id) => {
 };
 
 /**
- * Los grupos de Configuración sin las pestañas apagadas. `secciones` es
- * [[rótulo, [[id, título, vista], …]], …], como SECCIONES de datos.js. Sin
- * Tests, el grupo «Tests» queda solo con Alumnos (la lista que usan las
- * tareas) y pasa a llamarse «Semestre»; el «Semestre» de siempre (Notas y
- * correo) es de Tests y no aparece.
+ * Los grupos de Configuración sin las pestañas apagadas, y sin los grupos que
+ * quedan vacíos. `secciones` es [[rótulo, [[id, título, vista], …]], …], como
+ * SECCIONES de datos.js.
  */
 export function seccionesConfiguracion(secciones, activos) {
-  const sinTests = !seMuestra(activos, "tests");
   return secciones
-    .map(([rotulo, pestanas]) => [rotulo === "Tests" && sinTests ? "Semestre" : rotulo,
-      pestanas.filter(([id]) => pestanaVisible(activos, "datos", id))])
+    .map(([rotulo, pestanas]) => [rotulo, pestanas.filter(([id]) => pestanaVisible(activos, "datos", id))])
     .filter(([, pestanas]) => pestanas.length);
 }
 
@@ -179,15 +175,16 @@ export function moduloDeFlujo(flujo) {
 }
 
 /**
- * Las secciones de Parámetros que dependen de un módulo. Un interruptor que
- * está encendido se ve aunque su módulo esté apagado: la tutoría manda correos
- * y el reparto en grupos sigue corriendo, así que tiene que poder apagarse.
- * La tutoría responde dudas de Tests y de Tareas: se ve con cualquiera de los dos.
+ * Las secciones de parámetros que dependen de un módulo: los grupos (General)
+ * y la tutoría (IA › Modelo y tutoría). Un interruptor que está encendido se
+ * ve aunque su módulo esté apagado: la tutoría manda correos y el reparto en
+ * grupos sigue corriendo, así que tiene que poder apagarse. La tutoría
+ * responde dudas de Tests y de Tareas: se ve con cualquiera de los dos. La
+ * escala de Tareas va en una pestaña de Tareas y se oculta con ella.
  * `valor(clave)` es el valor vigente, con el de config.py si nadie lo cambió.
  */
 export function seccionesParametros(activos, valor) {
   return {
-    tareas: seMuestra(activos, "tareas"),
     grupos: seMuestra(activos, "experimento") || valor("GRUPO_CONTROL_TRATAMIENTO") !== "false",
     tutoria: seMuestra(activos, "tests") || seMuestra(activos, "tareas") || valor("TUTORIA_AUTOMATICA") !== "false",
   };
