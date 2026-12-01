@@ -280,9 +280,11 @@ FLUJOS = {
     # Manda las correcciones aprobadas en Tests › Revisar (y registra los descartes).
     "tests.feedback": ("tests", lambda a: ["-m", "modulos.tests.feedback", _instancia(a), *_prueba(a),
                                            "--por", a.get("_pedido_por") or "desconocido"]),
-    "tests.tutoria": ("tests", lambda a: ["-m", "modulos.tests.tutoria",
-                                          *([_instancia(a)] if a.get("instancia") or a.get("semana") else []),
-                                          *_prueba(a)]),
+    # Responde las dudas sobre el feedback de Tests y, sin instancia y con Tareas
+    # encendido, las de Tareas: por eso baja también lo justo de tareas/.
+    "tests.tutoria": ("tutoria", lambda a: ["-m", "modulos.tests.tutoria",
+                                            *([_instancia(a)] if a.get("instancia") or a.get("semana") else []),
+                                            *_prueba(a)]),
     # No manda correos ni modifica el curso: solo lee y cuenta.
     "tests.chequeo": ("tests", lambda a: ["-m", "modulos.tests.chequeo", _instancia(a)]),
     # No manda correos, pero sí llama al modelo: gasta API aunque sea "prueba".
@@ -333,9 +335,9 @@ FLUJOS = {
 # Los parámetros de la página que el motor le pasa al script. config.py los toma
 # de las variables de entorno antes que del .env. Solo estos: si la tabla de
 # parámetros trajera otra cosa, no llega al script.
-# TUTORIA_AUTOMATICA y TUTORIA_HORA las usa el cron del sitio, y MODULOS solo la
-# página (qué partes se muestran); acá pasan igual, para que config.py las vea
-# como el resto.
+# TUTORIA_AUTOMATICA y TUTORIA_HORA las usa el cron del sitio; acá pasan igual,
+# para que config.py las vea como el resto. MODULOS lo usa la página (qué partes
+# se muestran) y la tutoría (responde lo de Tareas solo con Tareas encendido).
 # NOMBRE_REMITENTE pasa también vacío: así borrarlo en la página le gana a un
 # valor del .env.
 PARAMETROS = ("MODELO", "TEMPERATURA", "MAX_TOKENS", "NOTA_MIN", "NOTA_MAX",
@@ -366,8 +368,38 @@ def _en_perfil(perfil: str, ruta: str) -> bool:
         # La sábana cruza tests y tareas, pero de tareas solo necesita las
         # salidas (preguntas y pautas por alumno), no las entregas.
         return ruta.startswith(("tests_semanales/", "tareas/data/salidas/", "exportes/"))
+    if perfil == "tutoria":
+        # De tareas, la tutoría lee sus prompts y las preguntas y pautas por
+        # alumno, y deja la versión del prompt en prompts_usados. Las entregas
+        # (más de 60 MB en 2026-2) no las lee.
+        return ruta.startswith(("tests_semanales/", "tareas/prompts/", "tareas/prompts_usados/",
+                                "tareas/data/salidas/"))
     carpeta = {"tests": "tests_semanales/", "tareas": "tareas/"}[perfil]
     return ruta.startswith(carpeta)
+
+
+# Lo que un trabajo toma de la plantilla cuando el semestre no lo tiene: el
+# prompt de la tutoría de Tareas, que llegó después de 2026-2. Es la plantilla
+# de la nube, que el sitio copia al crear un semestre y ya viene con los datos
+# del curso; si allá todavía no está, la del repositorio (en el PC). Queda en
+# semestres/_template/ de la carpeta de trabajo, fuera del semestre: no se sube.
+DE_LA_PLANTILLA = {"tutoria": ("tareas/prompts/tutoria.md",)}
+
+
+def _de_la_plantilla(perfil: str, base: Path, huellas: dict[str, str]) -> None:
+    for ruta in DE_LA_PLANTILLA.get(perfil, ()):
+        if ruta in huellas:
+            continue
+        try:
+            datos = sitio.bajar_archivo("_template", ruta)
+        except Exception:  # noqa: BLE001  (no está en la nube o no respondió)
+            local = REPO / "semestres" / "_template" / ruta
+            if not local.is_file():
+                continue
+            datos = local.read_bytes()
+        destino = base / "semestres" / "_template" / ruta
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_bytes(datos)
 
 
 def _huella(p: Path) -> str:
@@ -400,6 +432,7 @@ def _preparar(semestre: str, perfil: str, base: Path) -> tuple[dict[str, str], d
     lista = [a for a in sitio.listar_archivos(semestre) if _en_perfil(perfil, a["ruta"])]
     with ThreadPoolExecutor(max_workers=8) as grupo:
         huellas = dict(grupo.map(bajar, [a["ruta"] for a in lista]))
+    _de_la_plantilla(perfil, base, huellas)
     return huellas, {a["ruta"]: a.get("etag", "") for a in lista}
 
 

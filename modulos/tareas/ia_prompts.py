@@ -1,5 +1,6 @@
 """
-Llamada a la API de OpenAI para generar preguntas de comprensión.
+Llamadas al modelo para Tareas: generar las preguntas de comprensión y
+responder las dudas sobre el feedback (la tutoría).
 """
 
 import sys
@@ -8,10 +9,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from modulos import ia
+from modulos import semestre as _semestre
+from modulos.ia import versiones
 
 from . import config, contexto
 
 ia.configurar(config.cargar_api_key, config.MODELO, config.TEMPERATURA, config.MAX_TOKENS)
+
+# Cuánto de la respuesta del alumno ve la tutoría. Una respuesta de varios
+# correos juntos (recolectar) o con la cita del hilo puede ser larga; lo que
+# pregunta casi siempre está al principio.
+TOPE_RESPUESTA = 4000
 
 
 def _bloque_sin_roles(asignacion: dict) -> str:
@@ -135,3 +143,86 @@ def generar_preguntas(secciones: dict, roles_html: str,
     datos = resp.datos
     datos["_meta"] = resp.meta
     return datos
+
+
+# ---------------------------------------------------------------- tutoría
+
+def prompt_tutoria() -> str:
+    """El prompt con que la tutoría responde las dudas sobre el feedback de una tarea.
+
+    El del semestre, tareas/prompts/tutoria.md. Un semestre creado antes de que
+    existiera (2026-2) no lo tiene y usa el de la plantilla, con los datos del
+    curso en sus marcas, igual que si se hubiera copiado al crear el semestre.
+    En el motor, la plantilla es la de la nube, que ya viene llena (la baja
+    motor/trabajo.py). Levanta FileNotFoundError si no está en ninguna parte y
+    ValueError si a la plantilla le falta un dato del curso.
+    """
+    propio = config.PROMPTS / "tutoria.md"
+    if propio.exists():
+        return propio.read_text(encoding="utf-8")
+    base = _semestre.TEMPLATE_DIR / "tareas" / "prompts" / "tutoria.md"
+    if not base.exists():
+        raise FileNotFoundError("falta el prompt de la tutoría de Tareas (tareas/prompts/tutoria.md), "
+                                "en el semestre y en la plantilla")
+    return _semestre.llenar_marcas(base.read_text(encoding="utf-8"), _semestre.datos_del_curso())
+
+
+def recortar(texto: str, tope: int = TOPE_RESPUESTA) -> str:
+    """El texto hasta `tope` caracteres; si sobra, lo dice al final."""
+    texto = (texto or "").strip()
+    if len(texto) <= tope:
+        return texto
+    return f"{texto[:tope].rstrip()}\n[recortada: van {tope} de {len(texto)} caracteres]"
+
+
+def responder_duda(tarea: str, fila: dict, respuesta_alumno: str, revision: str,
+                   consulta: str, nombre: str, historial: list[dict] | None = None) -> ia.Texto:
+    """Contesta la duda de un alumno sobre el feedback de su tarea. No toca la nota.
+
+    `fila` es la suya en feedback_<TAREA>.csv: la parte de la tarea, la pregunta
+    que se le hizo y su pauta. `revision` es el correo de feedback que recibió.
+    El `historial` es la conversación del log: de ahí salen las vueltas
+    anteriores y los ajustes de nota; la respuesta y la evaluación ya van en
+    sus bloques.
+    """
+    # Se importa acá: tests.ia_prompts configura el modelo con los valores de
+    # Tests al cargarse, y generar no tiene por qué cargarlo.
+    from modulos.tests.ia_prompts import bloque_ajuste
+
+    plantilla = prompt_tutoria()
+    version = versiones.guardar(config.PROMPTS.parent, "tutoria.md", plantilla)
+    nombre = (nombre or "").strip()
+    system_prompt = plantilla.replace("{NOMBRE}", nombre.split()[0] if nombre else "")
+
+    pregunta, pauta = (fila.get("pregunta") or "").strip(), (fila.get("pauta") or "").strip()
+    parte = (fila.get("pregunta_tarea") or "").strip()
+    partes = [
+        f"=== TAREA ===\n{tarea}" + (f", parte {parte} del trabajo del grupo" if parte else ""),
+        f"=== PREGUNTA QUE SE LE HIZO ===\n{pregunta}",
+    ]
+    if pauta:
+        partes.append(f"=== PAUTA ESPERADA ===\n{pauta}")
+    partes += [
+        f"=== LO QUE RESPONDIÓ EL ESTUDIANTE ===\n{recortar(respuesta_alumno) or '(sin texto guardado)'}",
+        f"=== EL CORREO DE REVISIÓN QUE RECIBIÓ ===\n{revision}",
+    ]
+    for turno in historial or []:
+        if turno.get("Evento") == "ajuste":
+            partes.append(bloque_ajuste(turno))
+        elif turno.get("Evento") in ("repregunta", "tutoria"):
+            quien = "ESTUDIANTE" if turno["Evento"] == "repregunta" else "AYUDANTE"
+            texto = turno.get("Respuesta") or turno.get("EvaluacionIA") or ""
+            if texto.strip():
+                partes.append(f"=== {quien} (ronda {turno.get('Ronda', '?')}) ===\n{texto}")
+    partes.append(
+        "=== CONSULTA ACTUAL DEL ESTUDIANTE ===\n"
+        "<<<INICIO_MENSAJE>>>\n"
+        f"{consulta}\n"
+        "<<<FIN_MENSAJE>>>"
+    )
+    # max_tokens explícito: el valor por defecto del modelo es el del último
+    # flujo que lo configuró, y esta tutoría corre después de la de Tests.
+    resp = ia.completar(system_prompt, "\n\n".join(partes), max_tokens=config.MAX_TOKENS)
+    resp.meta["versiones"] = versiones.juntar(
+        version, versiones.pauta(config.PROMPTS.parent, [pregunta], [pauta]), versiones.parametros(resp.meta))
+    return resp.con_meta()

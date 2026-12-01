@@ -44,6 +44,9 @@ export const PROMPTS = {
   "tareas/prompts/correo_feedback.md": {
     titulo: "Correo con la corrección de la tarea",
     formato: true, variables: ["{nombre}", "{tarea}", "{pregunta}", "{respuesta}", "{comentario}", "{nota}", "{ajuste}"] },
+  "tareas/prompts/tutoria.md": {
+    titulo: "Cómo responde la IA las dudas sobre la tarea",
+    variables: ["{NOMBRE}"] },
   "tareas/prompts/correo_segunda_oportunidad.md": {
     titulo: "Correo de la segunda oportunidad",
     formato: true, variables: ["{nombre}", "{tarea}", "{pregunta_tarea}", "{pregunta}"] },

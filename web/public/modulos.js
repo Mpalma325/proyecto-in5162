@@ -135,12 +135,13 @@ export function moduloDeFlujo(flujo) {
  * Las secciones de Parámetros que dependen de un módulo. Un interruptor que
  * está encendido se ve aunque su módulo esté apagado: la tutoría manda correos
  * y el reparto en grupos sigue corriendo, así que tiene que poder apagarse.
+ * La tutoría responde dudas de Tests y de Tareas: se ve con cualquiera de los dos.
  * `valor(clave)` es el valor vigente, con el de config.py si nadie lo cambió.
  */
 export function seccionesParametros(activos, valor) {
   return {
     tareas: seMuestra(activos, "tareas"),
     grupos: seMuestra(activos, "experimento") || valor("GRUPO_CONTROL_TRATAMIENTO") !== "false",
-    tutoria: seMuestra(activos, "tests") || valor("TUTORIA_AUTOMATICA") !== "false",
+    tutoria: seMuestra(activos, "tests") || seMuestra(activos, "tareas") || valor("TUTORIA_AUTOMATICA") !== "false",
   };
 }

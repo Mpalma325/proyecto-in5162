@@ -14,7 +14,7 @@ import {
   api, avisoApagado, caja, confirmar, el, esOscuro, evaluacionDeTexto, modulosActivos, navegacion, normalizar,
   pedirTrabajo, respuestaLegible, seguirTrabajo, textoHtml, vistaCorreo,
 } from "./comun.js";
-import { listaDeAjustes } from "./ajustes.js";
+import { dudasRespondidas, listaDeAjustes } from "./ajustes.js";
 import { descargar, exportarCsv, leerCsv } from "./csv.js";
 import {
   ARCHIVO as ARCHIVO_ESCALA, dominioNotas as dominioEscala, leerEscala, limitesAjuste, POR_DEFECTO, problemaNota,
@@ -1102,6 +1102,7 @@ function fichaAlumno(correo) {
         sub: enCursoAbierta ? `${formatoNuevo() ? "tests" : "semanas"} que recibió, sin contar ${mencionItem(enCursoAbierta)} (en curso)`
           : `${formatoNuevo() ? "tests" : "semanas"} que recibió` }),
       kpi({ etiqueta: "Con nota", valor: entero(r.Evaluados) })),
+    lineaDudas(f.Correo),
   ];
 
   const serie = f.Casillas.filter((c) => hay(c.Nota));
@@ -1272,8 +1273,32 @@ function seccionPendientes() {
   ];
 }
 
+// log_envios.csv del semestre, que pesa: se baja una vez por semestre, cuando
+// lo pide Ajustes o una ficha (las dudas respondidas). Si falla, se reintenta
+// la próxima vez.
+const logs = new Map();
+function logDelSemestre(id) {
+  if (!logs.has(id)) {
+    logs.set(id, fetch(`/api/archivo/${encodeURIComponent(id)}/log_envios.csv`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.text() : r.status === 404 ? "" : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .catch((e) => { logs.delete(id); throw e; }));
+  }
+  return logs.get(id);
+}
+
+/** «Dudas respondidas por la IA: 2 en Tests · 1 en Tareas». Se llena al llegar el log; sin dudas, no dice nada. */
+function lineaDudas(correo) {
+  const nodo = el("p", { class: "nota-pie" });
+  logDelSemestre(estado.semestre).then((texto) => {
+    const n = dudasRespondidas(texto, correo);
+    const partes = [n.test && `${n.test} en Tests`, n.tarea && `${n.tarea} en Tareas`].filter(Boolean);
+    if (partes.length) nodo.textContent = `Dudas respondidas por la IA: ${partes.join(" · ")}.`;
+  }).catch(() => {});
+  return nodo;
+}
+
 // Las notas cambiadas a mano, de todo el semestre (sin los filtros de arriba).
-// Salen de log_envios.csv, que pesa: se baja una vez por semestre, al abrir la pestaña.
+// Salen de log_envios.csv: se baja una vez por semestre, al abrir la pestaña.
 let ajustes = { semestre: null, lista: null, error: null };
 
 function seccionAjustes() {
@@ -1281,8 +1306,7 @@ function seccionAjustes() {
   if (ajustes.semestre !== id) {
     ajustes = { semestre: id, lista: null, error: null };
     const nombres = new Map(estado.filas.map((f) => [String(f.Correo).toLowerCase(), f.Nombre]));
-    fetch(`/api/archivo/${encodeURIComponent(id)}/log_envios.csv`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.text() : r.status === 404 ? "" : Promise.reject(new Error(`HTTP ${r.status}`))))
+    logDelSemestre(id)
       .then((texto) => { if (ajustes.semestre === id) ajustes.lista = listaDeAjustes(texto, nombres); })
       .catch((e) => { if (ajustes.semestre === id) ajustes.error = e.message; })
       .finally(() => { if (ajustes.semestre === id && estado.pestana === "Ajustes") dibujarPestana(); });
