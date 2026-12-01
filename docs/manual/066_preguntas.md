@@ -25,4 +25,4 @@ La vista «Por instancia» edita una a la vez; «Tabla completa» muestra el arc
 - **Confirmada y sin enviar**: se cambian enunciados, pautas y cierre. Para cambiar el tipo o el envío hay que volverla a borrador con «Volver a borrador», que anula lo programado.
 - **Enviada**: el nombre y el tema quedan fijos, porque de ellos dependen el asunto del feedback y el reconocimiento de las respuestas. Cambiar un enunciado no les llega a quienes ya lo recibieron. Una pauta cambiada cuenta en la corrección siguiente. Mover el cierre reprograma la evaluación, pero los estudiantes siguen viendo la fecha antigua en su correo: hay que avisarles por otro medio.
 
-La plataforma avisa si dos instancias tienen el mismo tipo y número. No avisa si una pregunta se repite entre instancias.
+La plataforma avisa si dos instancias tienen el mismo tipo y número, y si una pregunta ya está en otra instancia: la instancia lleva en la lista la etiqueta «pregunta repetida» y, bajo la pregunta, el aviso dice dónde está, por ejemplo «La pregunta 2 ya está en Control 5.». Es solo un aviso: se guarda igual y las dos instancias se envían.

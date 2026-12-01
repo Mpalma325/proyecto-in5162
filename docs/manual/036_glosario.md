@@ -8,6 +8,9 @@ modulos: siempre
 | Instancia | Un control, un test o una evaluación de Tests: de una a tres preguntas, con su fecha de envío y su fecha de cierre |
 | Preguntas (CSV de preguntas) | Las instancias del semestre, con sus preguntas y sus pautas |
 | Pauta | Lo que se espera de la respuesta a una pregunta. Solo la ve la IA, que corrige con ella |
+| Rúbrica | Para una pregunta, cinco niveles por criterio que dicen qué distingue una respuesta débil de una buena. El semestre corrige con la pauta o con la rúbrica, nunca con las dos |
+| Respuesta tardía | La que llega después del cierre de su instancia. No se corrige en la evaluación regular: el equipo decide si la corrige y cuándo |
+| Respuesta fuera de la evaluación | Una respuesta que la plataforma no pudo atribuir a un estudiante, o que alguien abrió en Gmail sin que responda al correo de la pregunta. Se asigna a mano |
 | Borrador y confirmada | Estados de una instancia antes de enviarse: en borrador no sale nada; confirmada, queda programada |
 | Asignación | Proceso por el cual se decide qué preguntas recibe cada alumno |
 | Plantilla | Estructura base del correo, con campos que se reemplazan por los datos de cada alumno |

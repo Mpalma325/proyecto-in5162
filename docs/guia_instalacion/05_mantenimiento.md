@@ -144,9 +144,10 @@ python3 instalar.py cuestionario
 Hace otra vez las preguntas de la instalación sobre qué quiere hacer con la plataforma (página 3, sección 3.4) y aplica las respuestas nuevas:
 
 - cambia los parámetros del sitio que salen de ellas: qué partes del sitio se muestran, la tutoría diaria y su hora, los dos grupos y las notas de Tareas;
-- reemplaza en la plantilla `configuracion.json`, `escala_notas.json` y los correos de la pregunta y de la corrección de Tests, con los que nace cada semestre nuevo. El sitio guarda la versión anterior en su historial: si había editado esos correos en la plantilla, copie sus cambios antes de correr el comando.
+- reemplaza en la plantilla `configuracion.json`, `escala_notas.json` y los correos de la pregunta y de la corrección de Tests, con los que nace cada semestre nuevo. El sitio guarda la versión anterior en su historial: si había editado esos correos en la plantilla, copie sus cambios antes de correr el comando;
+- vuelve a dejar el manual del curso junto al `.env`, con las secciones de lo que eligió.
 
-El semestre activo y los anteriores no cambian. En ellos, la escala y lo que muestra el correo se cambian en Configuración › Semestre › Notas y correo, y el modo de revisión de cada semana, en Configuración › Tests › Preguntas.
+El semestre activo y los anteriores no cambian. En ellos, la escala y lo que muestra el correo se cambian en Configuración › Semestre › Notas y correo; la forma de corregir (pauta o rúbrica), en Configuración › Tests › Corrección; y el modo de revisión de cada semana, en Configuración › Tests › Preguntas.
 
 Si la instalación todavía no termina, el comando solo guarda las respuestas en el `.env`, y `python3 instalar.py` las usa al seguir.
 

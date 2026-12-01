@@ -1,6 +1,6 @@
 # 4. Primer semestre
 
-Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3, sección 3.8). La página «Configuración» tiene arriba el semestre activo y, debajo, pestañas agrupadas: «Tests» (Alumnos, Preguntas y, si marcó las rúbricas, Rúbricas), «Tareas» (Entregas, Feedback, Contexto), «La IA» (Prompts, Probar criterio, Parámetros), «Semestre» (Notas y correo) y «Registro» (Historial). El instalador y esta guía nombran cada pestaña con esa ruta, por ejemplo Configuración › La IA › Parámetros. Las pestañas de lo que no marcó en el cuestionario no aparecen: sin Tareas no está el grupo «Tareas», y sin Tests el grupo de Alumnos se llama «Semestre» y no están Preguntas ni Notas y correo.
+Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3, sección 3.8). La página «Configuración» tiene arriba el semestre activo y, debajo, pestañas agrupadas: «Tests» (Alumnos, Preguntas, Corrección y, si el semestre corrige con rúbrica, Rúbricas), «Tareas» (Entregas, Feedback, Contexto), «La IA» (Prompts, Probar criterio si el semestre corrige con pauta, Parámetros), «Semestre» (Notas y correo) y «Registro» (Historial). El instalador y esta guía nombran cada pestaña con esa ruta, por ejemplo Configuración › La IA › Parámetros. Las pestañas de lo que no marcó en el cuestionario no aparecen: sin Tareas no está el grupo «Tareas», y sin Tests el grupo de Alumnos se llama «Semestre» y no están Preguntas ni Notas y correo.
 
 ## 4.1 Revisar los parámetros
 
@@ -8,7 +8,7 @@ Los parámetros valen para todos los semestres. Conviene fijarlos antes del prim
 
 1. Abra «Configuración» y la pestaña «Parámetros» (grupo «La IA»).
 2. **Grupos Control y Tratamiento.** El interruptor «Usar dos grupos (Control y Tratamiento)» viene prendido. Con él, cada alumno queda en uno de dos grupos al azar y recibe la versión de la pregunta de su grupo. Si el curso va a mandar la misma pregunta a todos, apáguelo y haga clic en «Guardar» de esa sección. Decídalo ahora: el primer envío real asigna los grupos, y el grupo de un alumno no cambia después. La simulación solo dice a cuántos alumnos les asignaría grupo.
-3. **Tutoría automática.** El interruptor «Responder dudas todos los días» viene apagado, salvo que en el cuestionario haya elegido que la tutoría responda sola. Prendido, cada día a la hora del campo «Hora» (hora de Santiago; 18:00 si no la cambió) el sistema responde por correo las dudas de los alumnos sobre su corrección. Déjelo apagado hasta terminar la sección 4.8.
+3. **Tutoría automática.** El interruptor «Responder dudas todos los días» viene apagado, salvo que en el cuestionario haya elegido que la tutoría responda sola. Prendido, cada día a la hora del campo «Hora» (hora de Santiago; 18:00 si no la cambió) el sistema responde por correo las dudas de los alumnos sobre su corrección, de Tests y, si el curso usa Tareas, también sobre el feedback de cada tarea. Déjelo apagado hasta terminar la sección 4.8.
 4. **Modelo.** Por defecto, `gpt-5.4-mini`. El campo sugiere una lista de modelos conocidos. Si el instalador avisó que la cuenta no tiene ese modelo, elija o escriba otro que su cuenta de OpenAI tenga disponible y haga clic en «Guardar».
 5. **Precios de la API.** Sin precios, la página Inicio muestra el consumo en tokens. Para verlo en dólares, escriba los precios del modelo en US$ por millón de tokens, como los publica OpenAI, y haga clic en «Guardar».
 
@@ -95,7 +95,7 @@ Los prompts son las instrucciones que recibe el modelo. Ahí está la política 
 
 Si edita `evaluar_respuesta.md`, deje las etiquetas `NOTA FINAL:` y `ORIGINALIDAD:` tal como están. El sistema lee la nota y la originalidad de la respuesta del modelo buscando esas etiquetas; sin ellas, la nota no se registra.
 
-Si marcó las rúbricas por criterio, la IA puede corregir cada pregunta con una rúbrica de cinco niveles por criterio que el equipo revisa y aprueba. En Configuración › Tests › Rúbricas, elija la instancia y haga clic en «Generar las que faltan»; revise cada una con «Ver y editar» y apruébela. «Probar la rúbrica» la aplica a respuestas ya corregidas y compara las notas, sin mandar correos. Para que se usen, elija «Con la rúbrica» en Configuración › Semestre › Notas y correo: cada instancia se corrige con la rúbrica cuando todas las suyas están aprobadas, y con la pauta mientras tanto.
+Si en el cuestionario eligió corregir con rúbrica, la IA corrige cada pregunta con una rúbrica de cinco niveles por criterio que el equipo revisa y aprueba. En Configuración › Tests › Rúbricas, elija la instancia y haga clic en «Generar las que faltan», o escriba la rúbrica usted con «Escribir a mano»; revise cada una con «Ver y editar» y apruébela. «Probar la rúbrica» la aplica a respuestas ya corregidas y compara las notas, sin mandar correos. Una instancia con alguna rúbrica sin aprobar no se corrige, ni con la pauta: la evaluación falla e Inicio dice qué rúbrica falta. La forma de corregir del semestre se cambia en Configuración › Tests › Corrección.
 
 ## 4.6 Simular el primer envío
 
@@ -121,7 +121,7 @@ Si vuelve a pedir el envío de la misma semana, solo les llega a quienes todaví
 
 Los alumnos responden al correo de la pregunta. El sistema busca las respuestas entre los correos **sin leer** de la bandeja de entrada del correo del curso. Por eso:
 
-- No abra en Gmail las respuestas de los alumnos antes de evaluar. Si abrió alguna, márquela como no leída.
+- No abra en Gmail las respuestas de los alumnos antes de evaluar. Si abrió alguna, entra igual si responde el correo de la pregunta de ese alumno; si no, aparece en «Respuestas fuera de la evaluación», debajo del formulario de evaluar, y se asigna ahí a su alumno.
 - No mueva esas respuestas a otra carpeta ni las archive antes de evaluar. Revise también la carpeta de spam y devuelva a la bandeja de entrada lo que haya caído ahí.
 
 Después de la fecha de entrega:
@@ -129,6 +129,8 @@ Después de la fecha de entrega:
 1. Abra «Tests semanales» y la pestaña «2 · Evaluar respuestas», con la semana que corresponde.
 2. Con «Solo simular» marcado, haga clic en «Simular evaluación». La salida empieza con `Módulo N — X respuesta(s) encontrada(s)` y muestra qué haría con cada una, sin llamar al modelo, sin mandar correos y sin marcar nada como leído. Al terminar, el sitio permite elegir qué respuestas evaluar de verdad.
 3. Para evaluar de verdad, desmarque «Solo simular». El botón cambia a «Evaluar y mandar feedback». Haga clic y confirme. El modelo corrige cada respuesta, la nota queda guardada y cada alumno recibe su corrección por correo.
+
+Lo que llega después del cierre no entra en esta evaluación: aparece en «Respuestas tardías», en la misma pestaña, donde se elige corregirlo ahora, programarlo o no corregirlo. El manual lo explica en «Evaluar las respuestas».
 
 La pestaña «3 · Resumen semana» genera, con el modelo, un resumen de la semana para el equipo docente; no manda correos. La pestaña «Responder dudas» responde a mano las dudas de los alumnos sobre su corrección, con el mismo modo de simulación. Cuando quede conforme con el ciclo, puede prender la tutoría automática en Configuración › La IA › Parámetros (sección 4.1).
 

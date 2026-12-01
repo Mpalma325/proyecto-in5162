@@ -52,6 +52,22 @@ Esta página sigue el orden de la instalación. Busque el mensaje con Ctrl+F.
 
 **`No puede quedar vacío: va en los prompts y en los correos.`** o **`Sin llaves { }: los correos las usan para sus campos.`** Escriba el nombre del curso o la firma sin llaves.
 
+**`Parece una clave o un token, no un nombre: eso va más adelante, donde se pide.`** Pegó una clave donde iba el nombre del curso o la firma. Escriba el nombre; las claves se piden después, cada una en su pregunta.
+
+## Qué quieres hacer con la plataforma
+
+Si una respuesta no sirve, el instalador dice por qué con `✗` y repite la pregunta.
+
+**`Marca Tests por correo o Tareas grupales: lo demás trabaja sobre sus respuestas.`** Marcó solo Seguir el avance, Analizar las respuestas o el experimento. Agregue Tests, Tareas o ambos.
+
+**`... trabaja sobre las respuestas de los tests: marca también Tests por correo.`** (o `trabajan`, si son varios). Seguir el avance, Analizar las respuestas y Experimento con dos grupos necesitan Tests. Márquelo, o quite esas alternativas.
+
+**`En Tareas la nota mínima va de 1,0 a 6,9.`** o **`En Tareas la nota máxima llega hasta 10,0.`** Con Tareas, la nota mínima y la máxima también son las de Tareas, que tienen esos límites. Escriba un valor dentro del rango.
+
+**`Tiene que ser mayor que la nota mínima (...).`** o **`... menor que la nota máxima (...)`**. La nota máxima va sobre la mínima, y la de aprobación, entre las dos.
+
+**`Solo horas en punto, como 18:00.`** La tutoría corre a la hora en punto. Escriba, por ejemplo, `18` o `18:00`.
+
 ## El correo
 
 **`No parece un correo (nombre@dominio.cl).`** Revise que el correo esté completo, sin espacios.
@@ -231,7 +247,9 @@ En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve
 
 **La simulación del envío dice `Nada por enviar.`** El motor no encontró alumnos pendientes para esa semana. Si todavía no mandó esa semana, la lista de alumnos no se leyó: revise en Configuración › Tests semanales › Alumnos que la tabla tenga las columnas `Nombre` y `Correo`, escritas así, y una fila por alumno (página 4, sección 4.3). Si no las tiene, corrija el archivo y súbalo de nuevo con «Reemplazar con un CSV…».
 
-**La evaluación encuentra 0 respuestas.** El sistema solo toma correos sin leer de la bandeja de entrada del correo del curso. Revise en Gmail si las respuestas están marcadas como leídas, archivadas o en spam; márquelas como no leídas y devuélvalas a la bandeja de entrada. Revise también que la fecha de entrega haya pasado y que los alumnos hayan respondido al correo de la pregunta.
+**La evaluación encuentra 0 respuestas.** El sistema toma los correos de la bandeja de entrada del correo del curso: los sin leer y, si ya se abrieron en Gmail, solo los que responden el correo de la pregunta de su alumno. Revise si las respuestas están archivadas o en spam y devuélvalas a la bandeja de entrada. Las que se abrieron sin responder ese correo aparecen en «Respuestas fuera de la evaluación», debajo del formulario de evaluar, y se asignan ahí. Lo que llegó después del cierre tampoco cuenta: queda en «Respuestas tardías». Revise también que los alumnos hayan respondido al correo de la pregunta.
+
+**La evaluación falla con `✗ No se corrige: este semestre corrige con rúbrica y falta aprobar alguna.`** A esa instancia le falta alguna rúbrica aprobada, y sin ella no se corrige nada, ni con la pauta. Inicio dice cuál falta. Apruébela en Configuración › Tests › Rúbricas y vuelva a correr la evaluación: las respuestas quedaron en el buzón.
 
 **Un envío o una evaluación falla y la salida dice `Username and Password not accepted` o `Invalid credentials`.** Gmail rechazó la contraseña de aplicación: se anuló o se borró. Cree una nueva (página 2, sección 2.1) y cárguela con `python3 instalar.py credenciales`, opción 1 (página 5, sección 5.3).
 

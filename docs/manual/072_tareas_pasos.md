@@ -16,4 +16,8 @@ El feedback llega como respuesta al correo de la pregunta, en el mismo hilo. La 
 - **Segunda oportunidad**: una pregunta nueva para quienes recibieron la primera y no respondieron, una vez vencido el plazo. Primero se preparan (una llamada a la IA por estudiante, sin correos) y después se envían; con «Solo ver los borradores» no sale nada.
 - **Puntajes**: las notas de la tarea, de solo lectura, con descarga en CSV.
 
-Las respuestas al feedback de una tarea no las atiende «Responder dudas» de Tests: quedan sin leer en el buzón.
+## Dudas sobre el feedback
+
+Si un estudiante contesta el correo de feedback de una tarea con una duda, la IA le responde por correo, con las mismas reglas que en Tests: no cambia la nota y responde hasta cuatro veces por estudiante y tarea. Para responder ve la pregunta que se le hizo, su pauta, lo que respondió y el correo de feedback que recibió; no ve la entrega del grupo.
+
+Lo hace la tutoría automática, si está encendida en Configuración › La IA › Parámetros, «Tutoría automática»: todos los días a la hora del campo «Hora» (18:00 si no se cambió), con correos reales y gasto de API. Si el curso usa Tests, también se lanza a mano con Tests › «Responder dudas», con «Todas» marcada: con una instancia elegida, las dudas de Tareas quedan sin leer para la vez siguiente.

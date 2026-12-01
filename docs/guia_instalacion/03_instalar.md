@@ -39,7 +39,7 @@ Escriba `ls instalar.py` y presione Enter. La terminal debe responder `instalar.
 - Para pegar, use Ctrl+V o clic derecho y «Pegar» (Paste).
 - Cada comando se ejecuta al presionar Enter.
 - Para abrir un enlace que muestra el instalador, haga clic en él con la tecla Ctrl presionada; se abre en otra pestaña de la misma ventana. Si no se abre, selecciónelo con el mouse, haga clic derecho, elija «Copiar» (Copy) y péguelo en una pestaña nueva.
-- Cuando el instalador pide una clave, lo que escribe o pega no aparece en pantalla. Es lo normal: pegue una sola vez y presione Enter.
+- Cuando el instalador pide una clave, lo que escribe o pega no aparece en pantalla. Es lo normal: pegue una sola vez y presione Enter. Después aparece `(recibidos N caracteres)`, que sirve para comprobar que llegó entera; por ejemplo, una contraseña de aplicación de Google pegada con sus espacios da 19. Si la pegó dos veces, el instalador la guarda una sola vez, y quita las marcas que algunas terminales agregan al pegar.
 - Ctrl+C detiene el instalador. Se puede volver a correr y retoma donde quedó.
 - Deje la pestaña abierta mientras dura la instalación. Si Cloud Shell se desconecta, vuelva a abrirlo, entre a la carpeta con `cd` y corra el mismo comando: el instalador retoma.
 
@@ -108,6 +108,8 @@ Firma de los correos automáticos [Equipo ABC123]:
 
 Enter deja la firma que aparece entre corchetes: «Equipo» y el código del curso. Si quiere otra, escríbala como debe aparecer al final de los correos.
 
+El nombre y la firma no pueden llevar llaves `{ }`, y si parecen una clave o un token el instalador los rechaza: las claves se piden más adelante.
+
 ### Qué quieres hacer con la plataforma
 
 ```
@@ -116,15 +118,18 @@ Enter deja la firma que aparece entre corchetes: «Equipo» y el código del cur
 
 Ninguna pregunta pide texto libre. Las de alternativas se responden con el número; debajo de cada alternativa aparece lo que hace la plataforma si la elige. Las notas, la exigencia y la hora se escriben en un campo, y si el valor no sirve el instalador dice por qué y lo pide de nuevo. En todas, Enter acepta lo que aparece entre corchetes. Solo se pregunta lo que corresponde a lo que marcó, así que no siempre son las mismas.
 
-1. Qué quiere hacer. Acepta varios números separados por comas, por ejemplo `1,5`. Las alternativas son Tests por correo, Preguntas sin nota (para estudiar cómo responde un grupo, sin calificar), Tareas grupales, Corrección con rúbrica, Seguir el avance, Analizar las respuestas y Experimento con dos grupos. Hay que marcar Tests, Preguntas sin nota o Tareas, porque lo demás trabaja sobre sus respuestas, y Tests y Preguntas sin nota no van juntos. Con Tests, el sitio trae también «Afinar la pauta». Lo que no marque no aparece en el sitio: si elige solo Tests, el menú no muestra Tareas.
-2. Quién decide cuándo le llega la corrección al alumno: usted aprueba cada una, las aprueba solo las primeras semanas, o salen solas.
-3. Cómo se califica en Tests: con nota, con porcentaje (de 0 a 100) o con puntaje (de 0 al máximo que elija).
-4. Con nota: la nota mínima y la máxima (1,0 y 7,0), la exigencia (60 %) y la nota de aprobación (4,0). Con exigencia 0 la nota sube pareja de la mínima a la máxima y no se pregunta la aprobación. Si marcó Tareas, la nota mínima y la máxima se preguntan aunque no use Tests, porque también son las de Tareas.
-5. Con puntaje: el puntaje máximo (10).
-6. Qué números ve el alumno en el correo de su corrección: todos, solo el puntaje de cada pregunta, o ninguno. Con Preguntas sin nota no se pregunta: el correo no muestra números.
-7. Qué hace la tutoría con las dudas de los alumnos sobre su corrección: responde sola una vez al día, responde cuando usted la lance, o no se usa. Si elige que responda sola, pregunta a qué hora de Chile, en punto (18:00).
+1. Qué quiere hacer. Acepta varios números separados por comas, por ejemplo `1,2`. Las alternativas son Tests por correo, Tareas grupales, Seguir el avance, Analizar las respuestas y Experimento con dos grupos. Hay que marcar Tests o Tareas, porque lo demás trabaja sobre sus respuestas, y los tres últimos necesitan Tests. Lo que no marque no aparece en el sitio: si elige solo Tests, el menú no muestra Tareas.
+2. Con Tests, si llevan nota. «Sin nota» sirve para estudiar cómo responde un grupo: cada estudiante recibe solo comentarios, sin números, y usted ve el logro en porcentaje en Resultados. El correo de la pregunta no promete una nota, la encuesta del final del correo de corrección no pide un número del 1 al 7, y el sitio muestra también Seguir el avance y Analizar las respuestas. Sin nota no se pregunta cómo se califica, la escala ni qué números ve el correo.
+3. Con Tests, cómo se corrigen las respuestas: con pauta (la IA pone de 0 a 3 puntos a cada pregunta) o con rúbrica (la IA califica cada criterio en cinco niveles con la rúbrica de la pregunta, y una instancia con alguna rúbrica sin aprobar no se corrige). Es una u otra, nunca las dos, y se cambia después en Configuración › Tests › Corrección. Según lo que elija, el sitio trae «Afinar la pauta» o «Rúbricas por criterio»; ninguna de las dos tiene casilla.
+4. Con rúbrica, quién la escribe: la IA la genera y usted la revisa, o la escribe usted en Configuración › Tests › Rúbricas, con «Escribir a mano». Esta respuesta solo cambia lo que dice «Lo que sigue» al final.
+5. Con Tests, quién decide cuándo le llega la corrección al alumno: usted aprueba cada una, las aprueba solo las primeras semanas, o salen solas.
+6. Si llevan nota, cómo se califica: con nota, con porcentaje (de 0 a 100) o con puntaje (de 0 al máximo que elija). El correo de corrección lo rotula «NOTA FINAL», «LOGRO» o «PUNTAJE».
+7. Si califica con nota: la nota mínima y la máxima (1,0 y 7,0), la exigencia (60 %, de 0 a 99) y la nota de aprobación, que parte en el punto medio entre la mínima y la máxima (4,0 con la escala de 1 a 7). Con exigencia 0 la nota sube pareja de la mínima a la máxima y no se pregunta la aprobación. Si marcó Tareas, la nota mínima y la máxima se preguntan aunque Tests no lleve nota, porque también son las de Tareas; ahí la mínima va de 1,0 a 6,9 y la máxima llega hasta 10,0.
+8. Si califica con puntaje: el puntaje máximo (10).
+9. Si llevan nota, qué números ve el alumno en el correo de su corrección: el puntaje de cada pregunta, el total y la calificación; solo el puntaje de cada pregunta; o ninguno. Con «Ningún número», la encuesta del final del correo tampoco pide uno.
+10. Con Tests, qué hace la tutoría con las dudas de los alumnos sobre su corrección: responde sola una vez al día, responde cuando usted la lance (Tests › Responder dudas), o no se usa. Si elige que responda sola, pregunta a qué hora de Chile, en punto (18:00). Sin Tests no se pregunta y la tutoría queda apagada.
 
-Con las respuestas, el curso parte configurado. Qué partes del sitio se muestran, la tutoría diaria y su hora, los dos grupos y las notas de Tareas quedan en los parámetros del sitio. La revisión, la escala, lo que muestra el correo y los textos de los correos de Tests quedan en la plantilla con que se crea cada semestre. Todo se cambia después en el sitio. Para responder de nuevo el cuestionario, corra `python3 instalar.py cuestionario` (página 5).
+Con las respuestas, el curso parte configurado. Qué partes del sitio se muestran, la tutoría diaria y su hora, los dos grupos y las notas de Tareas quedan en los parámetros del sitio. La forma de corregir, la revisión, la escala, lo que muestra el correo y los textos de los correos de Tests quedan en la plantilla con que se crea cada semestre. Todo se cambia después en el sitio. Para responder de nuevo el cuestionario, corra `python3 instalar.py cuestionario` (página 5).
 
 ### El correo del curso
 
@@ -288,9 +293,11 @@ Crea las tablas del sitio y guarda los parámetros que salen del cuestionario, u
   ✓ el sitio muestra: Tests por correo, Afinar la pauta (lo demás se prende en Configuración › La IA › Parámetros)
   ✓ tutoría automática apagada (se prende en Configuración › La IA › Parámetros)
   ✓ un solo grupo: todos reciben la misma pregunta
+  ✓ los correos automáticos llegan a nombre de «Coordinación ABC123»
+  (si ya los habías cambiado en Configuración › La IA › Parámetros, quedan como los dejaste)
 ```
 
-La primera línea dice qué partes del sitio quedan a la vista; si marcó todo, dice «el sitio muestra todo». Si eligió Tareas, aparecen también la nota mínima y la máxima. La tutoría automática queda apagada salvo que haya elegido que responda sola; en ese caso aparece también la hora. Si vuelve a correr el instalador, estos parámetros no cambian lo que haya cambiado en el sitio. Su lugar en el sitio es Configuración › La IA › Parámetros (la página 4 lo explica).
+La primera línea dice qué partes del sitio quedan a la vista; con rúbrica dice «Rúbricas por criterio» en lugar de «Afinar la pauta». Si eligió Tareas, aparecen también la nota mínima y la máxima. La tutoría automática queda apagada salvo que haya elegido que responda sola; en ese caso aparece también la hora. Si vuelve a correr el instalador, estos parámetros no cambian lo que haya cambiado en el sitio. Su lugar en el sitio es Configuración › La IA › Parámetros (la página 4 lo explica).
 
 ### El motor en Google Cloud
 
@@ -345,10 +352,10 @@ Publica el sitio y sube la plantilla con la que se crea cada semestre: los promp
 Es normal. Termina con:
 
 ```
-  ✓ 21 archivos nuevos, 0 ya estaban (esos no se tocan)
+  ✓ 22 archivos nuevos, 0 ya estaban (esos no se tocan)
 ```
 
-Si no eligió Tests ni Preguntas sin nota en el cuestionario, son 20: falta la escala de Tests.
+Si no eligió Tests en el cuestionario, son 21: falta la escala de Tests.
 
 ## 3.6 El final
 
@@ -359,9 +366,12 @@ Una instalación completa termina así (con sus datos):
 Sitio:   https://abc123.abc123-cursos.workers.dev
 Motor:   https://abc123-motor-xxxxxxxxxx-uc.a.run.app
 Entran:  profesor@ejemplo.cl, ayudante@ejemplo.cl
+Manual:  /home/usuario/cloudshell_open/proyecto-in5162/manual_abc123.html (también en https://abc123.abc123-cursos.workers.dev/ayuda)
 ```
 
 Guarde la dirección del sitio en sus marcadores y compártala con el equipo. La del motor la usa el sitio; solo se abre para diagnosticar un problema (página 6).
+
+El manual del curso queda en la carpeta del sistema, junto al `.env`, con solo las secciones de lo que eligió en el cuestionario. La Ayuda del sitio muestra el mismo manual.
 
 Después viene «Lo que sigue, en el sitio»: los pasos de la página 4 que corresponden a lo que eligió en el cuestionario, con el lugar del sitio donde se hace cada uno. Si la alerta de presupuesto no se pudo crear, el último punto da la dirección donde se crea a mano: `console.cloud.google.com/billing/budgets`.
 
@@ -397,7 +407,7 @@ Solo consulta; no crea ni cambia nada. Con la instalación completa responde:
   ✓ secreto abc123-token-web
   ✓ motor desplegado  (https://abc123-motor-xxxxxxxxxx-uc.a.run.app)
   ✓ motor responde  (HTTP 200)
-  ✓ plantilla de semestre en el sitio  (HTTP 200, 20 archivos)
+  ✓ plantilla de semestre en el sitio  (HTTP 200, 22 archivos)
 
 Todo en su lugar.
 ```
