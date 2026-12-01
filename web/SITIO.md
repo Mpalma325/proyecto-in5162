@@ -49,7 +49,7 @@ El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa
 
 `criterio` y `rubricas` no se prenden a mano: van con la corrección del semestre (`correccion` en `configuracion.json`). Con pauta se ve Probar criterio y no Rúbricas; con rúbrica, al revés, diga lo que diga `MODULOS` (`conCorreccion` en `public/modulos.js`). Módulos activos no tiene casilla para ellos y, al guardar, los deja en la lista como estaban.
 
-Los cinco últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en la lista. Sin Tests, Alumnos queda en Configuración (la usan las tareas) bajo el rótulo «Semestre». Alumnos, Pendientes, Ajustes de nota y Descargar datos de Resultados no dependen de ningún módulo: ahí se ve y se ajusta cada nota. Una dirección directa a algo apagado (`/tareas`, `/resultados#Grupos`) muestra un aviso con el enlace a Parámetros. En Parámetros, la tutoría automática y los dos grupos siguen a la vista mientras estén encendidos, aunque su módulo esté apagado, para que se puedan apagar.
+Los cinco últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en la lista. Sin Tests, Alumnos queda en Configuración (la usan las tareas) bajo el rótulo «Semestre». Alumnos, Pendientes, Ajustes de nota y Descargar datos de Resultados no dependen de ningún módulo: ahí se ve y se ajusta cada nota. Una dirección directa a algo apagado (`/tareas`, `/resultados#Grupos`) muestra un aviso con el enlace a Parámetros. En Parámetros, la tutoría automática y el reparto en grupos siguen a la vista mientras estén encendidos, aunque su módulo esté apagado, para que se puedan apagar.
 
 La lógica está en `public/modulos.js`, sin pantalla; `scripts/probar-modulos.mjs` la prueba junto con la validación del Worker.
 
@@ -134,6 +134,17 @@ en otra instancia lleva la etiqueta «pregunta repetida» y el aviso «La
 pregunta N ya está en Control 5». `scripts/probar-avisos.mjs` compara las
 gemelas con el Python (`pruebas/avisos.py`).
 
+Los grupos del semestre son `grupos` de `configuracion.json` (`grupos.js`,
+gemela de `modulos/semestre/configuracion.py`). Se editan en Parámetros ›
+Grupos, en la sección del semestre elegido: cuántos y sus nombres; se quitan
+al final y nunca uno con alumnos o con su versión de alguna pregunta
+(`problemasCambioGrupos`). Un semestre sin la clave sigue con control y
+tratamiento y no se convierte desde la página. Al crear un semestre, el
+Worker le pone dos grupos con nombre a lo que copia de la plantilla
+(`src/grupos.ts`, gemela de `con_grupos_al_crear`). `scripts/probar-grupos.mjs`
+compara el editor de preguntas, esas reglas y la conversión con el Python
+(`pruebas/grupos.py`).
+
 ## El horario de los Tests
 
 Se fija en Configuración › Semestre › Notas y correo: día y hora de
@@ -189,8 +200,9 @@ Guardar desde el editor deja la rúbrica «editada», que cuenta como aprobada.
 «Escribir a mano» abre el editor en blanco, con los criterios de ahora, y
 queda editada al guardarla. Aprobar o editar una desactualizada toma la
 pregunta y la pauta de ahora; si cambiaron los criterios, hay que generarla de
-nuevo. Nada se regenera solo. «Generar de nuevo» en una pregunta con versión
-de Control y de Tratamiento manda `grupo` y genera solo esa.
+nuevo. Nada se regenera solo. «Generar de nuevo» en una pregunta con versiones
+distintas por grupo manda `grupo` (el prefijo de la clave: `G3`, o `Control`
+y `Tratamiento` en un semestre de antes) y genera solo esa.
 
 Configuración › Tests › Corrección guarda `correccion` (`pauta` o `rubrica`)
 en `configuracion.json`; sin la clave es `pauta`. Si el semestre no tiene el

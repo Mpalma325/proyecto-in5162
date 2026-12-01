@@ -142,7 +142,7 @@ check("HTML: una página suelta, con título, índice y una sección por cada vi
       and all(f'<a href="#{M.ancla(s)}">' in pagina for s in visibles))
 check("HTML: dice qué está encendido y no trae lo apagado",
       "Tests por correo, Seguir el avance" in pagina and "Los pasos de una tarea" not in pagina
-      and "Grupos control y tratamiento" not in pagina)
+      and "Grupos del experimento" not in pagina)
 check("HTML: sin comentarios de mantención", "<!--" not in pagina)
 
 casos_html = [

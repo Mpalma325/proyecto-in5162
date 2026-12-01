@@ -248,6 +248,16 @@ Si el prompt candidato no pide JSON y no menciona `NOTA FINAL:` ni
 después de haber gastado la API. Con un prompt JSON la nota nueva la calcula
 el código con la escala del semestre, igual que al corregir.
 
+## Grupos
+
+Los grupos del semestre salen de `configuracion.json`, clave `grupos`: la
+lista de nombres, en orden (`modulos/semestre/configuracion.py`). El grupo 3
+se escribe `g3` en la columna Grupo de `alumnos.csv` y sus preguntas van en
+las columnas `G3 P1`, `G3 Pauta P1`… de `preguntas.csv`. Un grupo sin esas
+columnas, o con ellas vacías en una instancia, recibe la versión del primero
+(`SemanaInfo.para_grupo`). Sin la clave rigen los dos de antes, `control` y
+`tratamiento`, con sus columnas `Control P1` y `Tratamiento P1`.
+
 ## Cuidado
 
 **`enviar` y `evaluar` mandan correos reales.** Para probar, usar `--dry-run` o

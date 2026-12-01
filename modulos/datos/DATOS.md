@@ -172,3 +172,8 @@ pantalla y sigue. No cambies eso sin pensarlo.
 `asignar_grupos_faltantes()` solo toca a quien no tiene grupo. El grupo de un
 alumno no cambia nunca una vez puesto, porque define qué versión de pregunta le
 tocó y de eso depende el estudio de impacto.
+
+Con la lista de grupos de `configuracion.json`, el reparto es parejo: cada
+alumno nuevo va a un grupo con menos alumnos, los empates al primero de la
+lista, y después se baraja con la semilla (`reparto`). Sin la lista, mitad y
+mitad entre control y tratamiento, como siempre.
