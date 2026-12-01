@@ -41,6 +41,8 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 .cabecera { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
 .cabecera label, .filtro > span { display: block; font-size: 13px; color: var(--tenue); margin-bottom: 4px; }
+/* Resultados: Descargar datos va a la derecha de la cabecera y abre el panel lateral. */
+.cabecera .abrir-descargas { margin-left: auto; }
 select {
   font: inherit; color: var(--texto); background: var(--caja);
   border: 1px solid var(--linea); border-radius: 8px; padding: 6px 10px; min-width: 180px;

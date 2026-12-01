@@ -15,8 +15,8 @@
 // la IA, o que espera a una persona. Sale de log_envios.csv, como Ajustes.
 
 import {
-  api, avisoApagado, caja, confirmar, el, esOscuro, evaluacionDeTexto, modulosActivos, navegacion, normalizar,
-  pedirTrabajo, respuestaLegible, seguirTrabajo, textoHtml, vistaCorreo,
+  api, avisoApagado, barraPestanas, caja, confirmar, el, esOscuro, evaluacionDeTexto, modulosActivos, navegacion,
+  normalizar, pedirTrabajo, respuestaLegible, seguirTrabajo, textoHtml, vistaCorreo,
 } from "./comun.js";
 import { ajustesDe, listaDeAjustes, textoAjuste } from "./ajustes.js";
 import { descargar, exportarCsv, leerCsv } from "./csv.js";
@@ -48,11 +48,16 @@ const MEDIA_OSCURO = matchMedia("(prefers-color-scheme: dark)");
 const MEDIA_ANGOSTA = matchMedia("(max-width: 720px)");
 const rampa = () => (esOscuro() ? RAMPA_OSCURA : RAMPA_CLARA);
 
-const PESTANAS = [
-  { id: "Alumnos" }, { id: "Curso" }, { id: "Originalidad" }, { id: "Grupos" }, { id: "Correlaciones" },
-  { id: "Pendientes" }, { id: "Dudas" }, { id: "Ajustes", etiqueta: "Ajustes de nota" },
-  { id: "Descargar", etiqueta: "Descargar datos" },
+// Las pestañas, agrupadas por nivel con un rótulo encima (barraPestanas, como
+// Configuración): el avance de cada alumno y del curso, el análisis de las
+// respuestas y lo que gestiona el equipo. Descargar datos es un botón de la
+// cabecera que abre el panel lateral; #Descargar sigue sirviendo de enlace.
+const GRUPOS_PESTANAS = [
+  { rotulo: "Avance", pestanas: [{ id: "Alumnos" }, { id: "Curso" }] },
+  { rotulo: "Análisis", pestanas: [{ id: "Originalidad" }, { id: "Correlaciones" }, { id: "Grupos" }] },
+  { rotulo: "Gestión", pestanas: [{ id: "Pendientes" }, { id: "Dudas" }, { id: "Ajustes", etiqueta: "Ajustes de nota" }] },
 ];
+const PESTANAS = GRUPOS_PESTANAS.flatMap((g) => g.pestanas);
 
 const app = document.getElementById("app");
 // Los módulos encendidos (modulos.js); hasta leerlos, todos.
@@ -636,15 +641,25 @@ function abrirDetalle(titulo, criterio, { lista = null, excluirItem = null } = {
     const conNota = casillas.some((c) => hay(c.Nota));
     resumen = [base, conNota ? "de menor a mayor nota" : null].filter(Boolean).join(" · ");
   }
+  abrirPanel(titulo, resumen, !casillas.length ? el("p", { class: "tenue" }, "No hay casillas con ese criterio.")
+    : porAlumno ? listaPorAlumno(casillas) : casillas.map(tarjetaCasilla));
+}
+
+/** El panel lateral: título, una línea debajo y el contenido, con su botón Cerrar. */
+function abrirPanel(titulo, resumen, contenido) {
+  cerrarDetalle();
   const cerrar = el("button", { class: "cerrar", type: "button", onclick: cerrarDetalle }, "Cerrar");
   const fondo = el("div", { class: "fondo-cajon", onclick: cerrarDetalle });
   const cajon = el("aside", { class: "cajon", role: "dialog", "aria-label": titulo },
     el("header", {}, el("div", {}, el("h2", {}, titulo), el("p", {}, resumen)), cerrar),
-    el("div", { class: "lista" },
-      !casillas.length ? el("p", { class: "tenue" }, "No hay casillas con ese criterio.")
-        : porAlumno ? listaPorAlumno(casillas) : casillas.map(tarjetaCasilla)));
+    el("div", { class: "lista" }, contenido));
   document.body.append(fondo, cajon);
   cerrar.focus();
+}
+
+/** Descargar datos (botón de la cabecera): lo filtrado en la página y la sábana completa. */
+function abrirDescargas() {
+  abrirPanel("Descargar datos", `${estado.semestre}, en CSV`, seccionDescargar());
 }
 
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarDetalle(); });
@@ -1454,6 +1469,9 @@ function hashDudas() {
   return alumno ? `#Dudas/${encodeURIComponent(alumno)}` : filtro !== "todas" ? `#Dudas/${filtro}` : "#Dudas";
 }
 
+/** La dirección de la pestaña que se ve: #Grupos, o #Dudas con su filtro. */
+const hashPestana = () => (estado.pestana === "Dudas" ? hashDudas() : `#${estado.pestana}`);
+
 /** Lo que viene después de #Dudas/: un correo elige al alumno; «espera» o «respondida», el estado. */
 function leerHashDudas(resto) {
   const r = String(resto || "").trim().toLowerCase();
@@ -1558,7 +1576,8 @@ function seccionDescargar() {
   return [
     el("section", { class: "opcion-descarga" },
       el("h3", {}, "Datos de esta página"),
-      el("p", { class: "nota-pie" }, `Una fila por alumno y ${unidad(1)}, con los filtros de arriba.`),
+      el("p", { class: "nota-pie" }, `Una fila por alumno y ${unidad(1)}, con los filtros de la página: `
+        + `${textoFiltros().replace(/^Filtros: /, "")}.`),
       el("button", { class: "descarga", type: "button", onclick: descargarCsv }, "Descargar estos datos (CSV)")),
     el("hr"),
     sabanaDe(estado.semestre),
@@ -1568,7 +1587,6 @@ function seccionDescargar() {
 const SECCIONES = {
   Curso: seccionCurso, Originalidad: seccionOriginalidad, Grupos: seccionGrupos, Correlaciones: seccionCorrelaciones,
   Alumnos: seccionAlumnos, Pendientes: seccionPendientes, Dudas: seccionDudas, Ajustes: seccionAjustes,
-  Descargar: seccionDescargar,
 };
 
 // ---------------------------------------------------------------- pantalla
@@ -1677,7 +1695,9 @@ function dibujar() {
     fechaDatos(sem),
     estado.activo && estado.semestre !== estado.activo
       ? caja("aviso semestre-distinto", `Viendo ${estado.semestre}. El semestre activo es ${estado.activo}.`)
-      : null);
+      : null,
+    estado.filas.length ? el("button", { class: "descarga abrir-descargas", type: "button", onclick: abrirDescargas },
+      "Descargar datos") : null);
 
   // Una selección vacía no filtra, igual que el multiselect de Streamlit: la
   // función filtrar() de Python trata la lista vacía como "sin filtro".
@@ -1764,15 +1784,22 @@ function dibujar() {
       `${r.EnviosSinRegistro} casilla(s) sin registro de envío, enviadas desde otro equipo.`) : null,
   ];
 
-  const visibles = PESTANAS.filter((p) => seVe(p.id));
-  const pestanas = el("div", { class: "pestanas", role: "tablist" }, visibles.map((p) => el("button", {
-    class: "pestana", role: "tab", type: "button", "aria-selected": String(p.id === estado.pestana),
-    onclick: () => {
-      estado.pestana = p.id;
-      history.replaceState(null, "", p.id === "Dudas" ? hashDudas() : `#${p.id}`);
+  // Un grupo sin pestañas visibles (sus módulos desactivados) no se muestra.
+  const grupos = GRUPOS_PESTANAS.map((g) => ({
+    rotulo: g.rotulo,
+    pestanas: g.pestanas.filter((p) => seVe(p.id)).map((p) => ({
+      id: p.id,
+      titulo: p.id === "Pendientes" && nPendientes ? `Pendientes (${entero(nPendientes)})` : (p.etiqueta || p.id),
+    })),
+  })).filter((g) => g.pestanas.length);
+  const pestanas = barraPestanas({
+    grupos, actual: estado.pestana, etiqueta: "Secciones de resultados",
+    alElegir: (id) => {
+      estado.pestana = id;
+      history.replaceState(null, "", hashPestana());
       dibujar();
     },
-  }, p.id === "Pendientes" && nPendientes ? `Pendientes (${entero(nPendientes)})` : (p.etiqueta || p.id))));
+  });
 
   contenedorPestana = el("div", { role: "tabpanel" });
   app.replaceChildren(cabecera, filtros, meta, kpis, ...notas.filter(Boolean), pestanas, contenedorPestana);
@@ -1791,6 +1818,12 @@ MEDIA_ANGOSTA.addEventListener("change", redibujar);
 // no dispara hashchange.
 window.addEventListener("hashchange", () => {
   const [pedida, correo] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (pedida === "Descargar" && py && estado.filas.length) {
+    // La dirección vuelve a la pestaña que se ve: así otro #Descargar lo abre de nuevo.
+    history.replaceState(null, "", hashPestana());
+    abrirDescargas();
+    return;
+  }
   if (!py || !estado.semestre || !PESTANAS.some((p) => p.id === pedida)) return;
   if (pedida === "Alumnos" && correo) { irAFicha(correo.toLowerCase()); return; }
   if (pedida === "Dudas") leerHashDudas(correo);
@@ -1822,6 +1855,11 @@ async function iniciar() {
     await cargarSemestre(estado.activo || semestres[semestres.length - 1].id);
     if (alumnoPedido) { estado.alumno = alumnoPedido; estado.irAFicha = true; }
     dibujar();
+    // #Descargar (el enlace de antes a esa pestaña): la página con el panel abierto.
+    if (pedida === "Descargar" && estado.filas.length) {
+      history.replaceState(null, "", hashPestana());
+      abrirDescargas();
+    }
   } catch (e) {
     app.replaceChildren(caja("aviso", `No se pudieron cargar los resultados: ${e.message}`));
   }
