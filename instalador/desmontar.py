@@ -89,7 +89,7 @@ class Cuenta:
         if not (isinstance(cuerpo, dict) and cuerpo.get("success")):
             if self.ej.simular:
                 return []
-            raise Falla(f"No pude listar {que} en Cloudflare (respondió {estado}).")
+            raise Falla(f"No se pudo obtener la lista de {que} en Cloudflare (respondió {estado}).")
         r = cuerpo.get("result") or []
         return r.get("buckets", []) if isinstance(r, dict) else r
 
@@ -110,7 +110,7 @@ class Cuenta:
             if not (isinstance(cuerpo, dict) and cuerpo.get("success")):
                 if self.ej.simular:
                     return claves
-                raise Falla(f"No pude listar los archivos del bucket {bucket} (respondió {estado}).")
+                raise Falla(f"No se pudieron listar los archivos del bucket {bucket} (respondió {estado}).")
             claves += [o["key"] for o in cuerpo.get("result") or []]
             info = cuerpo.get("result_info") or {}
             cursor = info.get("cursor") or ""
@@ -121,7 +121,7 @@ class Cuenta:
         malos = [k for k in self.objetos(bucket)
                  if not self.borrar(f"/r2/buckets/{bucket}/objects/{quote(k, safe='')}")[0]]
         if malos:
-            return False, f"no pude borrar {len(malos)} archivo(s), por ejemplo {malos[0]}"
+            return False, f"no se pudieron eliminar {len(malos)} archivo(s), por ejemplo {malos[0]}"
         return self.borrar(f"/r2/buckets/{bucket}")
 
 
@@ -205,7 +205,7 @@ def armar_plan(ctx, cf: Cuenta) -> Plan:
                 plan.recursos.append(Recurso("aplicación de Access", f"{app.get('name')} ({dominio})",
                                              lambda i=app["id"]: cf.borrar(f"/access/apps/{i}")))
     else:
-        plan.avisos.append("El .env no tiene WEB_URL: no busco aplicaciones de Access.")
+        plan.avisos.append("El .env no tiene WEB_URL: no se buscan aplicaciones de Access.")
 
     for base in cf.lista("/d1/database", "las bases D1"):
         if base.get("name") == c:
@@ -274,18 +274,18 @@ def respaldar(ctx, cf: Cuenta) -> Path | str | None:
     destino = CARPETA_RESPALDOS / nombre
     enlace = getattr(ctx, "enlace", False)
     if enlace and not ctx.entregar:
-        raise Falla("Esta página no puede recibir el respaldo. No se borró nada.")
+        raise Falla("Esta página no puede recibir el respaldo. No se eliminó nada.")
     caja = _Zip(nombre) if enlace and not ej.simular else None
     bucket = f"{c}-semestres"
     claves = cf.objetos(bucket) if any(b.get("name") == bucket
                                         for b in cf.lista("/r2/buckets", "los buckets R2")) else []
     for i, clave in enumerate(claves, 1):
         if not _ruta_segura(clave):
-            ctx.escribir(f"  ⊘ se salta una ruta rara: {clave!r}")
+            ctx.escribir(f"  ⊘ se omite una ruta no válida: {clave!r}")
             continue
         estado, datos = cf.pedir("GET", f"/r2/buckets/{bucket}/objects/{quote(clave, safe='')}", crudo=True)
         if estado != 200 or not isinstance(datos, (bytes, bytearray)):
-            raise Falla(f"No pude bajar {clave} (respondió {estado}). No se borró nada.")
+            raise Falla(f"No se pudo descargar {clave} (respondió {estado}). No se eliminó nada.")
         if caja:
             caja.poner(f"semestres/{clave}", bytes(datos))
         elif not ej.simular:
@@ -299,7 +299,7 @@ def respaldar(ctx, cf: Cuenta) -> Path | str | None:
         if not config.exists() and not ej.simular:
             raise Falla(f"Falta {_mostrar(config)}, que wrangler necesita para exportar la base. " + (
                 "Use «Actualizar» y después desmonte de nuevo. " if enlace else
-                "Corra primero  python3 instalar.py actualizar  (lo vuelve a generar). ") + "No se borró nada.")
+                "Corra primero  python3 instalar.py actualizar  (lo vuelve a generar). ") + "No se eliminó nada.")
         # Desde el enlace, wrangler escribe en una carpeta temporal y el archivo pasa al .zip.
         temporal = Path(tempfile.mkdtemp(prefix="respaldo-")) if caja else None
         try:
@@ -312,7 +312,7 @@ def respaldar(ctx, cf: Cuenta) -> Path | str | None:
                            "WRANGLER_SEND_METRICS": "false"})
             if caja:
                 if not salida.exists():
-                    raise Falla("wrangler terminó sin dejar la copia de la base. No se borró nada.")
+                    raise Falla("wrangler terminó sin dejar la copia de la base. No se eliminó nada.")
                 caja.poner(f"{c}.sql", salida.read_bytes())
         finally:
             if temporal:
@@ -365,7 +365,7 @@ def desmontar(ctx, args=None) -> int:
         ctx.datos["respaldo"] = destino
         ctx.escribir(f"  Quedó en {destino}. Descárguelo desde esta página antes de confirmar: tiene los")
         ctx.escribir("  datos de los alumnos y, una vez eliminado el curso, es la única copia. Este servicio lo guarda")
-        ctx.escribir("  hasta que usted lo borre o pasen dos horas.")
+        ctx.escribir("  hasta que usted lo elimine o pasen dos horas.")
     elif enlace:
         ctx.escribir("  No había archivos ni base que respaldar.")
     elif not ctx.ej.simular:
@@ -393,7 +393,7 @@ def desmontar(ctx, args=None) -> int:
             else:
                 ctx.escribir(f"  · {r.nombre} queda como está.")
 
-    paso("Borrando", ctx.escribir)
+    paso("Eliminando", ctx.escribir)
     fallas = 0
     for r in borrar:
         if r.google and fallas:

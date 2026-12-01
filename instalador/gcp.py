@@ -124,7 +124,7 @@ def numero_proyecto(ej: Ejecutor, proyecto: str) -> str:
                   lectura=True, simulado="<numero-del-proyecto>")
     numero = r.salida.strip()
     if not numero:
-        raise Falla(f"No pude leer el número del proyecto {proyecto}.")
+        raise Falla(f"No se pudo leer el número del proyecto {proyecto}.")
     return numero
 
 
@@ -197,7 +197,7 @@ def crear_presupuesto(ej: Ejecutor, proyecto: str, curso: str) -> tuple[bool, st
                   lectura=True, puede_fallar=True, simulado="billingAccounts/000000-AAAAAA-BBBBBB")
     cuenta = r.salida.strip().rsplit("/", 1)[-1] if r.ok else ""
     if not cuenta:
-        return False, "no pude leer la cuenta de facturación del proyecto"
+        return False, "no se pudo leer la cuenta de facturación del proyecto"
     # La API de presupuestos se cobra (en cuota, no en dinero) al proyecto del curso.
     ej.correr(_g("services", "enable", "billingbudgets.googleapis.com", "--project", proyecto),
               puede_fallar=True)
@@ -211,7 +211,7 @@ def crear_presupuesto(ej: Ejecutor, proyecto: str, curso: str) -> tuple[bool, st
                        lectura=True, puede_fallar=True, simulado="USD").salida.strip().upper()
     monto = MONTO_PRESUPUESTO.get(moneda)
     if not monto:
-        return False, f"la cuenta cobra en {moneda or 'una moneda que no pude leer'}; el monto lo elige usted"
+        return False, f"la cuenta cobra en {moneda or 'una moneda que no se pudo leer'}; el monto lo elige usted"
     creado = ej.correr(_g("billing", "budgets", "create", f"--billing-account={cuenta}",
                           f"--billing-project={proyecto}", f"--display-name={nombre}",
                           f"--budget-amount={monto}{moneda}", f"--filter-projects=projects/{proyecto}",
@@ -264,7 +264,7 @@ def explicar_cuenta_por_defecto(proyecto: str, numero: str, escribir=print,
     escribir("en este proyecto la usa para leer secretos o crear tareas, quítele esos roles:")
     for c in comandos_cuenta_por_defecto(proyecto, numero, roles):
         escribir(f"  {c}")
-    escribir("No los quito yo porque no sé qué más hay en el proyecto. cloudbuild.builds.builder")
+    escribir("La instalación no los quita porque no sabe qué más hay en el proyecto. cloudbuild.builds.builder")
     escribir("se queda: con ella se construye el contenedor. Si la cuenta por defecto tiene")
     escribir("roles/editor, quitarle cloudtasks.enqueuer no cambia nada; lo que importa es")
     escribir("quitarle secretAccessor y, más adelante, editor.")

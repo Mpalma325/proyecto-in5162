@@ -66,7 +66,7 @@ Las preguntas se organizan por instancias: cada test, control o evaluación es u
 3. «Vista previa del correo» muestra el correo tal como le llegará al alumno.
 4. Deje la instancia en borrador hasta terminar la sección 4.6. En borrador se puede simular el envío, pero no sale ningún correo.
 
-Para armar varias instancias en una planilla, la vista «Tabla completa» tiene «Descargar CSV» y «Reemplazar con un CSV…». El manual describe las columnas en «CSV de preguntas». El archivo `preguntas.example.csv` de la plantilla está en el formato antiguo, por semanas: no lo use en un semestre nuevo.
+Para preparar varias instancias en una planilla, la vista «Tabla completa» tiene «Descargar CSV» y «Reemplazar con un CSV…». El manual describe las columnas en «CSV de preguntas». El archivo `preguntas.example.csv` de la plantilla está en el formato antiguo, por semanas: no lo use en un semestre nuevo.
 
 Con alumnos y preguntas cargados, el aviso de arriba cambia a «✓ Alumnos y preguntas cargados».
 
@@ -101,7 +101,7 @@ Si la salida dice `Nada por enviar.`, el motor no encontró alumnos pendientes: 
 Una instancia confirmada sale sola a su hora de envío, y su evaluación corre sola al cierre.
 
 1. En Configuración › Tests › Preguntas, abra la instancia y haga clic en «Confirmar». El sitio revisa que tenga preguntas, un envío futuro y un cierre posterior, y deja programados el envío y la evaluación. «Confirmar y enviar ahora» la manda de inmediato.
-2. Si quiere mandarla antes de su hora, en Tests › «1 · Enviar preguntas» elija la instancia y desmarque «Solo simular». El botón cambia a «Enviar preguntas» y aparece el aviso «Cada alumno pendiente recibe la pregunta por correo. No se puede deshacer.» Haga clic y confirme. Nadie la recibe dos veces: el envío programado se salta a quien ya la tiene.
+2. Si quiere mandarla antes de su hora, en Tests › «1 · Enviar preguntas» elija la instancia y desmarque «Solo simular». El botón cambia a «Enviar preguntas» y aparece el aviso «Cada alumno pendiente recibe la pregunta por correo. No se puede deshacer.» Haga clic y confirme. Nadie la recibe dos veces: el envío programado omite a quien ya la tiene.
 3. La salida muestra una línea con `✓` por cada alumno y termina con `N enviado(s), M fallido(s)`.
 
 Si vuelve a pedir el envío de la misma instancia, solo les llega a quienes todavía no la tienen (por ejemplo, alumnos agregados después).
@@ -113,7 +113,7 @@ Los alumnos responden al correo de la pregunta. El sistema busca las respuestas 
 - No abra en Gmail las respuestas de los alumnos antes de evaluar. Si abrió alguna, entra igual si responde el correo de la pregunta de ese alumno; si no, aparece en «Respuestas fuera de la evaluación», debajo del formulario de evaluar, y se asigna ahí a su alumno.
 - No mueva esas respuestas a otra carpeta ni las archive antes de evaluar. Revise también la carpeta de spam y devuelva a la bandeja de entrada lo que haya caído ahí.
 
-La evaluación de una instancia confirmada corre sola al cierre. Para correrla a mano, o para mirar antes qué encontraría:
+La evaluación de una instancia confirmada corre sola al cierre. Para ejecutarla manualmente, o para ver antes qué encontraría:
 
 1. Abra «Tests» y la pestaña «2 · Evaluar respuestas», y elija la instancia.
 2. Con «Solo simular» marcado, haga clic en «Simular evaluación». La salida empieza con `Módulo N — X respuesta(s) encontrada(s)` y muestra qué haría con cada una, sin llamar al modelo, sin mandar correos y sin marcar nada como leído. Al terminar, el sitio permite elegir qué respuestas evaluar de verdad.
@@ -121,6 +121,6 @@ La evaluación de una instancia confirmada corre sola al cierre. Para correrla a
 
 Lo que llega después del cierre no entra en esta evaluación: aparece en «Respuestas tardías», en la misma pestaña, donde se elige corregirlo ahora, programarlo o no corregirlo. El manual lo explica en «Evaluar las respuestas».
 
-Si la instancia se revisa antes de enviar, las correcciones esperan en la pestaña «3 · Revisar»: ahí se leen, se ajustan si hace falta y se mandan. La pestaña «4 · Resumen semana» genera, con el modelo, un resumen para el equipo docente; no manda correos. La pestaña «Responder dudas» responde a mano las dudas de los alumnos sobre su corrección, con el mismo modo de simulación. Cuando quede conforme con el ciclo, puede prender la tutoría automática en Configuración › La IA › Parámetros (sección 4.1).
+Si la instancia se revisa antes de enviar, las correcciones esperan en la pestaña «3 · Revisar»: ahí se leen, se ajustan si hace falta y se mandan. La pestaña «4 · Resumen semana» genera, con el modelo, un resumen para el equipo docente; no manda correos. La pestaña «Responder dudas» responde, cuando usted lo indica, las dudas de los alumnos sobre su corrección, con el mismo modo de simulación. Cuando quede conforme con el ciclo, puede prender la tutoría automática en Configuración › La IA › Parámetros (sección 4.1).
 
-La página «Resultados» muestra las notas, la tasa de respuesta y la comparación entre grupos del semestre. Las tareas grupales se operan desde la página «Tareas». Si el curso no usa Tests, ahí está también la pestaña «Responder dudas», que responde a mano las dudas de los alumnos sobre el feedback de sus tareas.
+La página «Resultados» muestra las notas, la tasa de respuesta y la comparación entre grupos del semestre. Las tareas grupales se operan desde la página «Tareas». Si el curso no usa Tests, ahí está también la pestaña «Responder dudas», que responde, cuando usted lo indica, las dudas de los alumnos sobre el feedback de sus tareas.

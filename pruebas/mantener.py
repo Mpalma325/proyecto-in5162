@@ -131,7 +131,7 @@ nube.sembrar("DEMO1")
 ej, gc = ejecutor(nube)
 r = config_nube.buscar(ej, maximo=3)
 check("buscar revisa primero los proyectos <curso>-cursos y avisa si no revisó todos",
-      [c["curso"] for c in r["cursos"]] == ["DEMO1"] and "revisé 3" in r["aviso"], r)
+      [c["curso"] for c in r["cursos"]] == ["DEMO1"] and "se revisaron 3" in r["aviso"], r)
 nube.proyectos["abc9-cursos"] = {"numero": "9", "facturacion": "", "estado": "ACTIVE"}
 r = config_nube.buscar(ej)
 check("un proyecto sin cursos no aparece", [c["proyecto"] for c in r["cursos"]] == ["demo1-cursos"], r)
@@ -159,7 +159,7 @@ check("buscar_cursos lo encuentra, con lo que la página muestra",
       [(c["curso"], c["proyecto"]) for c in cursos] == [("MANT2", "mant2-cursos")]
       and cursos[0]["entran"] == ["profesor@ejemplo.cl"] and cursos[0]["textos"].get("usos") == "tests", cursos)
 check("y nada de lo que la página recibe es una clave", not any(x in json.dumps(cursos) for x in CLAVES))
-check("buscar un proyecto sin cursos lo dice", "No encontré" in g.buscar_cursos(ses, proyecto="otro-proyecto")["aviso"])
+check("buscar un proyecto sin cursos lo dice", "No se encontró" in g.buscar_cursos(ses, proyecto="otro-proyecto")["aviso"])
 
 # ---------------------------------------------------------------- 3
 titulo("3. Las operaciones del enlace sobre un curso instalado (DEMO1)")
@@ -341,7 +341,7 @@ nube.sembrar("MANT4")
 nube.objetos["mant4-semestres"]["2027-1/roto.csv"] = b"x"
 tid, a = mantener("desmontar", {"CLOUDFLARE_API_TOKEN": TOKEN_CF}, curso="MANT4")
 check("si el respaldo falla, se detiene sin preguntar y sin borrar nada",
-      a["estado"] == "error" and "No se borró nada" in textos(a) and "mant4" in nube.workers
+      a["estado"] == "error" and "No se eliminó nada" in textos(a) and "mant4" in nube.workers
       and not nube.hubo(r"DELETE .*mant4"), textos(a)[-800:])
 
 # ---------------------------------------------------------------- 5

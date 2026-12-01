@@ -204,7 +204,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
                    "Tests › Preguntas cambia las semanas que siguen a «el feedback sale solo»."),
             Opcion("auto", "Salen solas",
                    "El alumno recibe su corrección apenas la IA termina. Usted las ve después en "
-                   "Resultados, y puede cambiar una nota a mano con aviso al alumno."),
+                   "Resultados, y puede corregir una nota manualmente, con aviso al alumno."),
         ),
         nota="Cada semana puede tener su propio modo: lo que elija aquí es el punto de partida.",
         defecto="revisar", cuando=((usa("tests"),),),

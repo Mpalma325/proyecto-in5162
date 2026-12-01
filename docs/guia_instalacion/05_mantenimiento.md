@@ -15,7 +15,7 @@ Como en la instalación, para empezar una operación al permiso de Google le tie
 
 ### Qué queda guardado en Google Cloud
 
-Al terminar la instalación, el instalador guarda la configuración del curso en su proyecto de Google Cloud, en el secreto `<curso>-config` de Secret Manager (para ABC123, `abc123-config`). Tiene el código y el nombre del curso, el correo del curso, las direcciones del sitio y del motor, la cuenta de Cloudflare, los datos de Access con la lista del equipo, las respuestas del cuestionario y la versión con que se instaló. Con ella el enlace encuentra el curso, y la terminal arma el `.env` en una carpeta nueva (sección 5.8). Las operaciones que cambian algo la guardan de nuevo. Si se borra el proyecto, se borra con él.
+Al terminar la instalación, el instalador guarda la configuración del curso en su proyecto de Google Cloud, en el secreto `<curso>-config` de Secret Manager (para ABC123, `abc123-config`). Tiene el código y el nombre del curso, el correo del curso, las direcciones del sitio y del motor, la cuenta de Cloudflare, los datos de Access con la lista del equipo, las respuestas del cuestionario y la versión con que se instaló. Con ella el enlace encuentra el curso, y la terminal genera el `.env` en una carpeta nueva (sección 5.8). Las operaciones que cambian algo la guardan de nuevo. Si se borra el proyecto, se borra con él.
 
 No tiene claves. La contraseña de aplicación, la clave de OpenAI y los tokens internos entre el sitio y el motor están en sus propios secretos del mismo proyecto (`abc123-correo-clave`, `abc123-openai` y otros), donde los lee el motor; las operaciones que los necesitan los leen de ahí. El token de Cloudflare no queda guardado en ninguna parte: el enlace lo pide cada vez y la terminal lo tiene en el `.env` de la carpeta.
 
@@ -30,7 +30,7 @@ No tiene claves. La contraseña de aplicación, la clave de OpenAI y los tokens 
 
 Solo consulta: no crea ni cambia nada. Muestra una línea por cada pieza del curso: `✓` si está, `✗` si falta y `?` si no se pudo saber (por ejemplo, porque Cloudflare no respondió). Úselo cuando el sitio no responde o un trabajo queda sin avanzar.
 
-En el enlace, abra «Revisar el estado» y haga clic en «Revisar». El resultado aparece como una tabla. Sin el token de Cloudflare revisa lo de Google Cloud y el sitio, y la línea de Cloudflare dice `sin el token no lo reviso`. Con el token revisa también la base, el almacenamiento, el sitio publicado, Access y las migraciones de la base.
+En el enlace, abra «Revisar el estado» y haga clic en «Revisar». El resultado aparece como una tabla. Sin el token de Cloudflare revisa los componentes de Google Cloud y el sitio, y la línea de Cloudflare dice `sin el token no se revisa`. Con el token revisa también la base, el almacenamiento, el sitio publicado, Access y las migraciones de la base.
 
 En la terminal, desde la carpeta del sistema:
 
@@ -61,7 +61,7 @@ En la terminal, cuando quien mantiene el sistema avise que hay una versión nuev
    python3 instalar.py actualizar
    ```
 
-2. Empieza con `=== Trayendo la última versión del código`. Si hay código nuevo, dice `Código nuevo: sigo con la versión recién traída.` y sigue con esa versión.
+2. Empieza con `=== Trayendo la última versión del código`. Si hay código nuevo, dice `Código nuevo: se continúa con la versión recién descargada.` y sigue con esa versión.
 3. Después repite las etapas de publicación de la instalación: dependencias del sitio, migraciones de la base, construcción del motor (tarda unos minutos), publicación del sitio, plantilla y configuración guardada.
 4. Termina con `=== Listo: sitio y motor con la última versión`.
 
@@ -175,18 +175,18 @@ Si la instalación todavía no termina, el comando solo guarda las respuestas en
 <!-- enlace: op_desmontar -->
 ## 5.7 Desmontar el curso
 
-Borra en Cloudflare y en Google Cloud lo que el instalador creó para este curso. Sirve cuando el curso deja de usar la plataforma o cuando se instaló uno de prueba. Antes de borrar hace cuatro cosas, en este orden:
+Elimina los recursos que el instalador creó para este curso en Cloudflare y en Google Cloud. Sirve cuando el curso deja de usar la plataforma o cuando se instaló uno de prueba. Antes de eliminar realiza cuatro pasos, en este orden:
 
 1. Muestra la lista de lo que existe del curso: el sitio, sus aplicaciones de Access, la base de datos, el almacenamiento de los semestres, la alerta de presupuesto y el proyecto de Google Cloud. Busca solo por el código del curso, así que lo de otro curso en la misma cuenta no aparece en la lista ni se toca.
-2. Arma un respaldo con todos los archivos de los semestres y una copia de la base de datos. Si el respaldo falla, se detiene sin borrar nada.
+2. Prepara un respaldo con todos los archivos de los semestres y una copia de la base de datos. Si el respaldo falla, se detiene sin borrar nada.
 3. Pide escribir el código del curso, con mayúsculas. Si no coincide, no borra nada.
-4. Si el proyecto de Google Cloud no tiene el nombre que le pone el instalador (`<curso>-cursos`), puede tener otras cosas además del motor. En ese caso lo pregunta aparte y hay que escribir su id. Con la respuesta por defecto, `dejarlo`, el proyecto queda como está y de él solo se borra la configuración guardada del curso, para que el enlace no siga mostrando un curso sin sitio.
+4. Si el proyecto de Google Cloud no tiene el nombre que le pone el instalador (`<curso>-cursos`), puede contener otros recursos además del motor. En ese caso lo pregunta aparte y hay que escribir su id. Con la respuesta por defecto, `dejarlo`, el proyecto queda como está y de él solo se borra la configuración guardada del curso, para que el enlace no siga mostrando un curso sin sitio.
 
 Después borra, en orden: el sitio primero, para que deje de responder; luego Access, la base y el almacenamiento, y al final la alerta y el proyecto. Los recursos de Cloudflare no se pueden recuperar. El proyecto de Google Cloud queda desactivado durante 30 días y en ese plazo se recupera con `gcloud projects undelete <id del proyecto>`; después Google lo elimina automáticamente.
 
-Si algo de Cloudflare no se pudo borrar, la alerta y el proyecto quedan para el próximo intento, y con el proyecto la configuración guardada, así que el enlace sigue encontrando el curso. Desmonte de nuevo: lo que ya no existe se salta.
+Si algo de Cloudflare no se pudo borrar, la alerta y el proyecto quedan para el próximo intento, y con el proyecto la configuración guardada, así que el enlace sigue encontrando el curso. Desmonte de nuevo: los recursos que ya no existen se omiten.
 
-No toca la cuenta de facturación, el equipo de Zero Trust (que pueden usar otros cursos), el token de Cloudflare ni la clave de OpenAI. Si ya no sirven, bórrelos a mano: el token en Cloudflare, en My Profile › API Tokens, y la clave en la página de claves de OpenAI.
+No toca la cuenta de facturación, el equipo de Zero Trust (que pueden usar otros cursos), el token de Cloudflare ni la clave de OpenAI. Si ya no los necesita, elimínelos manualmente: el token en Cloudflare, en My Profile › API Tokens, y la clave en la página de claves de OpenAI.
 
 Para ver qué existe del curso sin borrar nada, revise el estado (sección 5.2).
 
@@ -228,7 +228,7 @@ python3 instalar.py desmontar        # borra el curso, después de un respaldo
    cd ~/cloudshell_open/proyecto-in5162
    ```
 
-   Si clonó a mano:
+   Si clonó el repositorio manualmente:
 
    ```
    cd ~/proyecto-in5162

@@ -189,7 +189,7 @@ try:
     fallo = None
 except Falla as e:
     fallo = str(e)
-check("se detiene con un error que lo dice", fallo is not None and "No se borró nada" in fallo, fallo)
+check("se detiene con un error que lo dice", fallo is not None and "No se eliminó nada" in fallo, fallo)
 check("ningún DELETE", red.borrados() == [], red.borrados())
 
 titulo("4. el curso base del repositorio no se desmonta")

@@ -681,7 +681,7 @@ function dibujarFinal() {
 async function bajarManual() {
   try {
     const r = await fetch(`/api/trabajos/${E.trabajo}/manual`, { headers: { "X-Sesion": E.sesion } });
-    if (!r.ok) throw new Error("No pude bajar el manual.");
+    if (!r.ok) throw new Error("No se pudo descargar el manual.");
     const url = URL.createObjectURL(await r.blob());
     const a = crear("a", { href: url, download: E.resumen.manual });
     document.body.append(a);
@@ -694,7 +694,7 @@ async function bajarManual() {
 async function bajarArchivo(ruta, nombre) {
   const r = await fetch(ruta, { headers: { "X-Sesion": E.sesion }, cache: "no-store" });
   if (!r.ok) {
-    let mensaje = "No pude bajar el archivo.";
+    let mensaje = "No se pudo descargar el archivo.";
     try { mensaje = (await r.json()).error || mensaje; } catch { /* sin cuerpo */ }
     throw new Error(mensaje);
   }
@@ -747,7 +747,7 @@ function dibujarCursos(aviso = "") {
   $("#cursos-estado").className = "explica";
   $("#cursos-estado").textContent = (cursos.length
     ? (cursos.length === 1 ? "Encontré un curso instalado." : `Encontré ${cursos.length} cursos instalados.`)
-    : "No encontré cursos instalados en los proyectos de esta cuenta.") + (aviso ? ` ${aviso}` : "");
+    : "No se encontraron cursos instalados en los proyectos de esta cuenta.") + (aviso ? ` ${aviso}` : "");
 }
 
 function abrirCurso(c) {
@@ -872,7 +872,7 @@ async function correrOperacion(op) {
   const { cuerpo, errores } = pedidoDe(op);
   mostrarErroresMant(errores);
   if (Object.keys(errores).length) return;
-  if (op === "desmontar" && !confirm(`¿Preparar el desmontaje de ${E.curso.curso}? Todavía no se borra nada: primero se arma el respaldo y después se pide escribir el código del curso.`)) return;
+  if (op === "desmontar" && !confirm(`¿Preparar el desmontaje de ${E.curso.curso}? Todavía no se elimina nada: primero se prepara el respaldo y después se pide escribir el código del curso.`)) return;
   const boton = $(`[data-correr="${op}"]`);
   boton.disabled = true;
   try {

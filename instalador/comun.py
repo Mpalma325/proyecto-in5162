@@ -143,14 +143,14 @@ class Ejecutor:
                                      **({} if entrada is not None else {"stdin": subprocess.DEVNULL}))
                     resultado = Resultado(r.returncode, r.stdout or "", r.stderr or "")
             except FileNotFoundError:
-                raise Falla(f"No encontré el programa «{cmd[0]}». ¿Está instalado y en el PATH?")
+                raise Falla(f"No se encontró el programa «{cmd[0]}». ¿Está instalado y en el PATH?")
             if self.despues:
                 self.despues(cmd, resultado)
             if resultado.ok or intento == REINTENTOS_PASAJEROS or \
                     not any(m in resultado.error for m in MARCAS_PASAJERAS):
                 break
             self.escribir(f"  Google respondió con un error pasajero (una cuota por minuto, o un permiso "
-                          f"recién creado que todavía no rige); reintento en {20 * intento} s...")
+                          f"recién creado que todavía no rige); nuevo intento en {20 * intento} s...")
             self.dormir(20 * intento)
         if not resultado.ok and not puede_fallar:
             detalle = (resultado.error or resultado.salida).strip()[-1500:]

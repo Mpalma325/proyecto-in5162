@@ -262,7 +262,7 @@ except ErrorPedido as e:
 g.renovar(ses.id, falso.token_falso(3600))
 a = esperar(g, ses, tid)
 check("al renovar, sigue sola hasta «listo»", a["estado"] == "listo", a["estado"] + textos(a)[-800:])
-check("«Permiso renovado: sigo.»", "Permiso renovado: sigo." in textos(a))
+check("«Permiso renovado: la instalación continúa.»", "Permiso renovado: la instalación continúa." in textos(a))
 
 try:
     gestor(minimo_para_empezar=1200)[0].empezar(entrar(g, segundos=300), {**VALORES, "CURSO": "ENLPRU7"}, TEXTOS)

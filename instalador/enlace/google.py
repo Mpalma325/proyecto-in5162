@@ -75,7 +75,7 @@ def comprobar(token: str, client_id: str, *, dominios=(), abrir=urllib.request.u
             e.read()
         raise PermisoInvalido("Google no reconoce el permiso o ya venció. Entre de nuevo con Google.")
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-        raise Falla(f"No pude consultar a Google por el permiso ({getattr(e, 'reason', e)}).")
+        raise Falla(f"No se pudo consultar el permiso a Google ({getattr(e, 'reason', e)}).")
     if client_id and client_id not in (info.get("aud"), info.get("azp")):
         # Un token que otra aplicación pidió no se acepta aunque sea válido.
         raise PermisoInvalido("El permiso no es para esta página. Entre de nuevo con Google.")

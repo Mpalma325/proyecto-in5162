@@ -86,7 +86,7 @@ El instalador usa un token de la API para crear y publicar el sitio. Muestra un 
 3. Baje hasta el final y haga clic en «Continue to summary», luego en «Create Token».
 4. Haga clic en «Copy» junto al token y péguelo en el enlace (o en la terminal). Cloudflare no lo vuelve a mostrar.
 
-Las claves de los permisos del enlace están confirmadas en la documentación de Cloudflare. Si aun así el formulario se abre sin alguna fila, agréguela a mano: haga clic en «+ Add more» y elija «Account» en la primera lista, el permiso en la segunda y «Edit» (o «Read» para Account Settings) en la tercera. Si el formulario se abre vacío, vaya a «Create Token», haga clic en «Get started» de «Custom token» al final de la lista de plantillas y arme las seis filas; en «Account Resources» deje «Include» y la cuenta del curso. El instalador revisa uno por uno los cinco permisos de edición y dice cuál falta.
+Las claves de los permisos del enlace están confirmadas en la documentación de Cloudflare. Si aun así el formulario se abre sin alguna fila, agréguela manualmente: haga clic en «+ Add more» y elija «Account» en la primera lista, el permiso en la segunda y «Edit» (o «Read» para Account Settings) en la tercera. Si el formulario se abre vacío, vaya a «Create Token», haga clic en «Get started» de «Custom token» al final de la lista de plantillas y arme las seis filas; en «Account Resources» deje «Include» y la cuenta del curso. El instalador revisa uno por uno los cinco permisos de edición y dice cuál falta.
 <!-- enlace: cloudflare -->
 ### Durante la instalación: Zero Trust y R2
 
@@ -122,7 +122,7 @@ Google Cloud pide una cuenta de facturación con tarjeta para publicar el motor,
 
 Si Google ofrece una prueba gratuita con crédito por tiempo limitado, al terminar la prueba hay que activar la cuenta completa (pasarla a cuenta pagada). Google detiene los recursos de las cuentas que no lo hacen, y con ellos el motor. Mientras el uso siga dentro de la capa gratuita, la cuenta pagada no cobra.
 
-Si se salta esta sección, el instalador la pide durante la instalación con el enlace, y espera a que la cree.
+Si omite esta sección, el instalador la pide durante la instalación con el enlace, y espera a que la cree.
 <!-- enlace: inicio -->
 ## Antes de pasar a la página 3
 

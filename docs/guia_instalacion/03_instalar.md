@@ -137,14 +137,14 @@ La instalación tarda entre 20 y 40 minutos y sigue sola. La página muestra sie
 3. **El motor en Google Cloud.** Activa los servicios de Google Cloud, crea las colas de trabajos, guarda las claves en Secret Manager, crea la cuenta de servicio del motor con permiso solo sobre lo suyo, y construye y publica el motor. Es la etapa más larga: la construcción tarda varios minutos.
 4. **Quién entra al sitio.** Crea en Cloudflare Access la aplicación que cierra el sitio, con la lista de correos.
 5. **Publicar el sitio.**
-6. **Plantilla de semestre.** Sube la plantilla con que se crea cada semestre: los prompts y correos con el código, el nombre y la firma ya escritos, y la configuración del cuestionario. Un sitio recién publicado puede tardar unos minutos en responder, y mientras tanto aparece `El sitio todavía no responde (...); reintento en 20 s...`. Es normal.
+6. **Plantilla de semestre.** Sube la plantilla con que se crea cada semestre: los prompts y correos con el código, el nombre y la firma ya escritos, y la configuración del cuestionario. Un sitio recién publicado puede tardar unos minutos en responder, y mientras tanto aparece `El sitio todavía no responde (...); nuevo intento en 20 s...`. Es normal.
 7. **Listo.**
 
 «Registro de consola», debajo de las etapas, muestra todo lo que escribe la instalación, con los mismos mensajes que la terminal: `✓` para lo que quedó bien, `+` para lo creado y `✗` para un problema. La página 7, sección 7.5, explica las líneas de cada etapa.
 
 ### Cuando la instalación pregunta algo
 
-Algunas cosas no se pueden resolver solas: una cuenta de OpenAI sin saldo, R2 sin activar, la cuenta de facturación que falta, un subdominio de workers.dev que ya es de otra cuenta. En esos casos aparece un recuadro azul con lo que pasó, lo que hay que hacer y cómo responder:
+Algunos problemas no se resuelven automáticamente: una cuenta de OpenAI sin saldo, R2 sin activar, la cuenta de facturación que falta, un subdominio de workers.dev que ya es de otra cuenta. En esos casos aparece un recuadro azul con lo que pasó, lo que hay que hacer y cómo responder:
 
 - **«Seguir»**, cuando la instalación espera que usted haga algo en otra pestaña (cargar saldo, activar R2, crear la cuenta de facturación). Hágalo y haga clic en «Seguir»: la instalación lo comprueba de nuevo.
 - **Un campo con «Seguir»**, cuando pide un dato de nuevo, por ejemplo otra clave. Si lo deja en blanco, se queda el que tenía y se prueba otra vez.
@@ -155,7 +155,7 @@ Una pregunta espera 30 minutos. Si nadie responde, la instalación se detiene y 
 
 ### Si cierra la pestaña
 
-La instalación corre en el servicio y sigue aunque se corte la conexión o cierre la pestaña un rato. Para volver, abra el enlace en el mismo navegador: la página encuentra la instalación y muestra su avance. Desde otro navegador o computador, entre con la misma cuenta de Google y haga clic en «Ver esa instalación». Si la instalación pregunta algo o el permiso de Google está por vencer mientras usted no está, espera hasta 30 minutos.
+La instalación corre en el servicio y sigue aunque se corte la conexión o cierre la pestaña por un tiempo. Para volver, abra el enlace en el mismo navegador: la página encuentra la instalación y muestra su avance. Desde otro navegador o computador, entre con la misma cuenta de Google y haga clic en «Ver esa instalación». Si la instalación pregunta algo o el permiso de Google está por vencer mientras usted no está, espera hasta 30 minutos.
 
 Aun así, deje la pestaña abierta hasta el final. Google Cloud apaga el servicio cuando nadie lo consulta durante unos 15 minutos, y con él se pierde la instalación en curso. Lo creado hasta ese momento queda en sus cuentas: se termina instalando de nuevo con los mismos datos (página 6, «En el enlace»).
 
@@ -182,7 +182,7 @@ Una instalación completa termina con «ABC123 quedó instalado» y un resumen:
 
 «Descargar el manual del curso» baja el manual con solo las secciones de lo que eligió en el cuestionario. La Ayuda del sitio (`/ayuda`) muestra el mismo manual.
 
-Después viene «Lo que sigue, en el sitio»: los pasos de la página 4 que corresponden a lo que eligió, con el lugar del sitio donde se hace cada uno. Si la alerta de presupuesto no se pudo crear, el último punto da la dirección donde se crea a mano.
+Después viene «Lo que sigue, en el sitio»: los pasos de la página 4 que corresponden a lo que eligió, con el lugar del sitio donde se hace cada uno. Si la alerta de presupuesto no se pudo crear, el último punto da la dirección donde se crea manualmente.
 
 Al terminar, el servicio borra las claves de su memoria. La página lo confirma bajo el resumen. La configuración del curso, sin claves, queda guardada en su proyecto de Google Cloud: con ella este mismo enlace encuentra el curso para mantenerlo (página 5).
 

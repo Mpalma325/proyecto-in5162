@@ -43,7 +43,7 @@ def error_codigo(codigo: str) -> str | None:
     if not CODIGO.match(codigo or ""):
         return "Solo letras, números y guiones, empezando por una letra (ej. IN3401)."
     if codigo.lower() == "in5162":
-        return ("IN5162 ya está instalado a mano y se actualiza con motor/desplegar.ps1 y "
+        return ("IN5162 ya está instalado manualmente y se actualiza con motor/desplegar.ps1 y "
                 "npm run deploy. Este instalador es para cursos nuevos.")
     return None
 
@@ -117,7 +117,7 @@ def _probar_smtp(correo: str, clave: str, smtp) -> tuple[bool | None, str]:
     try:
         s = smtp(SMTP_HOST, SMTP_PUERTO, timeout=20)
     except (OSError, smtplib.SMTPException) as e:
-        return None, (f"No pude conectarme a {SMTP_HOST}:{SMTP_PUERTO}, el servidor de envío "
+        return None, (f"No se pudo conectar a {SMTP_HOST}:{SMTP_PUERTO}, el servidor de envío "
                       f"(SMTP) ({e}). ¿Hay conexión?")
     try:
         s.ehlo()
@@ -144,7 +144,7 @@ def _probar_imap(correo: str, clave: str, imap) -> tuple[bool | None, str]:
     try:
         m = imap(IMAP_HOST, IMAP_PUERTO, timeout=20)
     except (OSError, imaplib.IMAP4.error) as e:
-        return None, (f"El envío (SMTP) funcionó, pero no pude conectarme a {IMAP_HOST}:{IMAP_PUERTO}, "
+        return None, (f"El envío (SMTP) funcionó, pero no se pudo conectar a {IMAP_HOST}:{IMAP_PUERTO}, "
                       f"el servidor de lectura (IMAP) ({e}). ¿Hay conexión?")
     try:
         m.login(correo, clave)
@@ -191,7 +191,7 @@ def probar_openai(clave: str, ej: Ejecutor, modelo: str = MODELO_POR_DEFECTO) ->
     if estado == 200 or tope:
         return True, f"La clave de OpenAI sirve y la cuenta tiene saldo (una respuesta corta de {modelo})."
     if estado == 0:
-        return None, f"No pude conectarme a OpenAI ({cuerpo})."
+        return None, f"No se pudo conectar a OpenAI ({cuerpo})."
     if codigo in SIN_SALDO:
         return False, ("La clave sirve, pero la cuenta de OpenAI no tiene saldo (insufficient_quota). "
                        "Cargue saldo en platform.openai.com/settings/organization/billing y presione "
@@ -209,7 +209,7 @@ def probar_openai(clave: str, ej: Ejecutor, modelo: str = MODELO_POR_DEFECTO) ->
                       "comprobar y la segunda deja la misma clave, que se prueba de nuevo.")
     if estado == 404 and codigo == "model_not_found":
         return True, (f"La clave sirve, pero la cuenta no tiene el modelo {modelo}, que es el que se usa "
-                      "por defecto, así que no pude comprobar el saldo. Después de instalar, elija otro "
+                      "por defecto, así que no se pudo comprobar el saldo. Después de instalar, elija otro "
                       f"modelo en {PARAMETROS} y revise el saldo en platform.openai.com.")
     if estado == 403:
         return False, (f"OpenAI no deja usar esta clave (403: {mensaje[:160]}). Revise en "
@@ -294,7 +294,7 @@ def verificar_token_cf(token: str, cuenta: str, ej: Ejecutor) -> tuple[bool | No
         # Los tokens que pertenecen a la cuenta (no a una persona) se verifican aparte.
         estado, cuerpo = ej.pedir("GET", f"{CF_API}/accounts/{cuenta}/tokens/verify", token=token)
     if estado == 0:
-        return None, f"No pude conectarme a Cloudflare ({cuerpo})."
+        return None, f"No se pudo conectar a Cloudflare ({cuerpo})."
     activo = isinstance(cuerpo, dict) and cuerpo.get("success") and \
         (cuerpo.get("result") or {}).get("status") == "active"
     if not activo:
@@ -358,7 +358,7 @@ def probar_cloudflare(token: str, cuenta: str, ej: Ejecutor) -> tuple[bool | Non
         return False, ". ".join(avisos) + ".", detalle
     if sin_respuesta:
         return None, ("Cloudflare no respondió al revisar: " + "; ".join(sin_respuesta) +
-                      ". No pude comprobar esos permisos."), detalle
+                      ". No se pudieron comprobar esos permisos."), detalle
     return True, "El token de Cloudflare sirve y tiene los permisos que hacen falta.", detalle
 
 
@@ -390,5 +390,5 @@ def probar_proyecto(proyecto: str, ej: Ejecutor) -> tuple[bool | None, str]:
     if r.ok:
         return False, (f"El proyecto {proyecto} no tiene la facturación activada. Actívela en "
                        f"console.cloud.google.com/billing/linkedaccount?project={proyecto}.")
-    return None, ("No pude revisar la facturación del proyecto "
+    return None, ("No se pudo revisar la facturación del proyecto "
                   f"({(r.error or r.salida).strip()[:200]}).")

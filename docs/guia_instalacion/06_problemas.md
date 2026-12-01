@@ -18,7 +18,7 @@ Cuando la falla viene de un programa externo (`gcloud`, `wrangler`, `npm`, `node
 Algunas comprobaciones no pueden concluir porque el servicio no respondió. En ese caso el instalador pregunta:
 
 ```
-No pude comprobarlo. ¿Sigo de todos modos? (s/N):
+No se pudo comprobar. ¿Continuar de todos modos? (s/N):
 ```
 
 Presionar Enter (no) vuelve a preguntar el dato y a comprobarlo. Escribir `s` sigue sin comprobar; úselo solo si está seguro del dato y el servicio sigue sin responder después de varios intentos.
@@ -82,7 +82,7 @@ Cuando la instalación se detiene, el último mensaje con `✗` dice qué pasó,
 
 **`git clone` responde `Repository not found` o pide usuario y contraseña.** La dirección del repositorio está mal escrita o el repositorio no es público. Copie la dirección exacta de la página 7; si el error sigue, avise a quien mantiene el sistema.
 
-**`ls instalar.py` responde `No such file or directory`.** No está en la carpeta del sistema. Escriba `cd ~/cloudshell_open/proyecto-in5162` (si usó el botón) o `cd ~/proyecto-in5162` (si clonó a mano).
+**`ls instalar.py` responde `No such file or directory`.** No está en la carpeta del sistema. Escriba `cd ~/cloudshell_open/proyecto-in5162` (si usó el botón) o `cd ~/proyecto-in5162` (si clonó el repositorio manualmente).
 
 **Cloud Shell abrió con otra cuenta de Google.** Cierre la pestaña de Cloud Shell, abra una ventana privada, inicie sesión solo con la cuenta del curso y abra Cloud Shell desde ahí.
 
@@ -90,9 +90,9 @@ Cuando la instalación se detiene, el último mensaje con `✗` dice qué pasó,
 
 **`Este instalador necesita Python 3.11 o más nuevo (tiene ...).`** Cloud Shell trae una versión más nueva, así que este mensaje no debería aparecer ahí. Si aparece, escriba `python3 --version` y mande el resultado a quien mantiene el sistema.
 
-**`No pude instalar Node.js 22. En Cloud Shell: nvm install 22 && nvm use 22, y corra de nuevo.`** Cloud Shell trae una versión de Node más antigua y el instalador no logró instalar la 22 con nvm. Escriba `nvm install 22`, luego `nvm use 22`, y corra de nuevo el instalador. Ver página 7, sección 7.2.
+**`No se pudo instalar Node.js 22. En Cloud Shell: nvm install 22 && nvm use 22, y corra de nuevo.`** Cloud Shell trae una versión de Node más antigua y el instalador no logró instalar la 22 con nvm. Escriba `nvm install 22`, luego `nvm use 22`, y corra de nuevo el instalador. Ver página 7, sección 7.2.
 
-**`Falta npx. Cloud Shell lo trae; si corre en otro equipo, instálelo.`**, lo mismo con `gcloud`, o **`No encontré el programa «...». ¿Está instalado y en el PATH?`** Está corriendo el instalador fuera de Cloud Shell. Ábralo en Cloud Shell (página 7, sección 7.1).
+**`Falta npx. Cloud Shell lo trae; si corre en otro equipo, instálelo.`**, lo mismo con `gcloud`, o **`No se encontró el programa «...». ¿Está instalado y en el PATH?`** Está corriendo el instalador fuera de Cloud Shell. Ábralo en Cloud Shell (página 7, sección 7.1).
 
 **`Se cortó la entrada antes de terminar las preguntas.`** Se presionó Ctrl+D o se cortó la conexión mientras el instalador esperaba una respuesta. Corra de nuevo.
 
@@ -103,7 +103,7 @@ Cuando la instalación se detiene, el último mensaje con `✗` dice qué pasó,
 
 **`Solo letras, números y guiones, empezando por una letra (ej. IN3401).`** El código tiene un carácter no permitido (espacio, punto, tilde) o empieza con un número. Escríbalo de nuevo, por ejemplo `ABC123`.
 
-**`IN5162 ya está instalado a mano y se actualiza con motor/desplegar.ps1 y npm run deploy. Este instalador es para cursos nuevos.`** Escriba el código de su curso.
+**`IN5162 ya está instalado manualmente y se actualiza con motor/desplegar.ps1 y npm run deploy. Este instalador es para cursos nuevos.`** Escriba el código de su curso.
 
 **`No puede quedar vacío: va en los prompts y en los correos.`** o **`Sin llaves { }: los correos las usan para sus campos.`** Escriba el nombre del curso o la firma sin llaves.
 
@@ -138,7 +138,7 @@ El instalador inicia sesión primero en el servidor de envío (SMTP, `smtp.gmail
 - Si el correo es de Google Workspace (por ejemplo, de una universidad), el administrador desactivó IMAP. Use una cuenta @gmail.com: active en ella la verificación en dos pasos, cree una contraseña de aplicación (página 2, sección 2.1) y escriba ese correo y esa contraseña cuando el instalador los pida de nuevo.
 - **No verificado.** Con una cuenta @gmail.com no debería pasar. Si pasa, abra Gmail con esa cuenta, haga clic en el engranaje, «Ver todos los ajustes», pestaña «Reenvío y correo POP/IMAP», y revise que el acceso IMAP esté habilitado. Guarde los cambios, vuelva a la terminal y presione Enter dos veces: el instalador deja el mismo correo y la misma contraseña y los prueba de nuevo.
 
-**`No pude conectarme a smtp.gmail.com:587, el servidor de envío (SMTP) (...). ¿Hay conexión?`**, **`El envío (SMTP) funcionó, pero no pude conectarme a imap.gmail.com:993, el servidor de lectura (IMAP) (...). ¿Hay conexión?`** o **`El servidor de envío (SMTP, smtp.gmail.com) cortó la conexión (...).`** (o lo mismo con el de lectura). Gmail no respondió. Presione Enter para reintentar. Si sigue igual después de unos minutos y está seguro de la contraseña, responda `s`.
+**`No se pudo conectar a smtp.gmail.com:587, el servidor de envío (SMTP) (...). ¿Hay conexión?`**, **`El envío (SMTP) funcionó, pero no se pudo conectar a imap.gmail.com:993, el servidor de lectura (IMAP) (...). ¿Hay conexión?`** o **`El servidor de envío (SMTP, smtp.gmail.com) cortó la conexión (...).`** (o lo mismo con el de lectura). Gmail no respondió. Presione Enter para reintentar. Si sigue igual después de unos minutos y está seguro de la contraseña, responda `s`.
 
 <!-- enlace: openai -->
 ## OpenAI
@@ -155,9 +155,9 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 
 **`OpenAI no deja usar esta clave (403: ...). Revise en platform.openai.com que la cuenta y el proyecto de la clave estén activos.`** Después de «403:» viene el motivo que dio OpenAI. Entre a `platform.openai.com` con la cuenta del curso y resuelva el aviso que muestre sobre la cuenta. Si el proyecto de la clave fue archivado, cree una clave nueva en el proyecto por defecto (página 2, sección 2.2) y péguela.
 
-**`La clave sirve, pero la cuenta no tiene el modelo gpt-5.4-mini, que es el que se usa por defecto, así que no pude comprobar el saldo. ...`** No detiene la instalación. Después de instalar, en el sitio, abra Configuración › La IA › Parámetros y cambie el modelo por uno que su cuenta de OpenAI tenga disponible (página 4, sección 4.1). Revise también el saldo en `platform.openai.com/settings/organization/billing`: esta prueba no alcanzó a comprobarlo.
+**`La clave sirve, pero la cuenta no tiene el modelo gpt-5.4-mini, que es el que se usa por defecto, así que no se pudo comprobar el saldo. ...`** No detiene la instalación. Después de instalar, en el sitio, abra Configuración › La IA › Parámetros y cambie el modelo por uno que su cuenta de OpenAI tenga disponible (página 4, sección 4.1). Revise también el saldo en `platform.openai.com/settings/organization/billing`: esta prueba no alcanzó a comprobarlo.
 
-**`No pude conectarme a OpenAI (...)`** o **`OpenAI respondió ...: ...`** OpenAI no respondió bien. Presione Enter para reintentar; si después del número viene un mensaje de OpenAI, ese mensaje dice la causa.
+**`No se pudo conectar a OpenAI (...)`** o **`OpenAI respondió ...: ...`** OpenAI no respondió bien. Presione Enter para reintentar; si después del número viene un mensaje de OpenAI, ese mensaje dice la causa.
 
 <!-- enlace: cloudflare -->
 ## Cloudflare: token, cuenta, Zero Trust y R2
@@ -178,9 +178,9 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 
 **`Falta activar R2, donde quedan los archivos de cada semestre. Actívelo con el plan gratuito en ...`** Abra el enlace, active R2 (página 2, sección 2.3), vuelva a la terminal y presione Enter. Si R2 todavía no aparece activado, el instalador muestra el mismo mensaje y espera otra vez.
 
-**`✗ No pude activar Zero Trust desde aquí (...). Actívelo en ...: elija un nombre de equipo y el plan Free.`** El instalador intentó activar Zero Trust con tres nombres de equipo y Cloudflare no lo aceptó; entre paréntesis viene el motivo. Abra el enlace, actívelo (página 2, sección 2.3), vuelva a la terminal y presione Enter.
+**`✗ No se pudo activar Zero Trust desde aquí (...). Actívelo en ...: elija un nombre de equipo y el plan Free.`** El instalador intentó activar Zero Trust con tres nombres de equipo y Cloudflare no lo aceptó; entre paréntesis viene el motivo. Abra el enlace, actívelo (página 2, sección 2.3), vuelva a la terminal y presione Enter.
 
-**`Cloudflare no respondió al revisar: ... No pude comprobar esos permisos.`** Presione Enter para reintentar.
+**`Cloudflare no respondió al revisar: ... No se pudieron comprobar esos permisos.`** Presione Enter para reintentar.
 
 **No verificado.** La revisión del token no se ha probado con tokens creados como tokens de la cuenta («Account API Tokens»). El enlace del instalador crea un token de usuario; si usó otro tipo y el instalador no lo reconoce, cree el token con el enlace.
 
@@ -201,15 +201,15 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 
 **`Google Cloud pide una cuenta de facturación con tarjeta, aunque el uso de un curso quede dentro de la capa gratuita. Créela con la cuenta del curso en ...`** La cuenta del curso no tiene ninguna cuenta de facturación abierta. Créela como dice la página 2, sección 2.4, vuelva a la terminal y presione Enter.
 
-**`✗ No pude listar las cuentas de facturación (...).`** Google no respondió a la consulta. Presione Enter para reintentar, o escriba el id de la cuenta de facturación: está en `console.cloud.google.com/billing`, en la columna «ID de la cuenta de facturación», y tiene la forma `XXXXXX-XXXXXX-XXXXXX`. Si lo escribe con otra forma, el instalador responde `✗ El id tiene tres grupos de 6 letras o números separados por guiones.` y pregunta de nuevo.
+**`✗ No se pudieron listar las cuentas de facturación (...).`** Google no respondió a la consulta. Presione Enter para reintentar, o escriba el id de la cuenta de facturación: está en `console.cloud.google.com/billing`, en la columna «ID de la cuenta de facturación», y tiene la forma `XXXXXX-XXXXXX-XXXXXX`. Si lo escribe con otra forma, el instalador responde `✗ El id tiene tres grupos de 6 letras o números separados por guiones.` y pregunta de nuevo.
 
-**`✗ No pude vincular la facturación (...). Vincúlela en ...`** Abra el enlace, elija la cuenta de facturación del curso, vuelva a la terminal y presione Enter. Entre paréntesis viene el motivo que dio Google; si habla de permisos, Cloud Shell está abierto con una cuenta que no administra esa cuenta de facturación.
+**`✗ No se pudo vincular la facturación (...). Vincúlela en ...`** Abra el enlace, elija la cuenta de facturación del curso, vuelva a la terminal y presione Enter. Entre paréntesis viene el motivo que dio Google; si habla de permisos, Cloud Shell está abierto con una cuenta que no administra esa cuenta de facturación.
 
-**`Google respondió con un error pasajero (una cuota por minuto, o un permiso recién creado que todavía no rige); reintento en ... s...`** Es normal justo después de crear el proyecto. El instalador reintenta tres veces, esperando cada vez un poco más. Si después de eso el paso falla, corra de nuevo el instalador en unos minutos.
+**`Google respondió con un error pasajero (una cuota por minuto, o un permiso recién creado que todavía no rige); nuevo intento en ... s...`** Es normal justo después de crear el proyecto. El instalador reintenta tres veces, esperando cada vez un poco más. Si después de eso el paso falla, corra de nuevo el instalador en unos minutos.
 
-**`No pude confirmar que la facturación quedó activa; sigo.`** El vínculo se hizo, pero Google todavía no lo muestra. No hay que hacer nada. Si después falla `gcloud services enable` y el mensaje habla de facturación, espere unos minutos y corra de nuevo.
+**`No se pudo confirmar que la facturación quedó activa; la instalación continúa.`** El vínculo se hizo, pero Google todavía no lo muestra. No hay que hacer nada. Si después falla `gcloud services enable` y el mensaje habla de facturación, espere unos minutos y corra de nuevo.
 
-**`✗ No pude crear la alerta de presupuesto (...).`** La alerta no es obligatoria y la instalación sigue. Si el motivo dice `la cuenta cobra en ...`, la cuenta de facturación usa una moneda para la que el instalador no tiene un monto. Para crearla a mano, entre a `console.cloud.google.com/billing/budgets`, haga clic en «Crear presupuesto», elija como alcance el proyecto del curso, escriba un monto bajo y deje los umbrales en 50 % y 100 %.
+**`✗ No se pudo crear la alerta de presupuesto (...).`** La alerta no es obligatoria y la instalación sigue. Si el motivo dice `la cuenta cobra en ...`, la cuenta de facturación usa una moneda para la que el instalador no tiene un monto. Para crearla manualmente, entre a `console.cloud.google.com/billing/budgets`, haga clic en «Crear presupuesto», elija como alcance el proyecto del curso, escriba un monto bajo y deje los umbrales en 50 % y 100 %.
 
 La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. Para usar otra, cambie la línea `GCP_REGION=` del `.env` antes de instalar.
 
@@ -227,11 +227,11 @@ La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. P
 
 **`✗ Cloudflare no lo aceptó (...). Pruebe con otro.`** El subdominio ya es de otra cuenta. Pruebe con otro nombre. Si Cloudflare rechaza todos los nombres, revise que el token tenga Workers Scripts con «Edit» o créelo en el panel como dice la página 7, sección 7.5, y corra de nuevo el instalador.
 
-**`No pude leer el subdominio de workers.dev: ...`**, **`No pude listar las bases D1: ...`**, **`No pude crear la base D1 ...: ...`**, **`No pude consultar el bucket ...: ...`**, **`No pude crear el bucket ...: ...`** o **`La consulta a D1 falló: ...`** Después de los dos puntos viene el código y el mensaje de Cloudflare. Si el mensaje habla de autenticación o permisos (por ejemplo, el código 10000), revise que el token tenga las cinco filas con «Edit» (página 2, sección 2.3). Si habla de un error interno o de un servicio no disponible, espere unos minutos y corra de nuevo.
+**`No se pudo leer el subdominio de workers.dev: ...`**, **`No se pudieron listar las bases D1: ...`**, **`No se pudo crear la base D1 ...: ...`**, **`No se pudo consultar el bucket ...: ...`**, **`No se pudo crear el bucket ...: ...`** o **`La consulta a D1 falló: ...`** Después de los dos puntos viene el código y el mensaje de Cloudflare. Si el mensaje habla de autenticación o permisos (por ejemplo, el código 10000), revise que el token tenga las cinco filas con «Edit» (página 2, sección 2.3). Si habla de un error interno o de un servicio no disponible, espere unos minutos y corra de nuevo.
 
 **`Falló: npx wrangler d1 migrations apply ...`** o **`Falló: npx wrangler deploy ...`** **No verificado:** el instalador revisa cinco permisos del token, pero la publicación con `wrangler` no se ha probado con un token limitado a esos cinco. Lea las últimas líneas. Si nombran un permiso que falta, agréguelo al token como en «Al token le faltan permisos» y corra de nuevo. Si no nombran un permiso, mande esas líneas a quien mantiene el sistema.
 
-**`web/wrangler.abc123.toml tiene database_id = "...", y en el .env CLOUDFLARE_D1_ID es "...". No lo piso: ...`** (o lo mismo con `ACCESO_EQUIPO` o `ACCESO_AUD`). El archivo de configuración del sitio y el `.env` dicen cosas distintas, lo que suele pasar si se editó el `.env` a mano. El mensaje dice qué hacer en cada caso. Si no sabe cuál de los dos es el correcto, no borre nada y mande el mensaje a quien mantiene el sistema.
+**`web/wrangler.abc123.toml tiene database_id = "...", y en el .env CLOUDFLARE_D1_ID es "...". No se reemplaza: ...`** (o lo mismo con `ACCESO_EQUIPO` o `ACCESO_AUD`). El archivo de configuración del sitio y el `.env` tienen valores distintos, lo que suele pasar si se editó el `.env` manualmente. El mensaje dice qué hacer en cada caso. Si no sabe cuál de los dos es el correcto, no borre nada y mande el mensaje a quien mantiene el sistema.
 
 **`web/wrangler.toml cambió: no encuentro una sola línea «...». Hay que actualizar instalador/cloudflare.py.`** Es un error de la versión del sistema que descargó. Avise a quien mantiene el sistema.
 
@@ -244,7 +244,7 @@ La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. P
 
 **`Falló: gcloud run deploy ...`** La construcción o la publicación del motor falló. Lea las últimas líneas y corra de nuevo una vez. Si vuelve a fallar con el mismo mensaje, mándelo a quien mantiene el sistema. Si el mensaje menciona una política de la organización, `allUsers` o un dominio no permitido, vaya a «El motor no responde».
 
-**`Cloud Run no devolvió la dirección del motor.`** o **`No pude leer el número del proyecto ....`** Corra de nuevo.
+**`Cloud Run no devolvió la dirección del motor.`** o **`No se pudo leer el número del proyecto ....`** Corra de nuevo.
 
 <!-- enlace: avance -->
 ## Access, publicación y plantilla
@@ -253,13 +253,13 @@ La región no se pregunta: queda `us-central1`, que entra en la capa gratuita. P
 
 **`acceso.mjs terminó sin dejar ACCESO_EQUIPO y ACCESO_AUD.`** Corra de nuevo. Si se repite, avise a quien mantiene el sistema.
 
-**`El sitio todavía no responde (...); reintento en 20 s...`** Es normal en un sitio recién publicado. El instalador reintenta hasta seis veces.
+**`El sitio todavía no responde (...); nuevo intento en 20 s...`** Es normal en un sitio recién publicado. El instalador reintenta hasta seis veces.
 
 **`El sitio ... no responde. Si se acaba de crear, espere unos minutos y corra de nuevo el instalador: retoma desde aquí.`** Espere diez minutos y corra de nuevo.
 
 **`El sitio rechazó el token del motor (...). ¿Se publicó con los secretos? Corra de nuevo el instalador.`** Corra de nuevo: vuelve a publicar el sitio con sus tokens.
 
-**`No pude subir: ...`** Corra de nuevo. Solo sube los archivos que faltan.
+**`No se pudieron subir: ...`** Corra de nuevo. Solo sube los archivos que faltan.
 
 ## El motor no responde
 
@@ -295,30 +295,30 @@ En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve
 
 **`estado` muestra `✗ proyecto de Google Cloud` con `El proyecto ... no tiene la facturación activada. Actívela en ...`.** La facturación se desvinculó, por ejemplo porque se cerró la cuenta de facturación o terminó la prueba gratuita sin pasar a cuenta pagada (página 2, sección 2.4). Abra el enlace, vincule una cuenta de facturación abierta y vuelva a consultar. Mientras tanto, el motor no funciona.
 
-**`estado` muestra `? proyecto de Google Cloud` con `No pude revisar la facturación del proyecto (...).`** La cuenta de Cloud Shell no puede leer la facturación. Si la página «Facturación» del proyecto la muestra vinculada, no hay nada que hacer.
+**`estado` muestra `? proyecto de Google Cloud` con `No se pudo revisar la facturación del proyecto (...).`** La cuenta de Cloud Shell no puede leer la facturación. Si la página «Facturación» del proyecto la muestra vinculada, no hay nada que hacer.
 
 <!-- enlace: mantener -->
 ## El mantenimiento desde el enlace
 
 Las operaciones del enlace corren los mismos comandos que la terminal, así que los mensajes de la sección anterior valen también aquí. Estos son propios del enlace:
 
-**`No encontré cursos instalados en los proyectos de esta cuenta.`** La cuenta no es la que instaló el curso, el proyecto no aparece entre los que se revisaron o el curso se instaló antes de que el instalador guardara su configuración. La página 5, sección 5.1, «Si el curso no aparece», dice qué hacer en cada caso.
+**`No se encontraron cursos instalados en los proyectos de esta cuenta.`** La cuenta no es la que instaló el curso, el proyecto no aparece entre los que se revisaron o el curso se instaló antes de que el instalador guardara su configuración. La página 5, sección 5.1, «Si el curso no aparece», dice qué hacer en cada caso.
 
-**`No encontré la configuración de ABC123 en el proyecto ...`** Entre la búsqueda y la operación, el curso se desmontó o su configuración se borró. Haga clic en «Volver a sus cursos» y después en «Buscar de nuevo en todos», dentro de «¿El curso no aparece?».
+**`No se encontró la configuración de ABC123 en el proyecto ...`** Entre la búsqueda y la operación, el curso se desmontó o su configuración se borró. Haga clic en «Volver a sus cursos» y después en «Buscar de nuevo en todos», dentro de «¿El curso no aparece?».
 
 **`El token no alcanza la cuenta de Cloudflare del curso (...). Créelo con la sesión de esa cuenta.`** El token es de otra cuenta de Cloudflare. El mantenimiento no cambia la cuenta del curso: cree un token con la sesión de la cuenta del curso (el enlace bajo el campo del token abre el formulario) y péguelo.
 
 **`A la configuración guardada del curso le falta ...`** La instalación no terminó. Instale de nuevo desde el enlace con los mismos datos (página 5, sección 5.1): completa lo que falta sin duplicar lo que ya existe.
 
-**`El cambio quedó hecho, pero no pude guardar la configuración del curso en Google Cloud (...).`** Lo que pidió ya rige, pero la configuración guardada quedó con los datos de antes. Use «Actualizar»: la guarda de nuevo con lo que hay ahora.
+**`El cambio quedó hecho, pero no se pudo guardar la configuración del curso en Google Cloud (...).`** Lo que pidió ya rige, pero la configuración guardada quedó con los datos de antes. Use «Actualizar»: la guarda de nuevo con lo que hay ahora.
 
 **`Ya tiene una instalación u operación corriendo. Espere a que termine.`** El enlace corre una instalación u operación a la vez por cuenta, y una a la vez por curso. Espere a que termine la otra y haga clic de nuevo.
 
 **`Descargue primero el respaldo (botón de arriba).`** Al desmontar, «Seguir» se habilita después de descargar el respaldo. Haga clic en «Descargar el respaldo», guarde el archivo y después escriba el código del curso.
 
-**`No pude bajar ... (respondió ...). No se borró nada.`** Al armar el respaldo, Cloudflare no entregó un archivo de los semestres. Pruebe de nuevo en unos minutos. Si se repite con el mismo archivo, ábralo en el panel de Cloudflare (R2, el bucket `<curso>-semestres`) y revise si se puede descargar.
+**`No se pudo descargar ... (respondió ...). No se eliminó nada.`** Al preparar el respaldo, Cloudflare no entregó un archivo de los semestres. Pruebe de nuevo en unos minutos. Si se repite con el mismo archivo, ábralo en el panel de Cloudflare (R2, el bucket `<curso>-semestres`) y revise si se puede descargar.
 
-**`... cosa(s) no se pudieron borrar. Use «Desmontar» de nuevo: lo que ya no existe se salta.`** El desmontaje dejó para el próximo intento la alerta de presupuesto y el proyecto de Google Cloud, así que el curso sigue en «Sus cursos». Revise el mensaje con `✗` de cada cosa, corrija lo que diga (por ejemplo, un token sin el permiso que falta) y desmonte de nuevo.
+**`... recurso(s) no se pudieron eliminar. Use «Desmontar» de nuevo: los que ya no existen se omiten.`** El desmontaje dejó para el próximo intento la alerta de presupuesto y el proyecto de Google Cloud, así que el curso sigue en «Sus cursos». Revise el mensaje con `✗` de cada recurso, corrija lo que diga (por ejemplo, un token sin el permiso que falta) y desmonte de nuevo.
 
 <!-- enlace: final -->
 ## En el sitio

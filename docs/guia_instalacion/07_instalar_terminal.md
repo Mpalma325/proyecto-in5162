@@ -20,7 +20,7 @@ Cloud Shell es una terminal de Google que se abre en el navegador y ya trae los 
    cd ~/cloudshell_open/proyecto-in5162
    ```
 
-### Opción B: a mano
+### Opción B: manual
 
 1. Entre a `shell.cloud.google.com`. También puede abrir `console.cloud.google.com` y hacer clic en el ícono «Activar Cloud Shell» (un recuadro con `>_`, arriba a la derecha).
 2. En la terminal, escriba estas dos líneas, presionando Enter después de cada una:
@@ -47,14 +47,14 @@ Escriba `ls instalar.py` y presione Enter. La terminal debe responder `instalar.
 
 ## 7.2 Node.js
 
-El instalador necesita Node.js 22 o más nuevo. Si Cloud Shell trae uno más antiguo, el instalador instala la versión 22 con nvm, el programa de versiones de Node que trae Cloud Shell, y muestra algo así:
+El instalador necesita Node.js 22 o más nuevo. Si Cloud Shell trae uno más antiguo, el instalador instala la versión 22 con nvm, el programa de versiones de Node que trae Cloud Shell, y muestra un mensaje como este:
 
 ```
   Node.js v20.19.0: wrangler pide 22 o más. Lo instalo con nvm (un minuto)...
   + Node v22.12.0, instalado con nvm
 ```
 
-**No verificado.** No se ha comprobado qué versión de Node trae Cloud Shell ni dónde guarda nvm. Si el instalador responde `No pude instalar Node.js 22`, escriba estas dos líneas y corra de nuevo el instalador:
+**No verificado.** No se ha comprobado qué versión de Node trae Cloud Shell ni dónde guarda nvm. Si el instalador responde `No se pudo instalar Node.js 22`, escriba estas dos líneas y corra de nuevo el instalador:
 
 ```
 nvm install 22
@@ -160,7 +160,7 @@ Abra el primer enlace, cree la clave (página 2, sección 2.2) y péguela. El in
 
 Si responde `✗ La clave sirve, pero la cuenta de OpenAI no tiene saldo (insufficient_quota)...`, cargue saldo como dice la página 2 (2.2), vuelva a la terminal y presione Enter: el instalador deja la misma clave y la prueba de nuevo. Un pago recién hecho puede tardar unos minutos en verse; si el mensaje se repite, espere y presione Enter otra vez. Los demás mensajes de OpenAI están en la página 6.
 
-También puede responder `✓ La clave sirve, pero la cuenta no tiene el modelo gpt-5.4-mini, que es el que se usa por defecto, así que no pude comprobar el saldo...`. La instalación sigue igual. En la página 4 se elige otro modelo; revise el saldo en `platform.openai.com/settings/organization/billing`.
+También puede responder `✓ La clave sirve, pero la cuenta no tiene el modelo gpt-5.4-mini, que es el que se usa por defecto, así que no se pudo comprobar el saldo...`. La instalación sigue igual. En la página 4 se elige otro modelo; revise el saldo en `platform.openai.com/settings/organization/billing`.
 
 ### Cloudflare
 
@@ -184,12 +184,12 @@ Abra el enlace, cree el token (página 2, sección 2.3) y péguelo. Desde ahí e
 
 La primera línea es la cuenta que encontró con el token; el nombre lo pone Cloudflare. La segunda aparece si Zero Trust no estaba activado y el instalador lo activó. El nombre del equipo sale del código del curso; si ya lo usa otra cuenta de Cloudflare, el instalador prueba con `abc123-curso` y luego con uno al azar. La dirección que muestra es donde el equipo docente inicia sesión.
 
-Otras cosas que pueden pasar en este paso:
+Otros casos posibles en este paso:
 
 - Si Cloudflare no reconoce el token, el instalador responde `✗ Cloudflare no reconoce el token o no está activo...`, muestra de nuevo el enlace y vuelve a pedir el token. Suele pasar cuando el token se copió incompleto.
 - Si el token alcanza a más de una cuenta de Cloudflare, el instalador las muestra numeradas y pregunta `¿Cuál es la del curso? (el número)`.
 - Si no puede listar las cuentas, pregunta `Account ID de Cloudflare:`. Son 32 letras y números; están en la barra de direcciones de `dash.cloudflare.com`, justo después de `dash.cloudflare.com/`.
-- Si no puede activar Zero Trust, responde `✗ No pude activar Zero Trust desde aquí (...)`, muestra un enlace a `one.dash.cloudflare.com` y espera. Actívelo como dice la página 2 (2.3) y presione Enter.
+- Si no puede activar Zero Trust, responde `✗ No se pudo activar Zero Trust desde aquí (...)`, muestra un enlace a `one.dash.cloudflare.com` y espera. Actívelo como dice la página 2 (2.3) y presione Enter.
 - Si R2 no está activado, muestra el enlace y espera: `Falta activar R2, donde quedan los archivos de cada semestre...`. Actívelo como dice la página 2 (2.3) y presione Enter.
 
 **No verificado.** La activación de Zero Trust desde el instalador no se ha probado en una cuenta nueva. Si Cloudflare exige elegir el plan en el panel antes, el instalador cae en el enlace del punto anterior.
@@ -207,7 +207,7 @@ Al llegar aquí, Cloud Shell puede abrir una ventana «Autorizar Cloud Shell» (
 
 ```
   El motor va en un proyecto de Google Cloud solo para este curso. Si ya
-  creó uno, escriba su id; si no, presione Enter y lo creo.
+  creó uno, escriba su id; si no, presione Enter y la instalación lo crea.
 Id del proyecto de Google Cloud [abc123-cursos]:
 ```
 
@@ -220,16 +220,16 @@ Presione Enter. El instalador crea el proyecto, lo vincula a la cuenta de factur
   Región: us-central1 (entra en la capa gratuita; para usar otra, cambie GCP_REGION en el .env antes de instalar)
 ```
 
-El monto de la alerta va en la moneda de la cuenta de facturación: 1000 si es CLP, 1 si es USD o EUR. Con otra moneda el instalador no la crea y lo dice; en ese caso, o si la creación falla, la instalación sigue y el aviso final recuerda crearla a mano.
+El monto de la alerta va en la moneda de la cuenta de facturación: 1000 si es CLP, 1 si es USD o EUR. Con otra moneda el instalador no la crea y lo dice; en ese caso, o si la creación falla, la instalación sigue y el aviso final recuerda crearla manualmente.
 
-Otras cosas que pueden pasar en este paso:
+Otros casos posibles en este paso:
 
 - El id de un proyecto es único entre todos los proyectos de Google. Si `abc123-cursos` ya existe en otra cuenta, el instalador responde `✗ Google no creó el proyecto abc123-cursos (...)` y propone otro id con cuatro caracteres al final, por ejemplo `[abc123-cursos-7f3a]`. Presione Enter.
 - Si la cuenta del curso no tiene una cuenta de facturación, el instalador muestra el enlace para crearla (`console.cloud.google.com/billing/create`) y espera. Créela como dice la página 2 (2.4) y presione Enter.
 - Si hay más de una cuenta de facturación, las muestra numeradas y pregunta `¿Con cuál se paga este curso? (el número)`.
 - Si ya tenía un proyecto, escriba su id en vez de presionar Enter. El instalador lo usa y solo lo vincula a la facturación si no lo estaba.
 
-Google tarda a veces un minuto en dar por vigentes los permisos de un proyecto recién creado, y algunas de sus consultas tienen una cuota por minuto compartida. En esos casos el instalador muestra `Google respondió con un error pasajero (...); reintento en 20 s...` y vuelve a intentar solo; no hay que hacer nada. Si el instalador muestra `✗ No pude vincular la facturación (...)`, da el enlace a la página del proyecto donde se vincula y espera a que presione Enter.
+Google tarda a veces un minuto en dar por vigentes los permisos de un proyecto recién creado, y algunas de sus consultas tienen una cuota por minuto compartida. En esos casos el instalador muestra `Google respondió con un error pasajero (...); nuevo intento en 20 s...` y vuelve a intentar solo; no hay que hacer nada. Si el instalador muestra `✗ No se pudo vincular la facturación (...)`, da el enlace a la página del proyecto donde se vincula y espera a que presione Enter.
 
 ### Quién puede entrar al sitio
 
@@ -339,7 +339,7 @@ Crea en Cloudflare la aplicación que cierra el sitio, con la lista de correos. 
 Publica el sitio y sube la plantilla con la que se crea cada semestre: los prompts y correos, con el código, el nombre del curso y la firma ya escritos, y la configuración y la escala que eligió en el cuestionario. Un sitio recién creado puede tardar unos minutos en responder. Mientras tanto aparece, hasta seis veces:
 
 ```
-  El sitio todavía no responde (...); reintento en 20 s...
+  El sitio todavía no responde (...); nuevo intento en 20 s...
 ```
 
 Es normal. Termina con:
@@ -366,7 +366,7 @@ Guarde la dirección del sitio en sus marcadores y compártala con el equipo. La
 
 El manual del curso queda en la carpeta del sistema, junto al `.env`, con solo las secciones de lo que eligió en el cuestionario. La Ayuda del sitio muestra el mismo manual.
 
-Después viene «Lo que sigue, en el sitio»: los pasos de la página 4 que corresponden a lo que eligió en el cuestionario, con el lugar del sitio donde se hace cada uno. Si la alerta de presupuesto no se pudo crear, el último punto da la dirección donde se crea a mano: `console.cloud.google.com/billing/budgets`.
+Después viene «Lo que sigue, en el sitio»: los pasos de la página 4 que corresponden a lo que eligió en el cuestionario, con el lugar del sitio donde se hace cada uno. Si la alerta de presupuesto no se pudo crear, el último punto da la dirección donde se crea manualmente: `console.cloud.google.com/billing/budgets`.
 
 Si usó un proyecto que ya existía, puede aparecer antes un párrafo que empieza con `El motor corre con su propia cuenta de servicio` y muestra uno o dos comandos `gcloud projects remove-iam-policy-binding ...`. Es un paso de seguridad opcional: le quita a la cuenta de servicio por defecto del proyecto permisos que el motor no usa. El sistema funciona sin hacerlo. Si el proyecto es solo para este curso, copie cada comando, péguelo en la terminal y presione Enter. En un proyecto creado por el instalador ese párrafo no aparece, porque la cuenta por defecto no tiene esos permisos.
 

@@ -93,7 +93,7 @@ def fusionar_config(existente: str, valores: dict[str, str],
             conservados[clave_env] = antes
             continue
         raise Falla(f'web/{nombre} tiene {clave} = "{antes}", y en el .env {clave_env} es "{ahora}". '
-                    "No lo piso: el sitio quedaría apuntando a otra cosa. Si el .env está bien, "
+                    "No se reemplaza: el sitio quedaría apuntando a otro recurso. Si el .env está bien, "
                     f"borre web/{nombre} y corra de nuevo; si el archivo está bien, copie ese "
                     f"valor a {clave_env} en el .env.")
     return finales, conservados
@@ -201,7 +201,7 @@ class Cloudflare:
             return (cuerpo.get("result") or {}).get("subdomain") or None
         if estado == 404 or 10007 in self._codigos(cuerpo):
             return None
-        raise Falla(f"No pude leer el subdominio de workers.dev: {self._texto_error(estado, cuerpo)}")
+        raise Falla(f"No se pudo leer el subdominio de workers.dev: {self._texto_error(estado, cuerpo)}")
 
     def registrar_subdominio(self, nombre: str) -> tuple[bool, str]:
         estado, cuerpo = self._api("PUT", "/workers/subdomain", {"subdomain": nombre}, lectura=False,
@@ -217,14 +217,14 @@ class Cloudflare:
                 if base.get("name") == nombre:
                     return base.get("uuid")
             return None
-        raise Falla(f"No pude listar las bases D1: {self._texto_error(estado, cuerpo)}")
+        raise Falla(f"No se pudieron listar las bases D1: {self._texto_error(estado, cuerpo)}")
 
     def crear_d1(self, nombre: str) -> str:
         estado, cuerpo = self._api("POST", "/d1/database", {"name": nombre}, lectura=False,
                                    simulado=(200, {"success": True,
                                                    "result": {"uuid": "<id-de-la-base>", "name": nombre}}))
         if not self._ok(cuerpo):
-            raise Falla(f"No pude crear la base D1 {nombre}: {self._texto_error(estado, cuerpo)}")
+            raise Falla(f"No se pudo crear la base D1 {nombre}: {self._texto_error(estado, cuerpo)}")
         return cuerpo["result"]["uuid"]
 
     def bucket_existe(self, nombre: str) -> bool:
@@ -233,12 +233,12 @@ class Cloudflare:
             return True
         if estado == 404 or 10006 in self._codigos(cuerpo):
             return False
-        raise Falla(f"No pude consultar el bucket {nombre}: {self._texto_error(estado, cuerpo)}")
+        raise Falla(f"No se pudo consultar el bucket {nombre}: {self._texto_error(estado, cuerpo)}")
 
     def crear_bucket(self, nombre: str) -> None:
         estado, cuerpo = self._api("POST", "/r2/buckets", {"name": nombre}, lectura=False)
         if not self._ok(cuerpo):
-            raise Falla(f"No pude crear el bucket {nombre}: {self._texto_error(estado, cuerpo)}")
+            raise Falla(f"No se pudo crear el bucket {nombre}: {self._texto_error(estado, cuerpo)}")
 
     def consulta_d1(self, base_id: str, sql: str, params: list | None = None,
                     lectura: bool = False) -> list[dict]:
@@ -256,13 +256,13 @@ class Cloudflare:
     def worker_existe(self, nombre: str) -> bool:
         estado, cuerpo = self._api("GET", "/workers/scripts", simulado=VACIO)
         if not self._ok(cuerpo):
-            raise Falla(f"No pude listar los Workers: {self._texto_error(estado, cuerpo)}")
+            raise Falla(f"No se pudieron listar los Workers: {self._texto_error(estado, cuerpo)}")
         return any(s.get("id") == nombre for s in cuerpo.get("result") or [])
 
     def app_access(self, dominio: str) -> dict | None:
         estado, cuerpo = self._api("GET", "/access/apps", simulado=VACIO)
         if not self._ok(cuerpo):
-            raise Falla(f"No pude listar las aplicaciones de Access: {self._texto_error(estado, cuerpo)}")
+            raise Falla(f"No se pudieron listar las aplicaciones de Access: {self._texto_error(estado, cuerpo)}")
         return next((a for a in cuerpo.get("result") or [] if a.get("domain") == dominio), None)
 
     # ------------------------------------------------------------ wrangler
@@ -325,7 +325,7 @@ def subir_plantilla(ej: Ejecutor, web_url: str, token: str, valores: dict[str, s
             raise Falla(f"El sitio rechazó el token del motor ({estado}). ¿Se publicó con los "
                         "secretos? Corra de nuevo el instalador.")
         if intento < intentos - 1:
-            ej.escribir(f"  El sitio todavía no responde ({estado}); reintento en {int(espera)} s...")
+            ej.escribir(f"  El sitio todavía no responde ({estado}); nuevo intento en {int(espera)} s...")
             time.sleep(espera)
     else:
         raise Falla(f"El sitio {base} no responde. Si se acaba de crear, espere unos minutos y "

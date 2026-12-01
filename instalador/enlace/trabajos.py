@@ -363,7 +363,7 @@ class Gestor:
             if proyecto:
                 hallados = {"cursos": config_nube.cursos_del_proyecto(ej, proyecto), "aviso": ""}
                 if not hallados["cursos"]:
-                    hallados["aviso"] = (f"No encontré la configuración de ningún curso en {proyecto}. Revise el id, "
+                    hallados["aviso"] = (f"No se encontró la configuración de ningún curso en {proyecto}. Revise el id, "
                                          "y que esta cuenta tenga permiso sobre ese proyecto.")
             else:
                 hallados = config_nube.buscar(ej)
@@ -514,7 +514,7 @@ class Gestor:
                 return {"ok": None, "cuentas": cuentas,
                         "mensaje": ("El token sirve. Alcanza a varias cuentas de Cloudflare: la instalación "
                                     "le preguntará cuál es la del curso.") if cuentas else
-                                   ("El token sirve, pero no pude ver la cuenta. La instalación le pedirá el "
+                                   ("El token sirve, pero no se pudo leer la cuenta. La instalación le pedirá el "
                                     "Account ID.")}
             ok, mensaje, detalle = validar.probar_cloudflare(token, cuentas[0]["id"], ej)
             if ok is False and detalle["zero_trust"] is False and detalle["r2"] is not False and not detalle["faltan"]:
@@ -528,7 +528,7 @@ class Gestor:
                     "r2": detalle["r2"], "zero_trust": detalle["zero_trust"],
                     "enlace_r2": validar.enlace_r2(cuentas[0]["id"]),
                     "enlace_zero_trust": validar.enlace_zero_trust(cuentas[0]["id"])}
-        raise ErrorPedido(404, "No sé comprobar eso.")
+        raise ErrorPedido(404, "Esa comprobación no existe.")
 
     # ------------------------------------------------------------ empezar, retomar
 
@@ -698,7 +698,7 @@ class Gestor:
                                                 "sigue donde quedó.")
                 self.cond.wait(timeout=2)
             t.estado = "corriendo"
-            self._evento(t, "aviso", "Permiso renovado: sigo.")
+            self._evento(t, "aviso", "Permiso renovado: la instalación continúa.")
 
     def _despues(self, t: Trabajo, cmd, resultado) -> None:
         if _es_gcloud(cmd) and not resultado.ok and google.parece_vencido(resultado.error or resultado.salida):

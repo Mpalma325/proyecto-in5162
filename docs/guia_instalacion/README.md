@@ -20,7 +20,7 @@ Esta guía instala, para un curso, una copia propia del sistema de tests semanal
 - Un teléfono, para la verificación en dos pasos del correo del curso.
 - Una hora sin interrupciones para las páginas 2 y 3.
 
-En la página 2 se crean las cuatro cuentas, que es lo único que se hace a mano de principio a fin. La instalación hace el resto: pide cada clave con el enlace a la página donde se crea, encuentra la cuenta de Cloudflare, activa Zero Trust, crea el proyecto de Google Cloud, lo vincula a la facturación y deja una alerta de presupuesto.
+En la página 2 se crean las cuatro cuentas, que es lo único que se hace manualmente de principio a fin. La instalación hace el resto: pide cada clave con el enlace a la página donde se crea, encuentra la cuenta de Cloudflare, activa Zero Trust, crea el proyecto de Google Cloud, lo vincula a la facturación y deja una alerta de presupuesto.
 
 En la página del enlace, cada paso tiene abajo una ayuda con las secciones de esta guía que lo tratan, y «Guía completa» abre la guía entera.
 

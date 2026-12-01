@@ -137,11 +137,11 @@ def buscar(ej: Ejecutor, maximo: int = MAX_PROYECTOS, hilos: int = HILOS) -> dic
     (<curso>-cursos…) se revisan primero."""
     lista, error = proyectos(ej)
     if lista is None:
-        raise Falla(f"No pude listar sus proyectos de Google Cloud ({error or 'sin detalle'}).")
+        raise Falla(f"No se pudieron listar sus proyectos de Google Cloud ({error or 'sin detalle'}).")
     lista.sort(key=lambda p: (0 if "-cursos" in p else 1, p))
     aviso = ""
     if len(lista) > maximo:
-        aviso = (f"Su cuenta ve {len(lista)} proyectos y revisé {maximo}, empezando por los que terminan en "
+        aviso = (f"Su cuenta ve {len(lista)} proyectos y se revisaron {maximo}, empezando por los que terminan en "
                  "-cursos. Si el curso no aparece, escriba el id de su proyecto.")
         lista = lista[:maximo]
     with ThreadPoolExecutor(max_workers=max(1, hilos)) as grupo:
