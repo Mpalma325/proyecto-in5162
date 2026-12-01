@@ -39,6 +39,10 @@ Google entrega el permiso por una hora. La franja de arriba muestra cuánto qued
 
 Si la cuenta tiene una instalación sin terminar, o terminada hace poco, la página lo dice al entrar y ofrece «Ver esa instalación», que lleva a su avance. El servicio guarda una instalación hasta dos horas después de su último movimiento.
 
+### Si ya instaló un curso
+
+Al entrar, la página busca los cursos instalados en los proyectos de Google Cloud de la cuenta y los muestra en «Sus cursos». «Mantener», junto a cada uno, abre sus operaciones de mantenimiento (página 5). Para instalar un curso nuevo, haga clic en «Siguiente».
+
 <!-- enlace: curso -->
 ## 3.3 El curso
 
@@ -102,7 +106,7 @@ Haga clic en «el formulario del token». Se abre el formulario de Cloudflare co
 
 El motor va en un proyecto de Google Cloud solo para este curso. Deje el campo en blanco: la instalación crea el proyecto `abc123-cursos`, lo vincula a la cuenta de facturación y crea una alerta de presupuesto de 1.000 pesos (o 1 dólar o 1 euro, según la moneda de la cuenta de facturación) que avisa por correo a la mitad y al total, sin cortar el gasto.
 
-- El id de un proyecto es único entre todos los proyectos de Google. Si `abc123-cursos` ya es de otra cuenta, la instalación usa otro con cuatro caracteres al final, por ejemplo `abc123-cursos-7f3a`. El id con que quedó aparece al final; anótelo, porque se necesita para el mantenimiento (página 5).
+- El id de un proyecto es único entre todos los proyectos de Google. Si `abc123-cursos` ya es de otra cuenta, la instalación usa otro con cuatro caracteres al final, por ejemplo `abc123-cursos-7f3a`. El id con que quedó aparece al final; anótelo. Para el mantenimiento el enlace encuentra el curso solo, pero si no aparece se lo pide (página 5, sección 5.1).
 - Si ya creó un proyecto para el curso, escriba su id (no su nombre): 6 a 30 minúsculas, números y guiones, como aparece en el selector de proyectos de `console.cloud.google.com`. La instalación lo usa y solo lo vincula a la facturación si no lo estaba.
 - Si la cuenta del curso no tiene cuenta de facturación, la instalación muestra el enlace para crearla (`console.cloud.google.com/billing/create`) y espera; créela como dice la página 2 (2.4) y haga clic en «Seguir». Si tiene más de una, pregunta con cuál se paga el curso.
 
@@ -179,7 +183,7 @@ Una instalación completa termina con «ABC123 quedó instalado» y un resumen:
 
 Después viene «Lo que sigue, en el sitio»: los pasos de la página 4 que corresponden a lo que eligió, con el lugar del sitio donde se hace cada uno. Si la alerta de presupuesto no se pudo crear, el último punto da la dirección donde se crea a mano.
 
-Al terminar, el servicio borra las claves de su memoria. La página lo confirma bajo el resumen.
+Al terminar, el servicio borra las claves de su memoria. La página lo confirma bajo el resumen. La configuración del curso, sin claves, queda guardada en su proyecto de Google Cloud: con ella este mismo enlace encuentra el curso para mantenerlo (página 5).
 
 <!-- enlace: final -->
 ## 3.13 Entrar al sitio

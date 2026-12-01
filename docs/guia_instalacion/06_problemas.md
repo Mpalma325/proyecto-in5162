@@ -273,13 +273,13 @@ Para resolver el caso `Forbidden`, el motor tiene que ir en un proyecto sin orga
 
 1. Use una cuenta @gmail.com (la del curso) con una cuenta de facturación (página 2, sección 2.4). Los proyectos que crea una cuenta @gmail.com quedan «Sin organización».
 2. Si esa cuenta es la misma con la que abre Cloud Shell, entre a la carpeta del sistema y abra el `.env` con `nano .env`. Borre la línea completa que empieza con `GCP_PROYECTO=` y, si está, la que empieza con `GCP_PRESUPUESTO=` (Ctrl+K borra la línea donde está el cursor). Guarde con Ctrl+O y Enter, salga con Ctrl+X, y corra `python3 instalar.py`. Cuando pregunte el id del proyecto, escriba uno nuevo, por ejemplo `abc123-motor`: no presione Enter, porque el id propuesto puede ser el del proyecto anterior. El instalador lo crea y lo vincula a la facturación.
-3. Si esa cuenta es otra, su Cloud Shell no tiene la carpeta del sistema. Ábralo con esa cuenta, descargue el sistema (página 7, sección 7.1) y corra `python3 instalar.py` con los mismos datos de antes; las claves, créelas de nuevo cuando las pida (página 5, sección 5.7). Cuando pregunte el id del proyecto, escriba uno nuevo. El instalador encuentra lo que ya existe en Cloudflare y no lo duplica.
+3. Si esa cuenta es otra, su Cloud Shell no tiene la carpeta del sistema. Ábralo con esa cuenta, descargue el sistema (página 7, sección 7.1) y corra `python3 instalar.py` con los mismos datos de antes; las claves, créelas de nuevo cuando las pida (página 5, sección 5.8). Cuando pregunte el id del proyecto, escriba uno nuevo. El instalador encuentra lo que ya existe en Cloudflare y no lo duplica.
 
 En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve a publicar el sitio con la dirección nueva del motor.
 
 ## Actualizar, credenciales, estado y acceso
 
-**`Al .env le falta ... ¿Se terminó la instalación? Corra: python3 instalar.py`** Está en otra carpeta o la instalación no terminó. Revise la carpeta (página 5, sección 5.1). Si está en la correcta, corra `python3 instalar.py` para completarla.
+**`Al .env le falta ... ¿Se terminó la instalación? Corra: python3 instalar.py`** Está en otra carpeta o la instalación no terminó. Revise la carpeta (página 5, sección 5.8). Si está en la correcta, corra `python3 instalar.py` para completarla.
 
 **`python3 instalar.py estado` muestra `✗ plantilla de semestre en el sitio`.** Con `HTTP 200, 0 archivos`, la plantilla no se subió. Con `HTTP 401` o `HTTP 403`, el sitio no aceptó el token del motor. En los dos casos corra `python3 instalar.py`: sube los archivos que faltan y vuelve a publicar el sitio con sus tokens.
 
@@ -296,6 +296,29 @@ En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve
 **`estado` muestra `✗ proyecto de Google Cloud` con `El proyecto ... no tiene la facturación activada. Actívela en ...`.** La facturación se desvinculó, por ejemplo porque se cerró la cuenta de facturación o terminó la prueba gratuita sin pasar a cuenta pagada (página 2, sección 2.4). Abra el enlace, vincule una cuenta de facturación abierta y vuelva a consultar. Mientras tanto, el motor no funciona.
 
 **`estado` muestra `? proyecto de Google Cloud` con `No pude revisar la facturación del proyecto (...).`** La cuenta de Cloud Shell no puede leer la facturación. Si la página «Facturación» del proyecto la muestra vinculada, no hay nada que hacer.
+
+<!-- enlace: mantener -->
+## El mantenimiento desde el enlace
+
+Las operaciones del enlace corren los mismos comandos que la terminal, así que los mensajes de la sección anterior valen también aquí. Estos son propios del enlace:
+
+**`No encontré cursos instalados en los proyectos de esta cuenta.`** La cuenta no es la que instaló el curso, el proyecto no aparece entre los que se revisaron o el curso se instaló antes de que el instalador guardara su configuración. La página 5, sección 5.1, «Si el curso no aparece», dice qué hacer en cada caso.
+
+**`No encontré la configuración de ABC123 en el proyecto ...`** Entre la búsqueda y la operación, el curso se desmontó o su configuración se borró. Haga clic en «Volver a sus cursos» y después en «Buscar de nuevo en todos», dentro de «¿El curso no aparece?».
+
+**`El token no alcanza la cuenta de Cloudflare del curso (...). Créelo con la sesión de esa cuenta.`** El token es de otra cuenta de Cloudflare. El mantenimiento no cambia la cuenta del curso: cree un token con la sesión de la cuenta del curso (el enlace bajo el campo del token abre el formulario) y péguelo.
+
+**`A la configuración guardada del curso le falta ...`** La instalación no terminó. Instale de nuevo desde el enlace con los mismos datos (página 5, sección 5.1): completa lo que falta sin duplicar lo que ya existe.
+
+**`El cambio quedó hecho, pero no pude guardar la configuración del curso en Google Cloud (...).`** Lo que pidió ya rige, pero la configuración guardada quedó con los datos de antes. Use «Actualizar»: la guarda de nuevo con lo que hay ahora.
+
+**`Ya tiene una instalación u operación corriendo. Espere a que termine.`** El enlace corre una instalación u operación a la vez por cuenta, y una a la vez por curso. Espere a que termine la otra y haga clic de nuevo.
+
+**`Descargue primero el respaldo (botón de arriba).`** Al desmontar, «Seguir» se habilita después de descargar el respaldo. Haga clic en «Descargar el respaldo», guarde el archivo y después escriba el código del curso.
+
+**`No pude bajar ... (respondió ...). No se borró nada.`** Al armar el respaldo, Cloudflare no entregó un archivo de los semestres. Pruebe de nuevo en unos minutos. Si se repite con el mismo archivo, ábralo en el panel de Cloudflare (R2, el bucket `<curso>-semestres`) y revise si se puede descargar.
+
+**`... cosa(s) no se pudieron borrar. Use «Desmontar» de nuevo: lo que ya no existe se salta.`** El desmontaje dejó para el próximo intento la alerta de presupuesto y el proyecto de Google Cloud, así que el curso sigue en «Sus cursos». Revise el mensaje con `✗` de cada cosa, corrija lo que diga (por ejemplo, un token sin el permiso que falta) y desmonte de nuevo.
 
 <!-- enlace: final -->
 ## En el sitio
@@ -316,7 +339,7 @@ En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve
 
 **La evaluación falla con `✗ No se corrige: este semestre corrige con rúbrica y falta aprobar alguna.`** A esa instancia le falta alguna rúbrica aprobada, y sin ella no se corrige nada, ni con la pauta. Inicio dice cuál falta. Apruébela en Configuración › Tests › Rúbricas y vuelva a correr la evaluación: las respuestas quedaron en el buzón.
 
-**Un envío o una evaluación falla y la salida dice `Username and Password not accepted` o `Invalid credentials`.** Gmail rechazó la contraseña de aplicación: se anuló o se borró. Cree una nueva (página 2, sección 2.1) y cárguela con `python3 instalar.py credenciales`, opción 1 (página 5, sección 5.3).
+**Un envío o una evaluación falla y la salida dice `Username and Password not accepted` o `Invalid credentials`.** Gmail rechazó la contraseña de aplicación: se anuló o se borró. Cree una nueva (página 2, sección 2.1) y cárguela con «Cambiar una clave» en el enlace o con `python3 instalar.py credenciales`, opción 1 (página 5, sección 5.4).
 
 **La evaluación muestra líneas `✗ ...: error GPT: ...` con `insufficient_quota` o `You exceeded your current quota`.** Se acabó el saldo de OpenAI. Cargue saldo en `platform.openai.com` («Settings», «Billing») y repita la evaluación de esa semana: las respuestas que no se corrigieron quedaron sin leer en el buzón, y las que ya tienen nota no se corrigen de nuevo.
 

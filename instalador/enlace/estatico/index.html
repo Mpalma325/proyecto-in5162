@@ -9,7 +9,7 @@
 </head>
 <body>
 <header class="barra">
-  <strong>Instalar la plataforma de tests y tareas</strong>
+  <strong>Instalar y mantener la plataforma de tests y tareas</strong>
   <a href="/guia" target="_blank">Guía completa</a>
 </header>
 
@@ -38,12 +38,14 @@
       <h2>Qué pasa con sus claves</h2>
       <p>La contraseña de aplicación del correo, la clave de OpenAI y el token de Cloudflare viajan cifrados al servicio que hace la instalación. Ahí quedan solo en la memoria de su instalación: no se escriben en disco ni en ningún registro, y se borran al terminar, o a las dos horas si la instalación quedó a medias. Las que usa el motor quedan guardadas en Secret Manager, en su proyecto de Google Cloud.</p>
       <p>El permiso de Google que da al entrar dura una hora y sirve para crear el proyecto y el motor en su cuenta. Si la instalación se alarga, la página le pide renovarlo.</p>
+      <h2>Si ya instaló un curso</h2>
+      <p>Entre con la misma cuenta de Google. La página encuentra los cursos instalados en sus proyectos y, con «Mantener», revisa su estado, trae la versión nueva, cambia quién entra o una clave, responde de nuevo el cuestionario o desmonta el curso.</p>
       <div class="acciones"><button type="button" data-ir="google">Empezar</button></div>
     </section>
 
     <section data-paso="google" hidden>
       <h1>Entrar con Google</h1>
-      <p>Entre con la cuenta de Google que va a administrar el proyecto de Google Cloud del curso, la misma con que creó la cuenta de facturación. El proyecto y el motor quedan a nombre de esa cuenta.</p>
+      <p>Entre con la cuenta de Google que va a administrar el proyecto de Google Cloud del curso, la misma con que creó la cuenta de facturación. El proyecto y el motor quedan a nombre de esa cuenta. Si ya instaló un curso, entre con esa misma cuenta: la página lo busca en sus proyectos.</p>
       <p id="google-dominios" class="nota" hidden>Este enlace admite solo cuentas <strong id="google-dominios-lista"></strong>. Con otra cuenta, Google responde «Acceso bloqueado». Si su cuenta es de otra institución, instale desde la terminal (página 7 de la guía).</p>
       <p>Google muestra qué permisos pide la página: ver su correo y administrar sus datos de Google Cloud. Si aparecen casillas, deje marcadas las dos; sin la de Google Cloud no se puede crear el motor.</p>
       <div id="google-prueba" class="campo" hidden>
@@ -60,6 +62,24 @@
       <div id="google-retomar" hidden>
         <p>Esta cuenta tiene una instalación de <strong id="google-retomar-curso"></strong> sin terminar o recién terminada.</p>
         <div class="acciones"><button type="button" id="ver-instalacion" class="secundario">Ver esa instalación</button></div>
+      </div>
+      <div id="google-cursos" hidden>
+        <h2>Sus cursos</h2>
+        <p id="cursos-estado" class="explica" aria-live="polite"></p>
+        <ul id="cursos-lista" class="cursos"></ul>
+        <details id="cursos-otro">
+          <summary>¿El curso no aparece?</summary>
+          <p class="explica">La página lo busca en los proyectos que ve esta cuenta. Si se instaló con otra cuenta, entre con esa. Si el proyecto no aparece, escriba su id: está en el resumen final de la instalación y en console.cloud.google.com, en el selector de proyectos.</p>
+          <div class="campo">
+            <label for="buscar-proyecto">Id del proyecto de Google Cloud del curso</label>
+            <input id="buscar-proyecto" autocomplete="off" placeholder="abc123-cursos">
+          </div>
+          <div class="acciones">
+            <button type="button" id="buscar-en-proyecto" class="secundario">Buscar en ese proyecto</button>
+            <button type="button" id="buscar-de-nuevo" class="secundario">Buscar de nuevo en todos</button>
+          </div>
+        </details>
+        <p>Para instalar un curso nuevo, haga clic en «Siguiente».</p>
       </div>
       <div class="acciones"><button type="button" data-ir="inicio" class="secundario">Atrás</button><button type="button" data-siguiente="google">Siguiente</button></div>
     </section>
@@ -224,6 +244,118 @@
       <h2>Lo que sigue, en el sitio</h2>
       <ol id="final-pasos"></ol>
       <p>Las claves ya se borraron de este servicio. Las que usa el motor quedaron en Secret Manager, en su proyecto de Google Cloud.</p>
+      <p>Para mantener el curso, vuelva a este enlace y entre con la misma cuenta de Google: la página lo encuentra en su proyecto, donde la instalación dejó guardada la configuración del curso (sin claves).</p>
+    </section>
+
+    <section data-paso="mantener" hidden>
+      <h1 id="mantener-titulo">Mantener el curso</h1>
+      <dl id="mantener-datos" class="resumen"></dl>
+      <p id="mantener-version" class="nota" hidden></p>
+      <div class="campo">
+        <label for="MANT_CF">Token de la API de Cloudflare</label>
+        <div class="clave"><input id="MANT_CF" type="password" autocomplete="off" spellcheck="false"><button type="button" class="ver secundario" data-ver="MANT_CF">Mostrar</button></div>
+        <p class="explica">Lo piden «Actualizar», «Cambiar quién entra», «Responder de nuevo el cuestionario» y «Desmontar»; con él, «Revisar el estado» revisa también Cloudflare. Este enlace no lo guarda: lo pide cada vez. Si no tiene uno, créelo con <a id="mantener-enlace-token" href="#" target="_blank" rel="noopener">el formulario del token</a>, con la sesión de Cloudflare del curso.</p>
+        <p class="error" id="error-MANT_CF"></p>
+      </div>
+
+      <div id="operaciones">
+        <details class="operacion" data-op="estado">
+          <summary>Revisar el estado</summary>
+          <p>Revisa cada pieza del curso y dice cuál falta o no responde. Solo consulta: no cambia nada. Úsela cuando el sitio no responde o un trabajo queda sin avanzar.</p>
+          <div class="acciones"><button type="button" data-correr="estado">Revisar</button></div>
+          <div class="op-ayuda"></div>
+        </details>
+        <details class="operacion" data-op="actualizar">
+          <summary>Actualizar a la versión de este enlace</summary>
+          <p id="actualizar-version">Publica de nuevo el sitio y el motor con el código de este enlace. No toca los datos del curso ni los prompts que el equipo editó. Tarda entre 5 y 15 minutos.</p>
+          <p class="explica">Antes de actualizar, revise en el sitio que no haya un trabajo corriendo. Si la tutoría automática está prendida, no actualice en la media hora antes ni después de su hora.</p>
+          <div class="acciones"><button type="button" data-correr="actualizar">Actualizar</button></div>
+          <div class="op-ayuda"></div>
+        </details>
+        <details class="operacion" data-op="acceso">
+          <summary>Cambiar quién entra al sitio</summary>
+          <div class="campo">
+            <label for="MANT_CORREOS">Correos del equipo docente, incluido el suyo, separados por coma</label>
+            <textarea id="MANT_CORREOS" rows="3" autocomplete="off"></textarea>
+            <p class="explica">La lista nueva reemplaza a la actual: quien no esté en ella deja de entrar cuando venza su sesión (24 horas).</p>
+            <p class="error" id="error-MANT_CORREOS"></p>
+          </div>
+          <div class="acciones"><button type="button" data-correr="acceso">Cambiar la lista</button></div>
+          <div class="op-ayuda"></div>
+        </details>
+        <details class="operacion" data-op="credenciales">
+          <summary>Cambiar una clave</summary>
+          <fieldset>
+            <legend>¿Cuál?</legend>
+            <label class="opcion" for="cred-1"><input type="radio" name="credencial" id="cred-1" value="1"><span>El correo del curso o su contraseña de aplicación</span><small>Cuando cambió la contraseña del Gmail del curso (Google anula las contraseñas de aplicación) o borró la contraseña de aplicación.</small></label>
+            <label class="opcion" for="cred-2"><input type="radio" name="credencial" id="cred-2" value="2"><span>La clave de OpenAI</span><small>Cuando creó una clave nueva o borró la anterior.</small></label>
+            <label class="opcion" for="cred-3"><input type="radio" name="credencial" id="cred-3" value="3"><span>El token de Cloudflare</span><small>Comprueba que el token del campo de arriba sirve para la cuenta del curso. No se guarda: el sitio no lo usa.</small></label>
+          </fieldset>
+          <div data-cred="1" hidden>
+            <div class="campo">
+              <label for="MANT_CORREO">Correo del curso</label>
+              <input id="MANT_CORREO" type="email" autocomplete="off">
+              <p class="explica">Cámbielo por otro solo entre semestres: las respuestas a lo que se mandó desde el correo anterior llegan al buzón anterior.</p>
+              <p class="error" id="error-MANT_CORREO"></p>
+            </div>
+            <div class="campo">
+              <label for="MANT_CLAVE_CORREO">Contraseña de aplicación nueva</label>
+              <div class="clave"><input id="MANT_CLAVE_CORREO" type="password" autocomplete="off" spellcheck="false"><button type="button" class="ver secundario" data-ver="MANT_CLAVE_CORREO">Mostrar</button></div>
+              <p class="explica">Se crea en <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a> con la sesión del correo del curso.</p>
+              <p class="error" id="error-MANT_CLAVE_CORREO"></p>
+            </div>
+          </div>
+          <div data-cred="2" hidden>
+            <div class="campo">
+              <label for="MANT_OPENAI">Clave nueva de OpenAI</label>
+              <div class="clave"><input id="MANT_OPENAI" type="password" autocomplete="off" spellcheck="false"><button type="button" class="ver secundario" data-ver="MANT_OPENAI">Mostrar</button></div>
+              <p class="explica">Se crea en <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a>. Después borre la anterior allí mismo.</p>
+              <p class="error" id="error-MANT_OPENAI"></p>
+            </div>
+          </div>
+          <p class="error" id="error-credencial"></p>
+          <div class="acciones"><button type="button" data-correr="credenciales">Cambiar la clave</button></div>
+          <div class="op-ayuda"></div>
+        </details>
+        <details class="operacion" data-op="cuestionario">
+          <summary>Responder de nuevo el cuestionario</summary>
+          <p>Están marcadas las respuestas de hoy. Al aplicarlas cambian los parámetros del sitio y la plantilla con que nace cada semestre nuevo; el semestre activo y los anteriores no cambian.</p>
+          <div id="mant-cuestionario"></div>
+          <p class="error" id="error-cuestionario-mant"></p>
+          <div class="acciones"><button type="button" data-correr="cuestionario">Aplicar las respuestas</button></div>
+          <div class="op-ayuda"></div>
+        </details>
+        <details class="operacion" data-op="desmontar">
+          <summary>Desmontar el curso</summary>
+          <p>Borra en Cloudflare y en Google Cloud lo que la instalación creó para este curso. Primero muestra la lista y arma un respaldo con los archivos de los semestres y una copia de la base, que usted descarga antes de confirmar. Para confirmar hay que escribir el código del curso.</p>
+          <p class="nota">Lo de Cloudflare no se puede recuperar. El proyecto de Google queda apagado 30 días y se puede recuperar en ese plazo.</p>
+          <div class="acciones"><button type="button" data-correr="desmontar" class="peligro">Preparar el desmontaje</button></div>
+          <div class="op-ayuda"></div>
+        </details>
+      </div>
+      <p class="error" id="mantener-error" aria-live="polite"></p>
+
+      <div id="op-avance" class="op-avance" hidden>
+        <h2 id="op-titulo"></h2>
+        <p id="op-estado" class="nota" aria-live="polite"></p>
+        <div id="op-respaldo" class="respaldo" hidden>
+          <p>El respaldo <strong id="op-respaldo-nombre"></strong> tiene los archivos de los semestres y una copia de la base, con datos de los alumnos. Descárguelo y guárdelo antes de confirmar: después de borrar es la única copia.</p>
+          <div class="acciones">
+            <button type="button" id="bajar-respaldo">Descargar el respaldo</button>
+            <button type="button" id="borrar-respaldo" class="secundario">Borrar el respaldo de este servicio</button>
+          </div>
+          <p id="op-respaldo-estado" class="explica" aria-live="polite"></p>
+        </div>
+        <div id="op-pregunta" class="pregunta" hidden aria-live="assertive"></div>
+        <div id="op-resultado"></div>
+        <details class="detalle">
+          <summary>Lo que va haciendo</summary>
+          <div id="op-registro" class="registro" role="log"></div>
+        </details>
+        <div class="acciones"><button type="button" id="op-detener" class="peligro">Detener</button></div>
+      </div>
+
+      <div class="acciones"><button type="button" id="volver-cursos" class="secundario">Volver a sus cursos</button></div>
     </section>
 
     <div id="ayuda" class="ayuda" hidden>

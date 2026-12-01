@@ -89,17 +89,20 @@ def _g(*args: str) -> list[str]:
     return ["gcloud", *args]
 
 
-def guardar_secreto(ej: Ejecutor, proyecto: str, nombre: str, valor: str) -> str:
+def guardar_secreto(ej: Ejecutor, proyecto: str, nombre: str, valor: str,
+                    etiquetas: dict[str, str] | None = None) -> str:
     """Crea el secreto, o le agrega una versión solo si el valor cambió.
 
     El valor va por la entrada estándar (--data-file=-): nunca queda en la
     línea de comandos ni en el registro. Cada versión activa por sobre las 6
-    gratuitas se cobra, así que las anteriores se destruyen.
+    gratuitas se cobra, así que las anteriores se destruyen. Las `etiquetas`
+    se ponen al crearlo (con ellas se buscan los secretos en un proyecto).
     Devuelve "creado", "actualizado" o "igual".
     """
     if not ej.existe(_g("secrets", "describe", nombre, "--project", proyecto)):
+        extra = [f"--labels={','.join(f'{k}={v}' for k, v in etiquetas.items())}"] if etiquetas else []
         ej.correr(_g("secrets", "create", nombre, "--data-file=-", "--replication-policy=automatic",
-                     "--project", proyecto), entrada=valor)
+                     *extra, "--project", proyecto), entrada=valor)
         return "creado"
     r = ej.correr(_g("secrets", "versions", "access", "latest", "--secret", nombre,
                      "--project", proyecto), lectura=True, puede_fallar=True)

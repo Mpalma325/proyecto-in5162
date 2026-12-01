@@ -22,8 +22,12 @@ aplicación.
     POST /api/comprobar/<correo|openai|cloudflare>
     POST /api/trabajos                      empieza la instalación
     GET  /api/trabajos/<id>?desde=N         el avance desde el evento N
-    POST /api/trabajos/<id>/<respuesta|retomar|detener|olvidar>
+    POST /api/trabajos/<id>/<respuesta|retomar|detener|olvidar|borrar-respaldo>
     GET  /api/trabajos/<id>/manual          el manual del curso
+    GET  /api/trabajos/<id>/respaldo        el respaldo de desmontar (.zip)
+    GET  /api/cursos[?de_nuevo=1]           los cursos instalados en los proyectos de la cuenta
+    POST /api/cursos                        los cursos de un proyecto dado ({"proyecto"})
+    POST /api/mantener                      corre una operación de mantenimiento sobre un curso
     GET  /salud
 
 La sesión viaja en el encabezado X-Sesion, nunca en la dirección ni en una
@@ -192,11 +196,15 @@ class Manejador(BaseHTTPRequestHandler):
             elif ruta == "/api/config":
                 self._json(200, {"client_id": s.client_id, "prueba": s.falso,
                                  "alcances": " ".join(_alcances()), "dominios": list(s.gestor.op.dominios),
-                                 "minimo_para_empezar": s.gestor.op.minimo_para_empezar})
+                                 "minimo_para_empezar": s.gestor.op.minimo_para_empezar,
+                                 "version": s.gestor.op.version})
             elif ruta == "/api/ayudas":
                 self._json(200, s.ayudas)
             elif ruta == "/api/sesion":
                 self._json(200, s.gestor.datos_sesion(self._sesion()))
+            elif ruta == "/api/cursos":
+                de_nuevo = (parse_qs(consulta).get("de_nuevo") or ["0"])[0] == "1"
+                self._json(200, s.gestor.buscar_cursos(self._sesion(), de_nuevo=de_nuevo))
             elif ruta == "/api/prueba/token" and s.falso:
                 from .falso import token_falso
                 minutos = float((parse_qs(consulta).get("minutos") or ["60"])[0])
@@ -207,6 +215,10 @@ class Manejador(BaseHTTPRequestHandler):
             elif m := re.fullmatch(r"/api/trabajos/([A-Za-z0-9_-]{8,40})/manual", ruta):
                 nombre, contenido = s.gestor.manual(self._sesion(), m.group(1))
                 self._texto(200, contenido, "text/html; charset=utf-8",
+                            {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(nombre)}"})
+            elif m := re.fullmatch(r"/api/trabajos/([A-Za-z0-9_-]{8,40})/respaldo", ruta):
+                nombre, contenido = s.gestor.respaldo(self._sesion(), m.group(1))
+                self._texto(200, contenido, "application/zip",
                             {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(nombre)}"})
             else:
                 self._json(404, {"error": "No existe esa dirección."})
@@ -238,7 +250,16 @@ class Manejador(BaseHTTPRequestHandler):
                 self._json(200, g.comprobar(self._sesion(), m.group(1), datos.get("valores") or {}))
             elif ruta == "/api/trabajos":
                 self._json(200, g.empezar(self._sesion(), datos.get("valores") or {}, datos.get("textos")))
-            elif m := re.fullmatch(r"/api/trabajos/([A-Za-z0-9_-]{8,40})/(respuesta|retomar|detener|olvidar)", ruta):
+            elif ruta == "/api/cursos":
+                self._json(200, g.buscar_cursos(self._sesion(), proyecto=str(datos.get("proyecto") or "")))
+            elif ruta == "/api/mantener":
+                textos = datos.get("textos")
+                self._json(200, g.mantener(self._sesion(), str(datos.get("comando") or ""),
+                                           str(datos.get("curso") or ""), str(datos.get("proyecto") or ""),
+                                           _objeto(datos, "valores"), _objeto(datos, "respuestas"),
+                                           textos if isinstance(textos, dict) else None))
+            elif m := re.fullmatch(r"/api/trabajos/([A-Za-z0-9_-]{8,40})/"
+                                   r"(respuesta|retomar|detener|olvidar|borrar-respaldo)", ruta):
                 sesion, tid, que = self._sesion(), m.group(1), m.group(2)
                 if que == "respuesta":
                     self._json(200, g.responder(sesion, tid, datos.get("pregunta"), datos.get("texto")))
@@ -246,6 +267,8 @@ class Manejador(BaseHTTPRequestHandler):
                     self._json(200, g.retomar(sesion, tid, datos.get("valores") or {}, datos.get("textos")))
                 elif que == "detener":
                     self._json(200, g.detener(sesion, tid))
+                elif que == "borrar-respaldo":
+                    self._json(200, g.borrar_respaldo(sesion, tid))
                 else:
                     self._json(200, g.olvidar(sesion, tid))
             else:
@@ -263,6 +286,15 @@ class Manejador(BaseHTTPRequestHandler):
 def _alcances():
     from .google import ALCANCES
     return ALCANCES
+
+
+def _objeto(datos: dict, clave: str) -> dict:
+    valor = datos.get(clave)
+    if valor is None:
+        return {}
+    if not isinstance(valor, dict):
+        raise ErrorPedido(400, f"{clave} tiene que ser un objeto.")
+    return valor
 
 
 def _validar(datos: dict) -> dict:
@@ -313,15 +345,17 @@ def armar(falso: bool, pausa: float = 0.0, client_id: str = "", dominios: tuple[
     if falso:
         from .falso import NubeFalsa
         nube = NubeFalsa(pausa=pausa, client_id="cliente-de-prueba")
+        # Un curso ya instalado (DEMO1), para recorrer el mantenimiento sin instalar antes.
+        nube.sembrar()
         # Con la nube inventada el permiso puede durar minutos: se piden márgenes cortos.
         op = Opciones(client_id="cliente-de-prueba", falso=True, pausa=pausa, minimo_para_empezar=60,
-                      margen_gcloud=60, espera_permiso=600, dominios=dominios)
+                      margen_gcloud=60, espera_permiso=600, dominios=dominios, version="prueba")
         return Servicio(Gestor(op, nube=nube), client_id="", falso=True, nube=nube)
     if not client_id:
         raise SystemExit("Falta ENLACE_CLIENT_ID: el id del cliente OAuth de la página "
                          "(docs/instalador.md, «El enlace de instalación»).")
-    return Servicio(Gestor(Opciones(client_id=client_id, dominios=dominios)), client_id=client_id,
-                    falso=False, seguro=True)
+    op = Opciones(client_id=client_id, dominios=dominios, version=os.environ.get("ENLACE_VERSION", "").strip())
+    return Servicio(Gestor(op), client_id=client_id, falso=False, seguro=True)
 
 
 def main(argv: list[str] | None = None) -> int:

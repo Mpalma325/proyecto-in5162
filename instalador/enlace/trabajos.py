@@ -27,6 +27,16 @@ Todo vive en la memoria de una sola instancia (Cloud Run con
 --max-instances=1). Si la instancia se reinicia, las instalaciones en curso
 se pierden; volver a correrla desde la página es seguro, porque el instalador
 no duplica lo que existe.
+
+El mantenimiento usa lo mismo. `buscar_cursos` encuentra los cursos de la
+cuenta por la configuración que cada instalación deja en su proyecto
+(instalador/config_nube.py), y `mantener` corre uno de los comandos de
+mantenimiento de principal.py (estado, actualizar, acceso, credenciales,
+cuestionario, desmontar) como un Trabajo más. Esos trabajos no se retoman: se
+corren de nuevo, y sus claves se borran al terminar, bien o mal. El respaldo
+de `desmontar` (un .zip) queda en la memoria del trabajo hasta que la página
+pide borrarlo o hasta la limpieza de las 2 horas; mientras no se haya
+descargado, el servicio no acepta la confirmación de borrar.
 """
 
 from __future__ import annotations
@@ -43,8 +53,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import cloudflare as cfl
-from .. import cuestionario, remoto, validar
+from .. import config_nube, cuestionario, remoto, validar
 from ..comun import WEB, Ejecutor, Falla, limpiar_pegado, sin_repetir
+from ..desmontar import CONFIRMAR, CONFIRMAR_PROYECTO
 from ..remoto import EntornoMemoria
 from modulos.semestre.gestion import firma_por_defecto
 from . import google
@@ -69,6 +80,10 @@ class Opciones:
     olvido: float = 2 * 3600
     max_eventos: int = 8000
     comprobaciones_por_hora: int = 30
+    # El commit del enlace (ENLACE_VERSION): queda en la configuración guardada de cada curso.
+    version: str = ""
+    # Cuánto vale la lista de cursos de una cuenta antes de buscarlos de nuevo.
+    cache_cursos: float = 10 * 60
 
 
 class ErrorPedido(Exception):
@@ -115,10 +130,20 @@ class Trabajo:
     enviados: dict[str, str] = field(default_factory=dict)  # huella de lo último que mandó la página
     corridas: int = 0
     tocado: float = field(default_factory=time.time)
+    # El mantenimiento: qué comando corre, lo que deja para la página y el respaldo de desmontar.
+    comando: str = "instalar"
+    datos: dict = field(default_factory=dict)
+    respaldo: tuple[str, bytes] | None = None
+    respaldo_hecho: bool = False
+    respaldo_bajado: bool = False
 
     @property
     def activo(self) -> bool:
         return self.estado in ("corriendo", "pregunta", "permiso")
+
+    @property
+    def de_mantencion(self) -> bool:
+        return self.comando != "instalar"
 
 
 def _huellas(valores: dict) -> dict[str, str]:
@@ -163,6 +188,17 @@ REVISAR = {
 }
 OBLIGATORIAS = ("CURSO", "NOMBRE_CURSO", "CORREO_REMITENTE", "CORREO_APP_PASSWORD", "OPENAI_API_KEY",
                 "CLOUDFLARE_API_TOKEN", "ACCESO_CORREOS")
+# Los comandos de mantenimiento que corre el enlace, y los que necesitan el
+# token de Cloudflare (estado lo usa si viene; credenciales, solo para cambiarlo).
+OPERACIONES = ("estado", "actualizar", "acceso", "credenciales", "cuestionario", "desmontar")
+CON_CLOUDFLARE = ("actualizar", "acceso", "cuestionario", "desmontar")
+FIN = {"instalar": ("Instalación terminada.", "La instalación se detuvo."),
+       "estado": ("Revisión terminada.", "La revisión no pudo terminar."),
+       "actualizar": ("Actualización terminada.", "La actualización se detuvo."),
+       "acceso": ("Lista de acceso cambiada.", "El cambio de acceso se detuvo."),
+       "credenciales": ("Credencial cambiada.", "El cambio de credencial se detuvo."),
+       "cuestionario": ("Respuestas aplicadas.", "El cuestionario se detuvo."),
+       "desmontar": ("Desmontaje terminado.", "El desmontaje se detuvo.")}
 
 
 def revisar_valores(valores: dict, textos: dict | None, *, completo: bool,
@@ -235,7 +271,8 @@ class Gestor:
         self.esperar = esperar
         self.sesiones: dict[str, Sesion] = {}
         self.trabajos: dict[str, Trabajo] = {}
-        self.cursos: dict[str, str] = {}   # curso -> trabajo que lo está instalando
+        self.cursos: dict[str, str] = {}   # curso -> trabajo que lo está instalando o manteniendo
+        self.encontrados: dict[str, tuple[float, dict]] = {}  # cuenta -> (cuándo, buscar_cursos)
         self.cond = threading.Condition()
 
     # ------------------------------------------------------------ sesiones
@@ -285,7 +322,7 @@ class Gestor:
             return sesion
 
     def _de_la_cuenta(self, cuenta: str) -> list[dict]:
-        return [{"id": t.id, "curso": t.curso, "estado": t.estado}
+        return [{"id": t.id, "curso": t.curso, "estado": t.estado, "comando": t.comando}
                 for t in sorted(self.trabajos.values(), key=lambda t: -t.tocado) if t.cuenta == cuenta]
 
     def _trabajo(self, sesion: Sesion, trabajo_id: str) -> Trabajo:
@@ -293,6 +330,152 @@ class Gestor:
         if not t or t.cuenta != sesion.cuenta:
             raise ErrorPedido(404, "No encuentro esa instalación. Si pasaron más de dos horas, se borró.")
         return t
+
+    def _contar(self, sesion: Sesion) -> None:
+        """Las comprobaciones y búsquedas de una sesión: cada una corre programas o pide a la red."""
+        ahora = time.time()
+        with self.cond:
+            sesion.comprobaciones = [t for t in sesion.comprobaciones if ahora - t < 3600]
+            if len(sesion.comprobaciones) >= self.op.comprobaciones_por_hora:
+                raise ErrorPedido(429, "Demasiadas comprobaciones seguidas. Espere unos minutos.")
+            sesion.comprobaciones.append(ahora)
+
+    # ------------------------------------------------------------ los cursos de la cuenta
+
+    def buscar_cursos(self, sesion: Sesion, proyecto: str = "", de_nuevo: bool = False) -> dict:
+        """{"cursos": [...], "aviso"}: los cursos instalados en los proyectos de la
+        cuenta, con su configuración guardada (sin claves). Con `proyecto`, solo
+        ese. La lista de la cuenta se guarda unos minutos."""
+        proyecto = (proyecto or "").strip().lower()
+        if proyecto and validar.error_proyecto(proyecto):
+            raise ErrorPedido(400, validar.error_proyecto(proyecto))
+        with self.cond:
+            guardada = self.encontrados.get(sesion.cuenta)
+        if not proyecto and not de_nuevo and guardada and time.time() - guardada[0] < self.op.cache_cursos:
+            return guardada[1]
+        if sesion.vence - time.time() < 60:
+            raise ErrorPedido(409, "Venció el permiso de Google. Renuévelo y busque de nuevo.", renovar=True)
+        self._contar(sesion)
+        gc = google.SesionGcloud(sesion.token)
+        try:
+            ej = Ejecutor(correr_proceso=self.correr_proceso, abrir=self.abrir, entorno=gc.entorno(),
+                          escribir=lambda *a: None)
+            if proyecto:
+                hallados = {"cursos": config_nube.cursos_del_proyecto(ej, proyecto), "aviso": ""}
+                if not hallados["cursos"]:
+                    hallados["aviso"] = (f"No encontré la configuración de ningún curso en {proyecto}. Revise el id, "
+                                         "y que esta cuenta tenga permiso sobre ese proyecto.")
+            else:
+                hallados = config_nube.buscar(ej)
+        except Falla as e:
+            if google.parece_vencido(str(e)):
+                raise ErrorPedido(401, "Google rechazó el permiso: venció o se revocó. Entre de nuevo.")
+            raise ErrorPedido(502, str(e))
+        finally:
+            gc.cerrar()
+        salida = {"cursos": [self._para_la_pagina(c) for c in hallados["cursos"]], "aviso": hallados["aviso"]}
+        if not proyecto:
+            with self.cond:
+                self.encontrados[sesion.cuenta] = (time.time(), salida)
+        return salida
+
+    @staticmethod
+    def _para_la_pagina(c: dict) -> dict:
+        """Lo que la página muestra de un curso: nada de esto es clave."""
+        v = c["valores"]
+        prefijo = cuestionario.PREFIJO
+        return {"curso": c["curso"], "proyecto": c["proyecto"], "version": c["version"],
+                "nombre": v.get("NOMBRE_CURSO", ""), "sitio": v.get("WEB_URL", ""), "motor": v.get("MOTOR_URL", ""),
+                "correo": v.get("CORREO_REMITENTE", ""), "cuenta_cf": v.get("CLOUDFLARE_ACCOUNT_ID", ""),
+                "entran": validar.lista_correos(v.get("ACCESO_CORREOS", ""))[0],
+                "textos": {k[len(prefijo):].lower(): x for k, x in v.items() if k.startswith(prefijo)}}
+
+    def _olvidar_cursos(self, cuenta: str) -> None:
+        with self.cond:
+            self.encontrados.pop(cuenta, None)
+
+    # ------------------------------------------------------------ mantener un curso
+
+    def mantener(self, sesion: Sesion, comando: str, curso: str, proyecto: str, valores: dict | None,
+                 respuestas: dict | None, textos: dict | None = None) -> dict:
+        """Corre un comando de mantenimiento sobre un curso de la cuenta.
+
+        `valores` va al .env del trabajo (solo el token de Cloudflare);
+        `respuestas`, a las preguntas del comando por su clave (la lista de
+        correos, la credencial y su valor nuevo); `textos`, al cuestionario.
+        Las confirmaciones de desmontar nunca vienen de antemano."""
+        if comando not in OPERACIONES:
+            raise ErrorPedido(404, "No conozco esa operación.")
+        curso = str(curso or "").strip().upper()
+        proyecto = str(proyecto or "").strip().lower()
+        if validar.error_codigo(curso) or validar.error_proyecto(proyecto):
+            raise ErrorPedido(400, "Falta el curso o su proyecto. Vuelva a la lista de sus cursos.")
+        env_valores, errores, _ = revisar_valores(
+            {k: v for k, v in (valores or {}).items() if k == "CLOUDFLARE_API_TOKEN"}, None, completo=False)
+        sabidas, errores_r = self._respuestas(comando, respuestas or {}, textos)
+        errores.update(errores_r)
+        token_en = "respuestas" if sabidas.get("credencial") == "3" else "valores"
+        if comando in CON_CLOUDFLARE and token_en == "valores" and not env_valores.get("CLOUDFLARE_API_TOKEN"):
+            errores.setdefault("CLOUDFLARE_API_TOKEN", "Pegue un token de Cloudflare de la cuenta del curso.")
+        if errores:
+            raise ErrorPedido(400, "Hay datos que corregir.", errores=errores)
+        t = Trabajo(id=secrets.token_urlsafe(12), cuenta=sesion.cuenta, curso=curso,
+                    env=EntornoMemoria({"CURSO": curso, "GCP_PROYECTO": proyecto}), comando=comando)
+        t.enviados = _huellas(env_valores)
+        with self.cond:
+            self._puede_correr(sesion, t)
+            self.trabajos[t.id] = t
+            self._lanzar(sesion, t, env_valores, sabidas)
+        return {"trabajo": t.id}
+
+    @staticmethod
+    def _respuestas(comando: str, respuestas: dict, textos: dict | None) -> tuple[dict, dict]:
+        """(respuestas por clave para PreguntadorRemoto, errores por clave)."""
+        sabidas, errores = {}, {}
+        permitidas = {"acceso": ("ACCESO_CORREOS",),
+                      "credenciales": ("credencial", "CORREO_REMITENTE", "CORREO_APP_PASSWORD", "OPENAI_API_KEY",
+                                       "CLOUDFLARE_API_TOKEN")}.get(comando, ())
+        for clave, valor in respuestas.items():
+            if clave in (CONFIRMAR, CONFIRMAR_PROYECTO) or clave not in permitidas:
+                errores[clave] = "No se esperaba este dato."
+                continue
+            valor = str(valor or "")
+            if clave == "credencial":
+                if valor not in ("1", "2", "3"):
+                    errores[clave] = "Elija qué credencial cambiar."
+                else:
+                    sabidas[clave] = valor
+                continue
+            valor = NORMALIZAR[clave](valor)
+            if not valor:
+                continue
+            error = REVISAR[clave](valor)
+            if error:
+                errores[clave] = error
+            else:
+                sabidas[clave] = valor
+        if comando == "credenciales":
+            que = sabidas.get("credencial")
+            necesarias = {"1": ("CORREO_REMITENTE", "CORREO_APP_PASSWORD"), "2": ("OPENAI_API_KEY",),
+                          "3": ("CLOUDFLARE_API_TOKEN",)}.get(que, ())
+            if not que and "credencial" not in errores:
+                errores["credencial"] = "Elija qué credencial cambiar."
+            for clave in necesarias:
+                if clave not in sabidas and clave not in errores:
+                    errores[clave] = "Falta este dato."
+            # Solo lo de la credencial elegida: lo demás se lee de Secret Manager.
+            sabidas = {k: v for k, v in sabidas.items() if k == "credencial" or k in necesarias}
+        if comando == "acceso" and "ACCESO_CORREOS" not in sabidas and "ACCESO_CORREOS" not in errores:
+            errores["ACCESO_CORREOS"] = "Escriba la lista completa de quienes deben entrar."
+        if comando == "cuestionario":
+            _, filas = cuestionario.revisar_textos(textos if isinstance(textos, dict) else {})
+            for fila in filas:
+                if fila["error"]:
+                    errores[cuestionario.PREFIJO + fila["clave"].upper()] = fila["error"]
+                else:
+                    # La pregunta del instalador valida de nuevo el mismo texto: «» es el valor por defecto.
+                    sabidas[fila["clave"]] = fila["texto_recibido"]
+        return sabidas, errores
 
     # ------------------------------------------------------------ comprobar antes de instalar
 
@@ -360,6 +543,8 @@ class Gestor:
 
     def retomar(self, sesion: Sesion, trabajo_id: str, valores: dict, textos: dict | None) -> dict:
         t = self._trabajo(sesion, trabajo_id)
+        if t.de_mantencion:
+            raise ErrorPedido(409, "Esta operación no se retoma: córrala de nuevo desde la página del curso.")
         if t.activo:
             raise ErrorPedido(409, "La instalación sigue corriendo.")
         if t.estado == "listo":
@@ -388,9 +573,10 @@ class Gestor:
                               renovar=True)
         otro = self.cursos.get(t.curso)
         if otro and otro != t.id and self.trabajos.get(otro) and self.trabajos[otro].activo:
-            raise ErrorPedido(409, f"Ya hay una instalación de {t.curso} corriendo.")
+            raise ErrorPedido(409, f"Ya hay una instalación u operación de {t.curso} corriendo. Espere a que "
+                                   "termine.")
         if any(x.activo and x.cuenta == sesion.cuenta and x.id != t.id for x in self.trabajos.values()):
-            raise ErrorPedido(409, "Ya tiene una instalación corriendo. Espere a que termine.")
+            raise ErrorPedido(409, "Ya tiene una instalación u operación corriendo. Espere a que termine.")
         if sum(x.activo for x in self.trabajos.values()) >= self.op.simultaneas:
             raise ErrorPedido(503, "Hay varias instalaciones corriendo ahora. Pruebe de nuevo en unos minutos.")
 
@@ -404,7 +590,7 @@ class Gestor:
         if t.corridas > 1:
             self._evento(t, "estado", "Retomando la instalación: lo que ya existe no se vuelve a crear.")
         hilo = threading.Thread(target=self._correr, args=(t, valores, respuestas), daemon=True,
-                                name=f"instalacion-{t.curso}")
+                                name=f"{t.comando}-{t.curso}")
         hilo.start()
 
     # ------------------------------------------------------------ el hilo de la instalación
@@ -418,10 +604,11 @@ class Gestor:
                             entorno=t.gcloud.entorno(), antes=lambda cmd: self._antes(t, cmd),
                             despues=lambda cmd, r: self._despues(t, cmd, r))
             codigo, _ = remoto.correr(
-                "instalar", valores, lambda tipo, texto: self._evento(t, tipo, texto),
+                t.comando, valores, lambda tipo, texto: self._evento(t, tipo, texto),
                 consultar=lambda p: self._consultar(t, p), respuestas=respuestas, ej=t.ej,
                 cuenta_google=t.cuenta, entregar=lambda nombre, contenido: self._entregar(t, nombre, contenido),
-                smtp=self.smtp, imap=self.imap, esperar=self.esperar, env=t.env)
+                smtp=self.smtp, imap=self.imap, esperar=self.esperar, env=t.env, version=self.op.version,
+                datos=t.datos)
         except Falla as e:
             self._evento(t, "linea", f"\n✗ {e}")
             codigo = 1
@@ -435,20 +622,30 @@ class Gestor:
             t.ej = None
             self._limpiar_config(config)
         with self.cond:
-            if codigo == 0:
+            # `estado` sale con 1 si falta algo: la revisión igual terminó si dejó sus filas.
+            if codigo == 0 or (t.comando == "estado" and t.datos.get("estado")):
                 t.estado = "listo"
                 t.resumen = self._resumen(t)
                 t.env.olvidar_claves()
             else:
                 t.estado = t.motivo or "error"
+                if t.de_mantencion:
+                    # No se retoma: las claves no hacen falta después.
+                    t.env.olvidar_claves()
+                    t.resumen = self._resumen(t)
             t.pregunta = None
             t.tocado = time.time()
             if self.cursos.get(t.curso) == t.id:
                 del self.cursos[t.curso]
-            self._evento(t, "estado", {"listo": "Instalación terminada.",
+            bien, mal = FIN.get(t.comando, FIN["instalar"])
+            self._evento(t, "estado", {"listo": bien,
                                        "permiso_vencido": "Se detuvo: venció el permiso de Google.",
-                                       "detenido": "Instalación detenida."}.get(t.estado, "La instalación se detuvo."))
+                                       "detenido": "Instalación detenida." if t.comando == "instalar"
+                                       else "Operación detenida."}.get(t.estado, mal))
             self.cond.notify_all()
+        if t.de_mantencion and t.comando != "estado":
+            # La configuración guardada pudo cambiar, o el curso ya no existe.
+            self._olvidar_cursos(t.cuenta)
 
     def _preparar_config(self, t: Trabajo, config: Path) -> None:
         """web/wrangler.<curso>.toml sale del .env en memoria. Uno que quedó de
@@ -527,7 +724,12 @@ class Gestor:
                 self._evento(t, "respuesta", respuesta or "(en blanco)")
             return respuesta
 
-    def _entregar(self, t: Trabajo, nombre: str, contenido: str) -> None:
+    def _entregar(self, t: Trabajo, nombre: str, contenido) -> None:
+        if nombre.endswith(".zip"):
+            # El respaldo de desmontar: desde ahora, la confirmación espera la descarga.
+            with self.cond:
+                t.respaldo, t.respaldo_hecho, t.respaldo_bajado = (nombre, bytes(contenido)), True, False
+            return
         t.manual = (nombre, contenido)
 
     def _evento(self, t: Trabajo, tipo: str, texto: str) -> None:
@@ -547,6 +749,11 @@ class Gestor:
 
     def _resumen(self, t: Trabajo) -> dict:
         env = t.env
+        if t.de_mantencion:
+            return {"comando": t.comando, "filas": t.datos.get("estado"), "sitio": env.get("WEB_URL"),
+                    "entran": validar.lista_correos(env.get("ACCESO_CORREOS"))[0],
+                    "desmontado": bool(t.datos.get("desmontado")),
+                    "manual": t.manual[0] if t.manual else None}
         perfil = cuestionario.Perfil.desde_env(env)
         pasos = perfil.guia() if perfil else []
         if not env.get("GCP_PRESUPUESTO"):
@@ -563,6 +770,10 @@ class Gestor:
         with self.cond:
             if not t.pregunta or str(t.pregunta["id"]) != str(pregunta_id):
                 raise ErrorPedido(409, "Esa pregunta ya no está esperando respuesta.")
+            if t.pregunta.get("clave") in (CONFIRMAR, CONFIRMAR_PROYECTO) and t.respaldo_hecho \
+                    and not t.respaldo_bajado:
+                raise ErrorPedido(409, "Descargue primero el respaldo: después de borrar es la única copia de "
+                                       "los datos del curso.", respaldo=True)
             if isinstance(texto, list):
                 texto = ",".join(map(str, texto))
             texto = str(texto or "")
@@ -589,6 +800,7 @@ class Gestor:
             raise ErrorPedido(409, "La instalación sigue corriendo: deténgala antes.")
         with self.cond:
             t.env.olvidar_claves()
+            t.respaldo = None
             self.trabajos.pop(t.id, None)
         return {"ok": True}
 
@@ -597,15 +809,33 @@ class Gestor:
         with self.cond:
             eventos = [e for e in t.eventos if e["n"] > desde][:800]
             return {"estado": t.estado, "curso": t.curso, "eventos": eventos, "n": t.n,
-                    "pregunta": t.pregunta, "resumen": t.resumen,
+                    "pregunta": t.pregunta, "resumen": t.resumen, "comando": t.comando,
                     "quedan": int(sesion.vence - time.time()), "corridas": t.corridas,
-                    "faltan": [k for k in OBLIGATORIAS if not t.env.get(k)] if not t.activo else []}
+                    "respaldo": t.respaldo[0] if t.respaldo else None, "respaldo_bajado": t.respaldo_bajado,
+                    "faltan": [k for k in OBLIGATORIAS if not t.env.get(k)]
+                    if not t.activo and not t.de_mantencion else []}
 
     def manual(self, sesion: Sesion, trabajo_id: str) -> tuple[str, str]:
         t = self._trabajo(sesion, trabajo_id)
         if not t.manual:
             raise ErrorPedido(404, "El manual todavía no está.")
         return t.manual
+
+    def respaldo(self, sesion: Sesion, trabajo_id: str) -> tuple[str, bytes]:
+        """El .zip de desmontar. Bajarlo es lo que habilita la confirmación."""
+        t = self._trabajo(sesion, trabajo_id)
+        with self.cond:
+            if not t.respaldo:
+                raise ErrorPedido(404, "Este trabajo no tiene un respaldo, o ya se borró.")
+            t.respaldo_bajado = True
+            t.tocado = time.time()
+            return t.respaldo
+
+    def borrar_respaldo(self, sesion: Sesion, trabajo_id: str) -> dict:
+        t = self._trabajo(sesion, trabajo_id)
+        with self.cond:
+            t.respaldo = None
+        return {"ok": True}
 
     # ------------------------------------------------------------ limpieza
 
@@ -620,4 +850,8 @@ class Gestor:
                 if not t.activo and ahora - t.tocado > self.op.olvido:
                     t.env.olvidar_claves()
                     t.token = ""
+                    t.respaldo = None
                     del self.trabajos[tid]
+            for cuenta, (cuando, _) in list(self.encontrados.items()):
+                if ahora - cuando > self.op.cache_cursos:
+                    del self.encontrados[cuenta]

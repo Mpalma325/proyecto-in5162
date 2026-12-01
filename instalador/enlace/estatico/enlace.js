@@ -1,7 +1,8 @@
-// El enlace de instalación: el formulario, el permiso de Google y el avance.
-// Habla solo con el servicio que lo sirve (instalador/enlace/servicio.py) y,
-// para el permiso, con Google Identity Services. Las claves quedan en la
-// memoria de esta página hasta que se mandan; nunca en localStorage.
+// El enlace de instalación: el formulario, el permiso de Google, el avance y
+// el mantenimiento de los cursos ya instalados. Habla solo con el servicio que
+// lo sirve (instalador/enlace/servicio.py) y, para el permiso, con Google
+// Identity Services. Las claves quedan en la memoria de esta página hasta que
+// se mandan; nunca en localStorage.
 
 "use strict";
 
@@ -10,7 +11,19 @@ const PASOS = [
   ["cuestionario", "Qué quiere hacer"], ["correo", "Correo del curso"], ["openai", "OpenAI"],
   ["cloudflare", "Cloudflare"], ["proyecto", "Google Cloud"], ["equipo", "Quién entra"],
   ["revisar", "Revisar e instalar"], ["avance", "Instalación"], ["final", "Listo"],
+  ["mantener", "Mantener un curso"],
 ];
+// Las operaciones de mantenimiento: su título en el avance y las que necesitan el token de Cloudflare.
+const OPERACIONES = {
+  estado: "Revisando el estado", actualizar: "Actualizando", acceso: "Cambiando quién entra",
+  credenciales: "Cambiando una clave", cuestionario: "Aplicando el cuestionario", desmontar: "Desmontando",
+};
+const CON_CLOUDFLARE = ["actualizar", "acceso", "cuestionario", "desmontar"];
+const TERMINADA = {
+  estado: "Revisión terminada.", actualizar: "El sitio y el motor quedaron con la versión de este enlace.",
+  acceso: "La lista nueva ya rige.", credenciales: "Listo.", cuestionario: "Las respuestas nuevas quedaron aplicadas.",
+  desmontar: "El curso quedó desmontado.",
+};
 const FORMULARIO = ["curso", "cuestionario", "correo", "openai", "cloudflare", "proyecto", "equipo", "revisar"];
 const CAMPOS = {
   curso: ["CURSO", "NOMBRE_CURSO", "FIRMA"], correo: ["CORREO_REMITENTE", "CORREO_APP_PASSWORD"],
@@ -38,18 +51,22 @@ const ETAPAS = [
     "Permisos", "Artifact Registry", "Construyendo y desplegando"]],
   ["Quién entra al sitio (Cloudflare Access)", ["Cloudflare Access"]],
   ["Publicar el sitio", ["Publicando el sitio"]],
-  ["Plantilla de semestre", ["Plantilla de semestre"]],
+  ["Plantilla de semestre", ["Plantilla de semestre", "Guardando la configuración"]],
   ["Listo", ["Listo"]],
 ];
 const ACTIVOS = ["corriendo", "pregunta", "permiso"];
 
 const E = {
-  config: { client_id: "", prueba: false, alcances: "", minimo_para_empezar: 1200 },
+  config: { client_id: "", prueba: false, alcances: "", minimo_para_empezar: 1200, version: "" },
   ayudas: {}, sesion: "", cuenta: "", vence: 0,
   valores: {}, textos: {}, filas: [], tocadas: new Set(), mostrarErrores: false,
   paso: "inicio", alcanzado: 0,
   trabajo: "", desde: 0, estado: "", titulos: [], preguntaMostrada: 0, sondeo: null, resumen: null,
   clienteGoogle: null, renovando: false,
+  // El mantenimiento: los cursos de la cuenta, el elegido y la operación que corre.
+  cursos: null, curso: null,
+  op: { trabajo: "", comando: "", desde: 0, estado: "", preguntaMostrada: 0, sondeo: null, respaldo: null,
+    bajado: false, textos: {}, filas: [] },
 };
 
 const $ = (s, raiz = document) => raiz.querySelector(s);
@@ -77,7 +94,8 @@ function escribir(almacen, clave, valor) {
 }
 // La sesión y la instalación, para volver si se recarga la página. Nunca claves.
 function guardarSesion() {
-  escribir(localStorage, "enlace-instalacion", E.sesion ? { sesion: E.sesion, cuenta: E.cuenta, trabajo: E.trabajo } : null);
+  const mant = E.curso ? { curso: E.curso.curso, proyecto: E.curso.proyecto, trabajo: E.op.trabajo } : null;
+  escribir(localStorage, "enlace-instalacion", E.sesion ? { sesion: E.sesion, cuenta: E.cuenta, trabajo: E.trabajo, mant } : null);
 }
 // Lo escrito que no es clave, para no perderlo al recargar (solo en esta pestaña).
 function guardarFormulario() {
@@ -122,6 +140,7 @@ function dibujarPasos() {
     let habilitado = i <= E.alcanzado || paso === "inicio";
     if (paso === "avance") habilitado = hayTrabajo;
     if (paso === "final") habilitado = Boolean(E.resumen);
+    if (paso === "mantener") habilitado = Boolean(E.curso && E.sesion);
     if (FORMULARIO.includes(paso) && !E.sesion) habilitado = false;
     const b = crear("button", { type: "button", texto: titulo, disabled: !habilitado,
       clase: (paso === E.paso ? "actual " : "") + (i < E.alcanzado && FORMULARIO.includes(paso) ? "hecho" : ""),
@@ -133,7 +152,8 @@ function dibujarPasos() {
 
 function ir(paso) {
   E.paso = paso;
-  E.alcanzado = Math.max(E.alcanzado, indicePaso(paso));
+  // Mantener un curso no es un paso de la instalación: no abre los que vienen antes.
+  if (paso !== "mantener") E.alcanzado = Math.max(E.alcanzado, indicePaso(paso));
   for (const s of $$("section[data-paso]")) s.hidden = s.dataset.paso !== paso;
   dibujarPasos();
   dibujarAyuda(paso);
@@ -161,7 +181,8 @@ function preparar(paso) {
   if (paso === "cuestionario" && !E.filas.length) actualizarCuestionario();
   if (["correo", "openai", "cloudflare", "proyecto"].includes(paso)) derivados();
   if (paso === "revisar") dibujarRevision();
-  if (paso === "google") mostrarCuenta();
+  if (paso === "google") { mostrarCuenta(); if (E.sesion) buscarCursos(); }
+  if (paso === "mantener") dibujarMantener();
 }
 
 // ---------------------------------------------------------------- campos
@@ -437,14 +458,13 @@ function conEnlaces(texto) {
   return fragmento;
 }
 
-function agregarEventos(eventos) {
-  const registro = $("#registro");
+function agregarEventos(eventos, registro = $("#registro"), titulos = E.titulos) {
   const alFinal = registro.scrollHeight - registro.scrollTop - registro.clientHeight < 40;
   for (const ev of eventos) {
     const prefijo = ev.tipo === "pregunta" ? "? " : ev.tipo === "respuesta" ? "→ " : "";
     for (const linea of String(ev.texto).split("\n")) {
       const s = linea.trim();
-      if (ev.tipo === "linea" && s.startsWith("=== ")) E.titulos.push(s.slice(4));
+      if (ev.tipo === "linea" && s.startsWith("=== ")) titulos.push(s.slice(4));
       registro.append(crear("div", { clase: claseLinea(linea, ev.tipo) }, conEnlaces(prefijo + linea || " ")));
     }
   }
@@ -522,30 +542,37 @@ async function sondear() {
   E.sondeo = setTimeout(sondear, espera);
 }
 
-function lineasRecientes(n) {
+function lineasRecientes(n, registro = $("#registro")) {
   // Lo último que escribió el instalador, sin la salida de los programas ni las preguntas ya hechas.
-  return $$("#registro > div").filter((d) => !["programa", "pregunta-l", "aviso"].some((c) => d.classList.contains(c)))
+  return $$(":scope > div", registro).filter((d) => !["programa", "pregunta-l", "aviso"].some((c) => d.classList.contains(c)))
     .slice(-n).map((d) => d.textContent).join("\n").trim();
 }
 
-function dibujarPregunta(p) {
-  E.preguntaMostrada = p.id;
-  const caja = $("#pregunta");
+// Dónde va la pregunta de la instalación; la de una operación de mantenimiento va en su panel.
+const EN_INSTALACION = {
+  caja: () => $("#pregunta"), registro: () => $("#registro"), trabajo: () => E.trabajo,
+  marcar: (id) => { E.preguntaMostrada = id; }, despues: () => sondear(),
+};
+
+function dibujarPregunta(p, d = EN_INSTALACION) {
+  d.marcar(p.id);
+  const caja = d.caja();
   caja.textContent = "";
-  const contexto = lineasRecientes(8);
+  const contexto = lineasRecientes(8, d.registro());
   if (contexto) caja.append(crear("p", { clase: "contexto" }, conEnlaces(contexto)));
   if (p.error && !contexto.includes(p.error)) caja.append(crear("p", { clase: "error" }, conEnlaces(p.error)));
+  if (d.antes) d.antes(p, caja);
   let leer = () => "";
   const acciones = crear("div", { clase: "acciones" });
   const enviar = async (texto) => {
     for (const b of $$("button", caja)) b.disabled = true;
     try {
-      await api("POST", `/api/trabajos/${E.trabajo}/respuesta`, { pregunta: p.id, texto });
+      await api("POST", `/api/trabajos/${d.trabajo()}/respuesta`, { pregunta: p.id, texto });
       caja.hidden = true;
-      sondear();
+      d.despues();
     } catch (e) {
       caja.append(crear("p", { clase: "error", texto: e.message }));
-      for (const b of $$("button", caja)) b.disabled = false;
+      for (const b of $$("button", caja)) b.disabled = Boolean(d.bloquear && d.bloquear(p));
     }
   };
   if (p.tipo === "cuestionario") {
@@ -585,8 +612,9 @@ function dibujarPregunta(p) {
     acciones.append(b);
   }
   caja.append(acciones);
+  if (d.bloquear && d.bloquear(p)) for (const b of $$("button", acciones)) b.disabled = true;
   caja.hidden = false;
-  const primero = $("input, button", caja);
+  const primero = $("input, button:not(:disabled)", caja);
   if (primero) primero.focus();
 }
 
@@ -636,6 +664,341 @@ async function bajarManual() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   } catch (e) { alert(e.message); }
+}
+
+async function bajarArchivo(ruta, nombre) {
+  const r = await fetch(ruta, { headers: { "X-Sesion": E.sesion }, cache: "no-store" });
+  if (!r.ok) {
+    let mensaje = "No pude bajar el archivo.";
+    try { mensaje = (await r.json()).error || mensaje; } catch { /* sin cuerpo */ }
+    throw new Error(mensaje);
+  }
+  const url = URL.createObjectURL(await r.blob());
+  const a = crear("a", { href: url, download: nombre });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+// ---------------------------------------------------------------- los cursos de la cuenta
+
+async function buscarCursos({ deNuevo = false, proyecto = "" } = {}) {
+  const estado = $("#cursos-estado");
+  $("#google-cursos").hidden = false;
+  estado.className = "explica";
+  estado.textContent = proyecto ? `Buscando en ${proyecto}…` : "Buscando sus cursos en sus proyectos de Google Cloud…";
+  for (const b of [$("#buscar-en-proyecto"), $("#buscar-de-nuevo")]) b.disabled = true;
+  try {
+    const r = proyecto ? await api("POST", "/api/cursos", { proyecto })
+      : await api("GET", `/api/cursos${deNuevo ? "?de_nuevo=1" : ""}`);
+    if (proyecto) {
+      // Los de ese proyecto se suman a los que ya se habían encontrado.
+      const otros = (E.cursos || []).filter((c) => !r.cursos.some((x) => x.curso === c.curso && x.proyecto === c.proyecto));
+      E.cursos = [...otros, ...r.cursos];
+    } else {
+      E.cursos = r.cursos;
+    }
+    dibujarCursos(r.aviso);
+  } catch (e) {
+    estado.className = "explica error";
+    estado.textContent = e.message;
+  } finally {
+    for (const b of [$("#buscar-en-proyecto"), $("#buscar-de-nuevo")]) b.disabled = false;
+  }
+}
+
+function dibujarCursos(aviso = "") {
+  const lista = $("#cursos-lista");
+  lista.textContent = "";
+  const cursos = E.cursos || [];
+  for (const c of cursos) {
+    const b = crear("button", { type: "button", texto: "Mantener" });
+    b.addEventListener("click", () => abrirCurso(c));
+    lista.append(crear("li", {},
+      crear("div", {}, crear("strong", { texto: c.curso }), c.nombre ? ` ${c.nombre}` : "",
+        crear("small", { texto: [c.sitio, `proyecto ${c.proyecto}`].filter(Boolean).join(" · ") })), b));
+  }
+  $("#cursos-estado").className = "explica";
+  $("#cursos-estado").textContent = (cursos.length
+    ? (cursos.length === 1 ? "Encontré un curso instalado." : `Encontré ${cursos.length} cursos instalados.`)
+    : "No encontré cursos instalados en los proyectos de esta cuenta.") + (aviso ? ` ${aviso}` : "");
+}
+
+function abrirCurso(c) {
+  if (!E.curso || E.curso.curso !== c.curso || E.curso.proyecto !== c.proyecto) {
+    clearTimeout(E.op.sondeo);
+    E.op = { trabajo: "", comando: "", desde: 0, estado: "", preguntaMostrada: 0, sondeo: null, respaldo: null,
+      bajado: false, textos: { ...c.textos }, filas: [] };
+    $("#op-avance").hidden = true;
+    $("#op-registro").textContent = "";
+    $("#MANT_CORREOS").value = c.entran.join(", ");
+    $("#MANT_CORREO").value = c.correo || "";
+    for (const id of ["MANT_CLAVE_CORREO", "MANT_OPENAI"]) $(`#${id}`).value = "";
+    for (const r of $$('input[name="credencial"]')) r.checked = false;
+    for (const caja of $$("[data-cred]")) caja.hidden = true;
+  }
+  E.curso = c;
+  guardarSesion();
+  ir("mantener");
+}
+
+function dibujarMantener() {
+  const c = E.curso;
+  if (!c) { ir("google"); return; }
+  $("#mantener-titulo").textContent = `Mantener ${c.curso}`;
+  const dl = $("#mantener-datos");
+  dl.textContent = "";
+  const sitio = c.sitio ? crear("a", { href: c.sitio, target: "_blank", rel: "noopener", texto: c.sitio }) : "";
+  for (const [nombre, valor] of [["Nombre", c.nombre], ["Sitio", sitio], ["Proyecto de Google Cloud", c.proyecto],
+    ["Correo del curso", c.correo], ["Entran", c.entran.join(", ")], ["Instalado o actualizado con", c.version || "(no se sabe)"]]) {
+    if (valor) dl.append(crear("dt", { texto: nombre }), crear("dd", {}, valor));
+  }
+  const version = $("#mantener-version");
+  const del_enlace = E.config.version;
+  version.hidden = !(del_enlace && c.version && del_enlace !== c.version);
+  version.textContent = `Este enlace tiene la versión ${del_enlace}; el curso quedó con la ${c.version}. «Actualizar» lo deja con la del enlace.`;
+  api("POST", "/api/validar", { valores: { CURSO: c.curso } })
+    .then((r) => { $("#mantener-enlace-token").href = r.enlace_token; }).catch(() => {});
+  dibujarCuestionarioMant();
+  for (const caja of $$(".op-ayuda")) {
+    const op = caja.closest("[data-op]").dataset.op;
+    caja.textContent = "";
+    for (const s of E.ayudas[`op_${op}`] || []) {
+      const cuerpo = crear("div");
+      cuerpo.innerHTML = s.html;  // viene de docs/guia_instalacion, convertida y escapada en el servicio
+      cuerpo.append(crear("p", {}, crear("a", { href: `/guia#${s.ancla}`, target: "_blank", texto: "Ver en la guía completa" })));
+      caja.append(crear("details", { clase: "ayuda-op" }, crear("summary", { texto: `Ayuda: ${s.titulo}` }), cuerpo));
+    }
+  }
+}
+
+async function dibujarCuestionarioMant() {
+  try {
+    const r = await api("POST", "/api/cuestionario", { textos: E.op.textos });
+    E.op.filas = r.filas;
+  } catch (e) {
+    $("#error-cuestionario-mant").textContent = e.message;
+    return;
+  }
+  const caja = $("#mant-cuestionario");
+  caja.textContent = "";
+  for (const f of E.op.filas) {
+    caja.append(controlFicha(f, E.op.textos[f.clave], (valor) => {
+      E.op.textos[f.clave] = valor;
+      dibujarCuestionarioMant();
+    }, f.error && E.op.textos[f.clave] !== undefined ? f.error : "", "mant"));
+  }
+}
+
+function pedidoDe(op) {
+  const token = $("#MANT_CF").value.trim();
+  const cuerpo = { comando: op, curso: E.curso.curso, proyecto: E.curso.proyecto, valores: {}, respuestas: {} };
+  const errores = {};
+  if (op === "credenciales") {
+    const elegida = ($('input[name="credencial"]:checked') || {}).value;
+    if (!elegida) errores.credencial = "Elija qué clave cambiar.";
+    cuerpo.respuestas.credencial = elegida || "";
+    if (elegida === "1") {
+      cuerpo.respuestas.CORREO_REMITENTE = $("#MANT_CORREO").value.trim();
+      cuerpo.respuestas.CORREO_APP_PASSWORD = $("#MANT_CLAVE_CORREO").value;
+    } else if (elegida === "2") {
+      cuerpo.respuestas.OPENAI_API_KEY = $("#MANT_OPENAI").value;
+    } else if (elegida === "3") {
+      if (!token) errores.MANT_CF = "Pegue el token nuevo en este campo.";
+      cuerpo.respuestas.CLOUDFLARE_API_TOKEN = token;
+    }
+  } else if (token) {
+    cuerpo.valores.CLOUDFLARE_API_TOKEN = token;
+  } else if (CON_CLOUDFLARE.includes(op)) {
+    errores.MANT_CF = "Esta operación necesita el token de Cloudflare de la cuenta del curso.";
+  }
+  if (op === "acceso") cuerpo.respuestas.ACCESO_CORREOS = $("#MANT_CORREOS").value;
+  if (op === "cuestionario") cuerpo.textos = E.op.textos;
+  return { cuerpo, errores };
+}
+
+// Los errores del servicio, por clave, en el campo de la página que la escribe.
+const CAMPO_DE = {
+  CLOUDFLARE_API_TOKEN: "MANT_CF", ACCESO_CORREOS: "MANT_CORREOS", CORREO_REMITENTE: "MANT_CORREO",
+  CORREO_APP_PASSWORD: "MANT_CLAVE_CORREO", OPENAI_API_KEY: "MANT_OPENAI", credencial: "credencial",
+};
+
+function mostrarErroresMant(errores) {
+  for (const p of $$('[id^="error-MANT_"], #error-credencial, #error-cuestionario-mant')) p.textContent = "";
+  for (const [clave, mensaje] of Object.entries(errores)) {
+    const p = clave.startsWith("CUESTIONARIO_") ? $("#error-cuestionario-mant")
+      : document.getElementById(`error-${CAMPO_DE[clave] || clave}`);
+    if (p) p.textContent = p.textContent ? `${p.textContent} ${mensaje}` : mensaje;
+    else $("#mantener-error").textContent = mensaje;
+  }
+}
+
+async function correrOperacion(op) {
+  $("#mantener-error").textContent = "";
+  if (E.op.trabajo && ACTIVOS.includes(E.op.estado)) {
+    $("#mantener-error").textContent = "Hay una operación corriendo. Espere a que termine o deténgala.";
+    return;
+  }
+  if ((E.vence - Date.now()) / 1000 < E.config.minimo_para_empezar) {
+    $("#mantener-error").textContent = "Al permiso de Google le queda poco: renuévelo antes (botón de arriba).";
+    return;
+  }
+  const { cuerpo, errores } = pedidoDe(op);
+  mostrarErroresMant(errores);
+  if (Object.keys(errores).length) return;
+  if (op === "desmontar" && !confirm(`¿Preparar el desmontaje de ${E.curso.curso}? Todavía no se borra nada: primero se arma el respaldo y después se pide escribir el código del curso.`)) return;
+  const boton = $(`[data-correr="${op}"]`);
+  boton.disabled = true;
+  try {
+    const r = await api("POST", "/api/mantener", cuerpo);
+    clearTimeout(E.op.sondeo);
+    Object.assign(E.op, { trabajo: r.trabajo, comando: op, desde: 0, estado: "corriendo", preguntaMostrada: 0,
+      respaldo: null, bajado: false });
+    // Lo que no hace falta guardar en la página, se borra apenas se manda.
+    for (const id of ["MANT_CLAVE_CORREO", "MANT_OPENAI"]) $(`#${id}`).value = "";
+    $("#op-registro").textContent = "";
+    $("#op-resultado").textContent = "";
+    $("#op-avance").hidden = false;
+    guardarSesion();
+    sondearOp();
+    $("#op-avance").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) {
+    if (e.datos && e.datos.errores) mostrarErroresMant(e.datos.errores);
+    $("#mantener-error").textContent = e.message;
+  } finally {
+    boton.disabled = false;
+  }
+}
+
+const EN_OPERACION = {
+  caja: () => $("#op-pregunta"), registro: () => $("#op-registro"), trabajo: () => E.op.trabajo,
+  marcar: (id) => { E.op.preguntaMostrada = id; }, despues: () => sondearOp(),
+  // Confirmar el desmontaje espera la descarga del respaldo (el servicio también lo exige).
+  bloquear: (p) => ["CONFIRMAR", "CONFIRMAR_PROYECTO"].includes(p.clave) && Boolean(E.op.respaldo) && !E.op.bajado,
+  antes: (p, caja) => {
+    if (["CONFIRMAR", "CONFIRMAR_PROYECTO"].includes(p.clave) && E.op.respaldo && !E.op.bajado) {
+      caja.append(crear("p", { clase: "error", texto: "Descargue primero el respaldo (botón de arriba). Después se habilita «Seguir»." }));
+    }
+  },
+};
+
+async function sondearOp() {
+  clearTimeout(E.op.sondeo);
+  if (!E.op.trabajo) return;
+  let espera = 1000;
+  try {
+    const a = await api("GET", `/api/trabajos/${E.op.trabajo}?desde=${E.op.desde}`);
+    agregarEventos(a.eventos, $("#op-registro"), []);
+    E.op.desde = a.n;
+    E.vence = Date.now() + a.quedan * 1000;
+    mostrarPermiso();
+    mostrarOp(a);
+    if (!ACTIVOS.includes(a.estado)) return;
+    if (a.eventos.length >= 800) espera = 50;
+  } catch (e) {
+    if (e.estado === 401 || e.estado === 404) {
+      $("#op-estado").textContent = e.message;
+      E.op.trabajo = "";
+      guardarSesion();
+      return;
+    }
+    espera = 4000;
+    $("#op-estado").textContent = `${e.message} Reintentando…`;
+  }
+  E.op.sondeo = setTimeout(sondearOp, espera);
+}
+
+function mostrarOp(a) {
+  const antes = E.op.estado;
+  E.op.estado = a.estado;
+  E.op.comando = a.comando || E.op.comando;
+  const op = E.op.comando;
+  $("#op-avance").hidden = false;
+  $("#op-titulo").textContent = `${OPERACIONES[op] || "Operación"}: ${a.curso}`;
+  const textos = {
+    corriendo: "Sigue sola. Puede dejar esta página abierta.", pregunta: "Espera su respuesta.",
+    permiso: "Espera que renueve el permiso de Google (botón de arriba).",
+    error: "Se detuvo. El motivo está en la última línea con ✗ del detalle. Corrija lo que dice y córrala de nuevo: lo que ya está hecho no se repite.",
+    permiso_vencido: "Venció el permiso de Google. Renuévelo y corra la operación de nuevo.",
+    detenido: "La detuvo. Lo que alcanzó a hacer quedó hecho.",
+    listo: TERMINADA[op] || "Terminada.",
+  };
+  $("#op-estado").textContent = textos[a.estado] || "";
+  $("#op-detener").hidden = !ACTIVOS.includes(a.estado);
+  E.op.respaldo = a.respaldo;
+  E.op.bajado = Boolean(a.respaldo_bajado);
+  $("#op-respaldo").hidden = !a.respaldo;
+  if (a.respaldo) $("#op-respaldo-nombre").textContent = a.respaldo;
+  if (a.pregunta && a.pregunta.id !== E.op.preguntaMostrada) dibujarPregunta(a.pregunta, EN_OPERACION);
+  if (!a.pregunta) { $("#op-pregunta").hidden = true; E.op.preguntaMostrada = 0; }
+  if (ACTIVOS.includes(antes || "corriendo") && !ACTIVOS.includes(a.estado)) terminoOp(a);
+}
+
+function terminoOp(a) {
+  const caja = $("#op-resultado");
+  caja.textContent = "";
+  const r = a.resumen || {};
+  if (r.filas) {
+    const marca = (ok) => ok === true ? "✓" : ok === false ? "✗" : "?";
+    const tabla = crear("table", { clase: "estado-curso" });
+    for (const f of r.filas) {
+      tabla.append(crear("tr", { clase: f.ok === true ? "bien" : f.ok === false ? "mal" : "duda" },
+        crear("td", { texto: marca(f.ok) }), crear("td", { texto: f.nombre }), crear("td", {}, conEnlaces(f.detalle || ""))));
+    }
+    caja.append(crear("div", { clase: "tabla" }, tabla));
+    const malos = r.filas.filter((f) => f.ok === false).length;
+    caja.append(crear("p", { texto: malos
+      ? `${malos === 1 ? "Falta una pieza" : `Faltan ${malos} piezas`}. Si el curso quedó a medio instalar, instálelo de nuevo desde este enlace con los mismos datos: crea lo que falta sin tocar lo que ya está.`
+      : "Todo en su lugar." }));
+  }
+  if (a.estado === "listo" && r.comando === "acceso" && r.entran) {
+    caja.append(crear("p", { texto: `Entran: ${r.entran.join(", ")}. Quien salió de la lista y tenía la sesión abierta puede seguir entrando hasta que venza su sesión (24 horas).` }));
+  }
+  if (r.manual) {
+    const b = crear("button", { type: "button", clase: "secundario", texto: "Descargar el manual del curso" });
+    b.addEventListener("click", () => bajarArchivo(`/api/trabajos/${E.op.trabajo}/manual`, r.manual).catch((e) => alert(e.message)));
+    caja.append(crear("div", { clase: "acciones" }, b));
+  }
+  if (r.desmontado) {
+    caja.append(crear("p", { texto: "Queda por borrar a mano, si ya no sirven: el token de Cloudflare (en Cloudflare, My Profile › API Tokens) y la clave de OpenAI." }));
+    E.cursos = (E.cursos || []).filter((c) => !(c.curso === E.curso.curso && c.proyecto === E.curso.proyecto));
+  }
+  // La configuración guardada pudo cambiar: la lista de cursos se vuelve a pedir.
+  if (a.estado === "listo" && !r.desmontado && r.comando !== "estado") {
+    api("GET", "/api/cursos").then((x) => {
+      E.cursos = x.cursos;
+      const nuevo = x.cursos.find((c) => c.curso === E.curso.curso && c.proyecto === E.curso.proyecto);
+      if (nuevo) { E.curso = nuevo; E.op.textos = { ...nuevo.textos }; if (E.paso === "mantener") dibujarMantener(); }
+    }).catch(() => {});
+  }
+}
+
+async function bajarRespaldo() {
+  const estado = $("#op-respaldo-estado");
+  estado.textContent = "Descargando…";
+  try {
+    await bajarArchivo(`/api/trabajos/${E.op.trabajo}/respaldo`, E.op.respaldo || "respaldo.zip");
+    E.op.bajado = true;
+    estado.textContent = "Descargado. Revise que el archivo esté en su carpeta de descargas antes de confirmar.";
+    E.op.preguntaMostrada = 0;  // la confirmación se dibuja de nuevo, habilitada
+    sondearOp();
+  } catch (e) { estado.textContent = e.message; }
+}
+
+async function borrarRespaldo() {
+  if (!confirm("¿Borrar el respaldo de este servicio? Su copia descargada no se toca.")) return;
+  try {
+    await api("POST", `/api/trabajos/${E.op.trabajo}/borrar-respaldo`, {});
+    $("#op-respaldo").hidden = true;
+    E.op.respaldo = null;
+  } catch (e) { alert(e.message); }
+}
+
+async function detenerOp() {
+  if (!confirm("¿Detener la operación? Lo que ya hizo queda hecho.")) return;
+  try { await api("POST", `/api/trabajos/${E.op.trabajo}/detener`, {}); } catch (e) { alert(e.message); }
+  sondearOp();
 }
 
 // ---------------------------------------------------------------- Google
@@ -717,11 +1080,13 @@ async function recibirToken(token) {
       const anterior = E.sesion;
       E.sesion = "";
       const r = await api("POST", "/api/sesion", { token });
-      if (anterior && E.cuenta && r.cuenta !== E.cuenta) { E.trabajo = ""; E.resumen = null; }
+      if (anterior && E.cuenta && r.cuenta !== E.cuenta) {
+        E.trabajo = ""; E.resumen = null; E.cursos = null; E.curso = null; E.op.trabajo = "";
+      }
       E.sesion = r.sesion;
       E.cuenta = r.cuenta;
       E.vence = Date.now() + r.quedan * 1000;
-      const previo = (r.trabajos || [])[0];
+      const previo = (r.trabajos || []).filter((t) => (t.comando || "instalar") === "instalar")[0];
       $("#google-retomar").hidden = !previo;
       if (previo) {
         $("#google-retomar-curso").textContent = previo.curso;
@@ -734,6 +1099,8 @@ async function recibirToken(token) {
     mostrarCuenta();
     dibujarPasos();
     if (E.paso === "avance") sondear();
+    if (E.paso === "mantener" && E.op.trabajo) sondearOp();
+    if (E.paso === "google" && !E.renovando) buscarCursos();
   } catch (e) {
     errorGoogle(e.message);
   } finally {
@@ -760,6 +1127,7 @@ async function volver() {
     }
     return false;
   }
+  if (guardado.mant && !guardado.trabajo) return volverAlCurso(guardado.mant);
   if (!guardado.trabajo) return false;
   try {
     const a = await api("GET", `/api/trabajos/${guardado.trabajo}?desde=0`);
@@ -777,6 +1145,25 @@ async function volver() {
     E.trabajo = "";  // se borró (más de dos horas sin uso): la sesión sigue
     guardarSesion();
     $("#sesion-perdida").hidden = false;
+    return false;
+  }
+}
+
+// Al recargar la página con un curso abierto: el curso y, si la hay, su operación.
+async function volverAlCurso(mant) {
+  try {
+    const r = await api("GET", "/api/cursos");
+    E.cursos = r.cursos;
+    const c = r.cursos.find((x) => x.curso === mant.curso && x.proyecto === mant.proyecto);
+    if (!c) return false;
+    abrirCurso(c);
+    if (mant.trabajo) {
+      E.op.trabajo = mant.trabajo;
+      E.op.estado = "";
+      sondearOp();
+    }
+    return true;
+  } catch {
     return false;
   }
 }
@@ -820,6 +1207,19 @@ async function iniciar() {
   $("#detener").addEventListener("click", detener);
   $("#olvidar").addEventListener("click", olvidar);
   $("#bajar-manual").addEventListener("click", bajarManual);
+  for (const b of $$("[data-correr]")) b.addEventListener("click", () => correrOperacion(b.dataset.correr));
+  for (const r of $$('input[name="credencial"]')) {
+    r.addEventListener("change", () => { for (const caja of $$("[data-cred]")) caja.hidden = caja.dataset.cred !== r.value; });
+  }
+  $("#buscar-de-nuevo").addEventListener("click", () => buscarCursos({ deNuevo: true }));
+  $("#buscar-en-proyecto").addEventListener("click", () => {
+    const p = $("#buscar-proyecto").value.trim().toLowerCase();
+    if (p) buscarCursos({ proyecto: p });
+  });
+  $("#volver-cursos").addEventListener("click", () => ir("google"));
+  $("#bajar-respaldo").addEventListener("click", bajarRespaldo);
+  $("#borrar-respaldo").addEventListener("click", borrarRespaldo);
+  $("#op-detener").addEventListener("click", detenerOp);
   $("#ver-instalacion").addEventListener("click", async () => {
     E.trabajo = E.trabajoPrevio;
     E.desde = 0;

@@ -171,6 +171,29 @@ legend { font-weight: 600; padding: 0 0.3rem; }
 .ayuda summary { cursor: pointer; font-weight: 600; padding: 0.5rem 0; }
 .ayuda h3, .ayuda h4, .ayuda h5 { font-size: 1rem; }
 
+/* El mantenimiento: la lista de cursos, las operaciones y su avance */
+.cursos { list-style: none; padding: 0; margin: 0.6rem 0; }
+.cursos li {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  border: 1px solid var(--borde); border-radius: 8px; padding: 0.7rem 1rem; margin: 0.5rem 0; background: var(--fondo);
+}
+.cursos li > div { min-width: 0; overflow-wrap: anywhere; }
+.cursos small { display: block; color: var(--suave); }
+#cursos-otro summary, .operacion summary { cursor: pointer; font-weight: 600; }
+#cursos-otro { margin: 0.8rem 0; }
+.operacion { border: 1px solid var(--borde); border-radius: 8px; margin: 0.7rem 0; padding: 0.3rem 1rem 0.6rem; }
+.operacion > summary { padding: 0.45rem 0; }
+.operacion[open] > summary { border-bottom: 1px solid var(--borde); margin-bottom: 0.6rem; }
+.ayuda-op { margin-top: 0.8rem; }
+.ayuda-op summary { cursor: pointer; color: var(--acento); font-weight: 600; }
+.ayuda-op h3, .ayuda-op h4, .ayuda-op h5 { font-size: 1rem; }
+.op-avance { border-top: 1px solid var(--borde); margin-top: 1.4rem; padding-top: 0.4rem; }
+.respaldo { border: 2px solid var(--duda); border-radius: 10px; padding: 0.8rem 1.1rem; margin: 1rem 0; }
+.estado-curso td:first-child { width: 1.5rem; text-align: center; font-weight: 700; }
+.estado-curso tr.bien td:first-child { color: var(--bien); }
+.estado-curso tr.mal td:first-child { color: var(--mal); }
+.estado-curso tr.duda td:first-child { color: var(--duda); }
+
 .tabla { overflow-x: auto; }
 table { border-collapse: collapse; margin: 0.8rem 0; font-size: 0.93rem; }
 th, td { border: 1px solid var(--borde); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }
@@ -197,4 +220,5 @@ th, td { border: 1px solid var(--borde); padding: 0.35rem 0.6rem; text-align: le
   .resumen dd { margin-bottom: 0.5rem; }
   .permiso:not(.urgente) { position: static; }
   .barra { align-items: flex-start; }
+  .cursos li { flex-direction: column; align-items: stretch; }
 }

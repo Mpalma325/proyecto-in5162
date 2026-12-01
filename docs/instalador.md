@@ -204,7 +204,8 @@ Una página web que reemplaza a la terminal para el profesor, con la guía adent
 | `instalador/enlace/trabajos.py` | `Gestor`: sesiones (una por inicio de sesión con Google), trabajos (una instalación cada uno, en su hilo), preguntas, permiso, detener, retomar, olvidar y purgar. |
 | `instalador/enlace/google.py` | Comprueba el token de Google (`tokeninfo`) y arma la carpeta de `gcloud` de cada trabajo (`SesionGcloud`). |
 | `instalador/enlace/guia.py` | La guía de `docs/guia_instalacion` como ayuda de cada paso y como página entera (`/guia`). |
-| `instalador/enlace/falso.py` | `NubeFalsa`: gcloud, wrangler, npm, las APIs, SMTP e IMAP inventados, con escenarios de error. |
+| `instalador/config_nube.py` | La configuración del curso sin claves, en el secreto `<curso>-config` de su proyecto: guardarla, leerla, buscar los cursos de una cuenta y leer las claves del motor de Secret Manager. La usan el enlace y la terminal. |
+| `instalador/enlace/falso.py` | `NubeFalsa`: gcloud, wrangler, npm, las APIs, SMTP e IMAP inventados, con escenarios de error. `sembrar(curso)` deja un curso instalado completo para el mantenimiento. |
 | `instalador/enlace/estatico/` | `index.html`, `enlace.js` y `enlace.css`, sin dependencias salvo Google Identity Services. |
 | `instalador/enlace/Dockerfile`, `desplegar.ps1` | La imagen (Python 3.12, Node 22, gcloud) y el despliegue en Cloud Run. |
 
@@ -215,6 +216,8 @@ python -m instalador.enlace.servicio --falso
 ```
 
 Abre `http://127.0.0.1:8095`. «Entrar con una cuenta de prueba» da un permiso inventado (de una hora o de tres minutos, para ver la renovación). Los escenarios de error salen de los datos: una contraseña con `rechaz` la rechaza Gmail, la clave `sk-sin-saldo` no tiene saldo, un token que no empieza con `cf-` no sirve, uno con `sin-r2` o `sin-zt` hace esperar por R2 o Zero Trust, y un proyecto que empieza con `tomado` o `sin-facturacion` lleva a esas preguntas (`falso.py`). `--pausa 0` lo hace sin esperas. `python -m instalador.enlace.guia --revisar` dice qué sección de la guía ayuda a cada paso.
+
+La nube de prueba parte con el curso DEMO1 instalado (`NubeFalsa.sembrar`), en el proyecto `demo1-cursos`, con tres archivos en su bucket. Al entrar aparece en «Sus cursos» y «Mantener» abre sus operaciones. Cualquier token que empiece con `cf-` sirve para la cuenta del curso. Para los errores del mantenimiento: `cf-otra-cuenta-1` es un token de otra cuenta de Cloudflare (se rechaza) y `cf-no-borra-1` no puede borrar la base al desmontar (el proyecto queda para el próximo intento). Un archivo del bucket con `roto` en el nombre hace fallar el respaldo; ese caso está solo en `pruebas/mantener.py`. Un curso desmontado no vuelve hasta reiniciar el servicio.
 
 ### Recorrido
 
@@ -241,6 +244,28 @@ Se descartó pedir acceso sin conexión (un token de actualización): habría qu
 ### Detener y retomar
 
 «Detener» marca el trabajo; el gancho `antes` lanza `Detenida` antes del siguiente programa y `Ejecutor.detener()` corta el que se está transmitiendo. «Retomar» vuelve a correr `instalar` con la misma `EntornoMemoria`, así que funciona como volver a correr la terminal: lo que existe no se crea de nuevo. Al retomar, los valores del formulario que no cambiaron desde el último envío no se vuelven a aplicar (se compara una huella SHA-256 de cada uno), para que una clave corregida en una pregunta del avance no la pise el formulario.
+
+### Mantener un curso
+
+El enlace también corre los comandos de mantenimiento de `principal.py` (`estado`, `actualizar`, `acceso`, `credenciales`, `cuestionario`, `desmontar`), sin repetir su lógica. Lo que el instalador anota en el `.env` y no es clave queda guardado en el proyecto del curso:
+
+- `config_nube.guardar` escribe el secreto `<curso>-config` en Secret Manager, con la etiqueta `plataforma-cursos=config` y el JSON `{"valores": {...}, "version": "<commit>"}`. `GUARDADAS` es la lista de lo que entra (código, nombre, firma, correo del curso, cuenta de Cloudflare, id de la base, direcciones, proyecto, región, presupuesto, datos de Access y su lista) más las respuestas del cuestionario; `para_guardar` descarta además todo lo de `remoto.SECRETAS`. El JSON va ordenado y sin fecha, así que guardar lo mismo no crea otra versión.
+- Se guarda al final de `instalar` (en el enlace, si falla es una `Falla`: sin ella el enlace no encuentra el curso), después de `actualizar`, `cuestionario`, `credenciales` opción 1 y `acceso` (antes de publicar, para que un `actualizar` posterior publique con los datos nuevos de Access). En la terminal, si falla, solo avisa.
+- Las claves del motor no se copian: `claves_del_motor` las lee de sus secretos (`<curso>-openai`, `<curso>-correo-clave`...) cuando un comando las usa. El token de Cloudflare no se guarda: el enlace lo pide en cada operación que lo usa.
+
+Por qué Secret Manager: el instalador ya lo activa en el proyecto del curso, lo leen solo las cuentas con permiso sobre sus secretos y la configuración se borra junto con el proyecto. Se descartó etiquetar el proyecto: `gcloud projects update` solo cambia el nombre en la versión GA. Con 5 secretos del motor y la configuración, cada curso queda con 6 versiones activas (`guardar_secreto` destruye las anteriores), las mismas que Secret Manager da gratis. **No verificado:** si ese tope gratuito es por cuenta de facturación, un segundo curso con la misma cuenta paga sus versiones.
+
+En la terminal, `traer_configuracion` rehace el `.env` cuando no tiene `CURSO`: pregunta si la trae, la busca en los proyectos de la sesión de `gcloud` (o en el que escriba la persona) y no pisa lo que el `.env` ya tiene. Así una carpeta nueva de Cloud Shell sirve para un curso instalado con el enlace.
+
+En el enlace:
+
+1. Después de entrar, `GET /api/cursos` lista los proyectos activos de la cuenta (hasta `config_nube.MAX_PROYECTOS`) y, de a seis a la vez, los secretos con la etiqueta. El resultado se guarda 10 minutos por cuenta y se olvida después de cualquier operación que no sea `estado`. `POST /api/cursos` con `{proyecto}` busca en uno solo, para cuentas con muchos proyectos.
+2. `POST /api/mantener` con `{comando, curso, proyecto, valores, respuestas, textos}` crea un trabajo de mantenimiento. `valores` admite solo `CLOUDFLARE_API_TOKEN`; `respuestas` lleva por clave lo que el comando pregunta (la lista en `acceso`; la opción y sus campos en `credenciales`), y `textos`, el cuestionario. El `.env` en memoria parte con `CURSO` y `GCP_PROYECTO`, y el comando trae el resto de `<curso>-config`.
+3. El avance es el mismo `GET /api/trabajos/<id>`, con `comando`, `respaldo` y `respaldo_bajado`. Al terminar, `resumen` trae las filas de `estado`, la lista de `acceso`, el manual de `cuestionario` o si el curso quedó desmontado. Un trabajo de mantenimiento no se retoma y olvida sus claves al terminar, bien o mal.
+4. `desmontar` arma el respaldo en memoria (`desmontar._Zip`: los archivos de R2 y la exportación de D1) y lo entrega con `ctx.entregar`. La página lo baja con `GET /api/trabajos/<id>/respaldo` y lo borra con `POST .../borrar-respaldo`; si no, se borra con el trabajo. Las confirmaciones (`desmontar.CONFIRMAR` y `CONFIRMAR_PROYECTO`) solo se aceptan después de bajar el respaldo: el servicio responde 409 antes, y la página deshabilita «Seguir». `/api/mantener` no las acepta como respuestas adelantadas.
+5. Si falla algo de Cloudflare al borrar, `desmontar` no borra lo de Google (`Recurso.google`): el proyecto y su `<curso>-config` quedan, y el enlace sigue encontrando el curso para intentarlo de nuevo. Un proyecto aparte (que no se llama `<curso>-cursos`) y que se deja, pierde solo su `<curso>-config`.
+
+La ayuda de cada operación sale de `docs/guia_instalacion/05_mantenimiento.md` con las marcas `op_estado`, `op_actualizar`, `op_acceso`, `op_credenciales`, `op_cuestionario` y `op_desmontar`; la de la página del curso, de `mantener`.
 
 ### Las claves
 
@@ -292,7 +317,7 @@ Hechos el 01/12/2026, del 1 al 5: app «Instalar la plataforma de tests y tareas
    ```
 
    Activa las APIs, crea la cuenta de servicio `enlace-instalacion` sin ningún rol (el servicio no toca su propio proyecto: todo lo hace con el token de cada profesor), arma la carpeta, despliega y comprueba `/salud`, que devuelve el commit desplegado.
-6. **Probar.** Abrir la dirección, entrar con una cuenta `@uchile.cl` e instalar un curso de prueba con cuentas de prueba. Después, desmontarlo desde la terminal (página 5 de la guía, secciones 5.10 y 5.9).
+6. **Probar.** Abrir la dirección, entrar con una cuenta `@uchile.cl` e instalar un curso de prueba con cuentas de prueba. Después, volver a entrar, mantenerlo (por lo menos «Revisar el estado» y «Actualizar») y desmontarlo desde el mismo enlace (página 5 de la guía, secciones 5.1 y 5.7).
 7. **Entregar la dirección** a los profesores. La guía no la escribe: dice que la da quien mantiene el sistema.
 
 ### Lo que no se probó del enlace
@@ -304,6 +329,7 @@ El 01/12/2026 se comprobó en producción: la imagen se construye y `/salud` res
 - La renovación del permiso con `prompt: ""` y `login_hint`: si Google la hace sin volver a mostrar el selector de cuentas.
 - Cuánto mantiene Cloud Run la instancia sin pedidos con `--no-cpu-throttling` y `--min-instances 0`.
 - Que las cuentas `@uchile.cl` en general (y no solo in5162@uchile.cl) puedan crear proyectos y cuentas de facturación, y que tengan Cloud Shell para el mantenimiento.
-- Instalar de nuevo sobre un curso existente sin el `.env` (el mantenimiento con el enlace, sección 5.10 de la guía), salvo con `NubeFalsa`.
+- Instalar de nuevo sobre un curso existente sin el `.env` (sección 5.1 de la guía, «Si el curso no aparece»), salvo con `NubeFalsa`.
+- El mantenimiento entero (sección «Mantener un curso»), salvo con `NubeFalsa`. En particular: `gcloud secrets list --filter=labels.plataforma-cursos=config` y `--labels` al crear el secreto; cuánto tarda buscar en 40 proyectos; qué código de error da Cloudflare a un token de otra cuenta (la nube de prueba responde 7003, `probar_cloudflare` dice «no encuentro la cuenta» y el mantenimiento lo cambia por «El token no alcanza la cuenta de Cloudflare del curso»; si Cloudflare respondiera 403 o 9109, el mensaje sería «Al token le faltan permisos», que confunde); `wrangler d1 export` con el `wrangler.<curso>.toml` que arma el enlace; y si un bucket grande cabe en la memoria de Cloud Run (2 GiB, compartidos con las demás instalaciones) como `.zip`.
 
-Mantenimiento después del enlace: el enlace no deja `.env` ni carpeta. Cambiar claves, la lista de Access o la versión se hace instalando de nuevo con los mismos datos; `estado`, `cuestionario` y `desmontar` piden armar antes el `.env` en Cloud Shell con `python3 instalar.py`. Ofrecer el `.env` sin claves para descargar al final, o comandos de mantenimiento en el mismo enlace, queda como pregunta abierta.
+Los cursos instalados antes de `config_nube` no tienen `<curso>-config` y el enlace no los encuentra. Se crea con `python3 instalar.py actualizar` en la carpeta de la instalación, o instalando de nuevo desde el enlace con los mismos datos.

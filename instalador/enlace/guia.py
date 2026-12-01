@@ -36,9 +36,12 @@ from ..comun import RAIZ
 
 CARPETA = RAIZ / "docs" / "guia_instalacion"
 PRINCIPAL = "03_instalar.md"  # la página de la guía que sigue los pasos del enlace
-# Los pasos de la página (estatico/enlace.js), en orden.
+# Los pasos de la página (estatico/enlace.js), en orden, y después el
+# mantenimiento: la página de un curso instalado y cada una de sus operaciones.
 PASOS = ("inicio", "google", "curso", "cuestionario", "correo", "openai", "cloudflare", "proyecto",
-         "equipo", "revisar", "avance", "final")
+         "equipo", "revisar", "avance", "final",
+         "mantener", "op_estado", "op_actualizar", "op_acceso", "op_credenciales", "op_cuestionario",
+         "op_desmontar")
 _MARCA = re.compile(r"^<!--\s*enlace:\s*([a-z_,\s]+?)\s*-->\s*$")
 _TITULO = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 _ITEM = re.compile(r"^(\s*)([-*]|\d+\.)\s+")
