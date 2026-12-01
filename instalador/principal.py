@@ -37,7 +37,7 @@ from modulos import manual as _manual
 from modulos.semestre.gestion import firma_por_defecto
 
 from . import cloudflare as cfl
-from . import cuestionario, gcp, validar
+from . import config_nube, cuestionario, gcp, validar
 from .desmontar import desmontar
 from .cloudflare import Cloudflare
 from .comun import ANCHO, RAIZ, WEB, Ejecutor, Entorno, Falla, Preguntador, paso
@@ -64,6 +64,9 @@ class Contexto:
     enlace: bool = False
     cuenta_google: str = ""
     entregar: object = None
+    # La versión del código con que corre (el commit). El enlace la sabe por
+    # ENLACE_VERSION; en la terminal sale de git (version_actual).
+    version: str = ""
 
 
 # La clave de «¿Sigo de todos modos?» para el enlace de instalación.
@@ -174,7 +177,10 @@ def preguntar_openai(ctx: Contexto, de_nuevo: bool = False) -> None:
     _comprobar(ctx, "la clave de OpenAI", preguntar, lambda k: validar.probar_openai(k, ctx.ej))
 
 
-def preguntar_cloudflare(ctx: Contexto, de_nuevo: bool = False) -> None:
+def preguntar_cloudflare(ctx: Contexto, de_nuevo: bool = False, cuenta_fija: bool = False) -> None:
+    """El token de Cloudflare, comprobado. Con `cuenta_fija` (el mantenimiento de
+    un curso que ya existe) la cuenta es la del curso: un token de otra cuenta
+    se rechaza en vez de cambiarla."""
     paso("Cloudflare (el sitio, la base de datos y quién entra)", ctx.escribir)
     enlace = de_nuevo or not ctx.env.get("CLOUDFLARE_API_TOKEN")
     otra_vez = False
@@ -196,7 +202,7 @@ def preguntar_cloudflare(ctx: Contexto, de_nuevo: bool = False) -> None:
                 ctx.escribir(f"  ✗ {motivo}")
                 otra_vez = enlace = True
                 continue
-        cuenta = elegir_cuenta_cf(ctx, token, de_nuevo=otra_vez or de_nuevo)
+        cuenta = elegir_cuenta_cf(ctx, token, de_nuevo=(otra_vez or de_nuevo) and not cuenta_fija)
         de_nuevo = False
         if ctx.ej.simular:
             ctx.escribir("  [simular] no compruebo el token de Cloudflare")
@@ -211,6 +217,9 @@ def preguntar_cloudflare(ctx: Contexto, de_nuevo: bool = False) -> None:
         if ok:
             ctx.escribir(f"  ✓ {mensaje}")
             return
+        if cuenta_fija and "no encuentro la cuenta" in mensaje:
+            mensaje = (f"El token no alcanza la cuenta de Cloudflare del curso ({cuenta}). Créelo con la "
+                       "sesión de esa cuenta.")
         ctx.escribir(f"  ✗ {mensaje}")
         if ok is None and ctx.preg.si_no("No pude comprobarlo. ¿Sigo de todos modos?", clave=SEGUIR):
             return
@@ -666,6 +675,151 @@ def subir_plantilla(ctx: Contexto, perfil: cuestionario.Perfil | None = None,
         raise Falla("No pude subir: " + ", ".join(r["fallidos"]))
 
 
+# ---------------------------------------------------------------- la configuración en la nube
+
+
+def version_actual(ctx: Contexto) -> str:
+    """El commit con que corre: el del enlace, o el de la carpeta en la terminal."""
+    if ctx.version or ctx.enlace or ctx.ej.simular:
+        return ctx.version
+    r = ctx.ej.correr(["git", "rev-parse", "--short", "HEAD"], cwd=RAIZ, lectura=True, puede_fallar=True)
+    return r.salida.strip() if r.ok else ""
+
+
+def guardar_configuracion(ctx: Contexto, *, al_instalar: bool = False) -> None:
+    """Lo que no es clave, en el secreto <curso>-config del proyecto del curso
+    (instalador/config_nube.py): con eso el enlace encuentra el curso para
+    mantenerlo, y otra carpeta de la terminal rehace el .env. En el enlace, si
+    no se puede guardar, es una Falla: la próxima operación leería datos viejos."""
+    curso = ctx.env.get("CURSO")
+    paso("Guardando la configuración del curso en Google Cloud", ctx.escribir)
+    ok, detalle = config_nube.guardar(ctx.ej, ctx.env.valores(), version_actual(ctx))
+    if ok:
+        ctx.escribir(f"  ✓ {config_nube.nombre(curso)}: {detalle} (sin claves; con esto se mantiene el curso "
+                     "desde el enlace)")
+        return
+    if ctx.enlace and al_instalar:
+        raise Falla(f"El curso quedó instalado, pero no pude guardar su configuración en Google Cloud ({detalle}). "
+                    "Sin ella este enlace no lo encuentra para mantenerlo. Use «Retomar»: pasa de nuevo por cada "
+                    "paso sin duplicar nada y lo intenta otra vez.")
+    if ctx.enlace:
+        raise Falla(f"El cambio quedó hecho, pero no pude guardar la configuración del curso en Google Cloud "
+                    f"({detalle}). Corra «Actualizar»: la guarda de nuevo con lo que hay ahora.")
+    ctx.escribir(f"  ✗ No pude guardarla ({detalle}). El enlace no encontrará este curso para mantenerlo,")
+    ctx.escribir("    o lo verá con datos de antes: corra  python3 instalar.py actualizar  para intentarlo otra vez.")
+
+
+def traer_configuracion(ctx: Contexto, secretos=()) -> bool:
+    """Trae al .env la configuración guardada del curso, sin pisar lo que ya
+    tiene, y de Secret Manager las claves del motor nombradas en `secretos`.
+
+    En el enlace, el curso y el proyecto vienen de la página. En la terminal
+    se pregunta primero, y después se busca en los proyectos de la sesión de
+    gcloud. Devuelve si la trajo."""
+    if ctx.ej.simular:
+        if not ctx.enlace:
+            ctx.escribir("  [simular] el .env no tiene CURSO: aquí se ofrece traer la configuración guardada "
+                         "en Google Cloud")
+        return False
+    if ctx.enlace:
+        paso("La configuración del curso, desde Google Cloud", ctx.escribir)
+        curso, proyecto = ctx.env.get("CURSO"), ctx.env.get("GCP_PROYECTO")
+        elegido = config_nube.leer(ctx.ej, proyecto, curso) if curso and proyecto else None
+        if not elegido:
+            raise Falla(f"No encontré la configuración de {curso or 'este curso'} en el proyecto "
+                        f"{proyecto or '(sin id)'}. Vuelva a la lista de cursos y búsquelo de nuevo.")
+    else:
+        paso("El .env no tiene la configuración del curso", ctx.escribir)
+        ctx.escribir("  Si el curso se instaló con el enlace o desde otra carpeta, su configuración está")
+        ctx.escribir("  guardada en el proyecto de Google Cloud del curso.")
+        if not ctx.preg.si_no("¿La traigo de ahí?", defecto=True, clave="TRAER_CONFIGURACION"):
+            return False
+        ok, mensaje = validar.probar_gcloud_sesion(ctx.ej)
+        if not ok:
+            raise Falla(mensaje)
+        elegido = _elegir_configuracion(ctx)
+        if not elegido:
+            return False
+    for clave, valor in elegido["valores"].items():
+        if not ctx.env.get(clave):
+            ctx.env.set(clave, valor)
+    ctx.escribir(f"  ✓ {elegido['curso']}, del proyecto {elegido['proyecto']}"
+                 + (f" (instalado con la versión {elegido['version']})" if elegido["version"] else ""))
+    _traer_claves(ctx, secretos)
+    return True
+
+
+def _traer_claves(ctx: Contexto, secretos) -> None:
+    """Las claves del motor nombradas en `secretos` que el .env no tiene, desde
+    Secret Manager. En la terminal pasa cuando la configuración se trajo antes
+    con un comando que no las usaba (`estado` solo trae el token del motor)."""
+    curso, proyecto = ctx.env.get("CURSO"), ctx.env.get("GCP_PROYECTO")
+    faltan = [k for k in secretos if not ctx.env.get(k)]
+    if not faltan or not curso or not proyecto or ctx.ej.simular:
+        return
+    claves = config_nube.claves_del_motor(ctx.ej, proyecto, curso, faltan)
+    for clave, valor in claves.items():
+        ctx.env.set(clave, valor)
+    if claves:
+        ctx.escribir(f"  ✓ de Secret Manager: {', '.join(claves)}")
+
+
+def _elegir_configuracion(ctx: Contexto) -> dict | None:
+    """En la terminal: el curso de la sesión de gcloud (el del .env, si dice
+    cuál), o el del proyecto que escriba la persona."""
+    curso = ctx.env.get("CURSO").upper()
+    try:
+        cursos = config_nube.buscar(ctx.ej)["cursos"]
+    except Falla as e:
+        ctx.escribir(f"  ✗ {e}")
+        cursos = []
+    while True:
+        if curso:
+            cursos = [c for c in cursos if c["curso"] == curso]
+        if len(cursos) == 1:
+            return cursos[0]
+        if cursos:
+            ctx.escribir("  Encontré estos cursos:")
+            for i, c in enumerate(cursos, 1):
+                ctx.escribir(f"    {i}. {c['curso']} ({c['valores'].get('NOMBRE_CURSO', '')}), proyecto {c['proyecto']}")
+            r = ctx.preg.pedir("¿Cuál? (el número)", clave="CURSO_GUARDADO",
+                               opciones=[(str(i), f"{c['curso']}, proyecto {c['proyecto']}")
+                                         for i, c in enumerate(cursos, 1)]).strip()
+            if r.isdigit() and 1 <= int(r) <= len(cursos):
+                return cursos[int(r) - 1]
+            ctx.escribir(f"  ✗ Un número del 1 al {len(cursos)}.")
+            continue
+        ctx.escribir("  No encontré la configuración en los proyectos de su sesión de gcloud.")
+        proyecto = ctx.preg.pedir("Id del proyecto de Google Cloud del curso (escriba «no» para no traerla)",
+                                  clave="GCP_PROYECTO").strip().lower()
+        if proyecto in ("no", "n"):
+            return None
+        if validar.error_proyecto(proyecto):
+            ctx.escribir(f"  ✗ {validar.error_proyecto(proyecto)}")
+            continue
+        cursos = config_nube.cursos_del_proyecto(ctx.ej, proyecto)
+
+
+# Lo que no es clave y todo curso instalado tiene: con esto se sabe dónde está cada pieza.
+BASE = ("CURSO", "NOMBRE_CURSO", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_D1_ID", "WEB_URL", "GCP_PROYECTO",
+        "GCP_REGION", "MOTOR_URL", "ACCESO_EQUIPO", "ACCESO_AUD")
+
+
+def _preparar(ctx: Contexto, claves: tuple[str, ...], *, cloudflare: bool) -> None:
+    """Antes de un comando de mantenimiento: lo que falta, desde la configuración
+    guardada (en el enlace siempre; en la terminal, si el .env no tiene CURSO);
+    que esté todo `claves`; y el token de Cloudflare si el comando lo usa, que
+    en el enlace siempre se comprueba (lo pegó recién)."""
+    secretos = [k for k in claves if k in gcp.SECRETOS.values()]
+    if ctx.enlace or not ctx.env.get("CURSO"):
+        traer_configuracion(ctx, secretos)
+    else:
+        _traer_claves(ctx, secretos)
+    _exigir(ctx, tuple(k for k in claves if k != "CLOUDFLARE_API_TOKEN"))
+    if cloudflare and (ctx.enlace or not ctx.env.get("CLOUDFLARE_API_TOKEN")):
+        preguntar_cloudflare(ctx, cuenta_fija=True)
+
+
 # ---------------------------------------------------------------- comandos
 
 
@@ -693,6 +847,7 @@ def instalar(ctx: Contexto, args) -> int:
     configurar_access(ctx, cf, correos)
     publicar_sitio(ctx, cf)
     subir_plantilla(ctx, perfil)
+    guardar_configuracion(ctx, al_instalar=True)
 
     paso("Listo", ctx.escribir)
     ctx.escribir(f"Sitio:   {ctx.env.get('WEB_URL')}")
@@ -740,11 +895,21 @@ def mostrar_guia(ctx: Contexto, pasos: list[str]) -> None:
 
 def cuestionario_de_nuevo(ctx: Contexto, args) -> int:
     """Responde otra vez el cuestionario y, si el curso ya está instalado, lo aplica."""
+    necesarias = (*BASE, "WEB_TOKEN", "CLOUDFLARE_API_TOKEN")
+    if ctx.enlace:
+        _preparar(ctx, necesarias, cloudflare=True)
+    elif not ctx.env.get("CURSO"):
+        # Antes de instalar también se puede responder: si no hay configuración
+        # guardada, o la persona no la quiere traer, solo se guardan las respuestas.
+        traer_configuracion(ctx, ("WEB_TOKEN",))
     perfil = preguntar_cuestionario(ctx, de_nuevo=True)
-    if any(not ctx.env.get(k) for k in INSTALADO):
-        ctx.escribir("\nRespuestas guardadas. Se aplican al instalar: python instalar.py")
-        guardar_manual(ctx, perfil)
-        return 0
+    if not ctx.enlace:
+        if any(not ctx.env.get(k) for k in necesarias if k != "CLOUDFLARE_API_TOKEN"):
+            ctx.escribir("\nRespuestas guardadas. Se aplican al instalar: python instalar.py")
+            guardar_manual(ctx, perfil)
+            return 0
+        if not ctx.env.get("CLOUDFLARE_API_TOKEN"):
+            preguntar_cloudflare(ctx, cuenta_fija=True)
     paso("Parámetros del sitio, según el cuestionario", ctx.escribir)
     aplicar_parametros(ctx, _cf(ctx), perfil, reemplazar=True)
     subir_plantilla(ctx, perfil, pisar=True)
@@ -752,12 +917,17 @@ def cuestionario_de_nuevo(ctx: Contexto, args) -> int:
     ctx.escribir("su escala y su correo se cambian en Configuración › Semestre › Notas y correo, y")
     ctx.escribir("el modo de revisión de cada semana, en Configuración › Tests › Preguntas.")
     guardar_manual(ctx, perfil)
+    guardar_configuracion(ctx)
     mostrar_guia(ctx, perfil.guia())
     return 0
 
 
 def _exigir(ctx: Contexto, claves: tuple[str, ...]) -> None:
     faltan = [k for k in claves if not ctx.env.get(k)]
+    if faltan and ctx.enlace:
+        raise Falla("A la configuración guardada del curso le falta " + ", ".join(faltan) +
+                    ". ¿Se terminó la instalación? Instálelo de nuevo desde este enlace con los mismos datos: "
+                    "no duplica lo que ya existe.")
     if faltan:
         raise Falla("Al .env le falta " + ", ".join(faltan) +
                     ". ¿Se terminó la instalación? Corra: python3 instalar.py")
@@ -771,7 +941,11 @@ INSTALADO = tuple(dict.fromkeys((
 
 
 def actualizar(ctx: Contexto, args) -> int:
-    _exigir(ctx, INSTALADO)
+    _preparar(ctx, INSTALADO, cloudflare=True)
+    if ctx.enlace:
+        paso("La versión de este enlace", ctx.escribir)
+        ctx.escribir(f"  Se publica el código del enlace{f' ({ctx.version})' if ctx.version else ''}: "
+                     "el motor se construye de nuevo con él.")
     if not args.sin_git:
         paso("Trayendo la última versión del código", ctx.escribir)
         cambios = ctx.ej.correr(["git", "status", "--porcelain", "--untracked-files=no"], cwd=RAIZ,
@@ -789,7 +963,9 @@ def actualizar(ctx: Contexto, args) -> int:
             return subprocess.run([sys.executable, str(RAIZ / "instalar.py"), "actualizar",
                                    "--sin-git"]).returncode
     revisar_programas(ctx)
-    dependencias_web(ctx, siempre=True)
+    # En el enlace las dependencias vienen en la imagen, y la carpeta web/ la
+    # comparten las instalaciones que corren a la vez: npm ci no se repite.
+    dependencias_web(ctx, siempre=not ctx.enlace)
     cf = _cf(ctx)
     migrar_base(ctx, cf)
     url_antes = ctx.env.get("MOTOR_URL")
@@ -798,6 +974,7 @@ def actualizar(ctx: Contexto, args) -> int:
         ctx.escribir("  La dirección del motor cambió; el sitio se publica con la nueva.")
     publicar_sitio(ctx, cf)
     subir_plantilla(ctx)
+    guardar_configuracion(ctx)
     paso("Listo: sitio y motor con la última versión", ctx.escribir)
     return 0
 
@@ -822,14 +999,28 @@ def respuesta_http(estado_http: int, cuerpo, largo: int = 100) -> str:
 
 
 def estado(ctx: Contexto, args) -> int:
-    """Qué existe y qué falta. Solo consulta: no crea ni cambia nada."""
+    """Qué existe y qué falta. Solo consulta: no crea ni cambia nada en la nube.
+
+    En el enlace el token de Cloudflare es opcional: sin él se revisa solo lo
+    de Google Cloud y el sitio. Las filas quedan también en ctx.datos["estado"],
+    para que la página las muestre."""
     filas: list[tuple[str, bool | None, str]] = []
     marca = lambda ok: "✓" if ok else ("?" if ok is None else "✗")  # noqa: E731
+    actualice = "use «Actualizar»" if ctx.enlace else "corra: python3 instalar.py actualizar"
 
-    faltan = [k for k in INSTALADO if not ctx.env.get(k)]
-    filas.append((".env completo", not faltan, ", ".join(faltan) and f"falta {', '.join(faltan)}"))
+    if ctx.enlace or not ctx.env.get("CURSO"):
+        traer_configuracion(ctx, ("WEB_TOKEN",))
+    if ctx.enlace:
+        # Las claves del motor no se traen para revisar: sus secretos se miran más abajo.
+        faltan = [k for k in BASE if not ctx.env.get(k)]
+        filas.append(("configuración guardada del curso", not faltan, f"falta {', '.join(faltan)}" if faltan else ""))
+    else:
+        faltan = [k for k in INSTALADO if not ctx.env.get(k)]
+        filas.append((".env completo", not faltan, ", ".join(faltan) and f"falta {', '.join(faltan)}"))
     c = ctx.env.get("CURSO").lower()
     token, cuenta = ctx.env.get("CLOUDFLARE_API_TOKEN"), ctx.env.get("CLOUDFLARE_ACCOUNT_ID")
+    if c and cuenta and not token and ctx.enlace:
+        filas.append(("Cloudflare", None, "sin el token no lo reviso"))
     if c and token and cuenta:
         cf = _cf(ctx)
         ok, mensaje, det = validar.probar_cloudflare(token, cuenta, ctx.ej)
@@ -848,12 +1039,15 @@ def estado(ctx: Contexto, args) -> int:
                     # Cloudflare no respondió bien: no se sabe, que no es lo mismo que «falta».
                     filas.append((nombre, None, str(e)))
             config = WEB / cfl.nombre_config(c)
+            if ctx.enlace and not config.exists() and not ctx.ej.simular:
+                # El enlace no guarda la configuración de wrangler: sale de la del curso.
+                config = _config(ctx)
             if config.exists() or ctx.ej.simular:
                 pendientes = cf.migraciones_pendientes(config)
                 filas.append(("migraciones de la base al día", None if pendientes is None else not pendientes,
-                              "" if pendientes is not True else "corra: python3 instalar.py actualizar"))
+                              "" if pendientes is not True else actualice))
             else:
-                filas.append((f"web/{config.name}", False, "corra: python3 instalar.py actualizar"))
+                filas.append((f"web/{config.name}", False, actualice))
     p, r = ctx.env.get("GCP_PROYECTO"), ctx.env.get("GCP_REGION")
     if c and p and r:
         m = _motor(ctx)
@@ -868,6 +1062,12 @@ def estado(ctx: Contexto, args) -> int:
             for corto in gcp.SECRETOS:
                 filas.append((f"secreto {m.secreto(corto)}", ctx.ej.existe(
                     ["gcloud", "secrets", "describe", m.secreto(corto), "--project", p]), ""))
+            if not ctx.enlace:
+                # En el enlace está, si no, no habría encontrado el curso.
+                guardada = config_nube.nombre(c)
+                filas.append((f"configuración guardada ({guardada})", ctx.ej.existe(
+                    ["gcloud", "secrets", "describe", guardada, "--project", p]), "" if ctx.ej.simular else
+                    "sin ella el enlace no encuentra el curso; " + actualice))
             url = ctx.ej.correr(["gcloud", "run", "services", "describe", m.servicio, "--region", r,
                                  "--project", p, "--format=value(status.url)"],
                                 lectura=True, puede_fallar=True).salida.strip()
@@ -886,7 +1086,12 @@ def estado(ctx: Contexto, args) -> int:
     paso("Estado de la instalación", ctx.escribir)
     for nombre, ok, detalle in filas:
         ctx.escribir(f"  {marca(ok)} {nombre}" + (f"  ({detalle})" if detalle else ""))
+    ctx.datos["estado"] = [{"nombre": n, "ok": ok, "detalle": d} for n, ok, d in filas]
     malos = [f for f in filas if f[1] is False]
+    if malos and ctx.enlace:
+        ctx.escribir("\nFalta algo. Si el curso quedó a medio instalar, instálelo de nuevo desde este enlace con "
+                     "los mismos datos: crea lo que falta sin tocar lo que ya está.")
+        return 1
     if malos:
         ctx.escribir("\nFalta algo. `python3 instalar.py` crea lo que falta sin tocar lo que ya está.")
         return 1
@@ -896,8 +1101,12 @@ def estado(ctx: Contexto, args) -> int:
 
 def credenciales(ctx: Contexto, args) -> int:
     """Cambiar una clave sin reinstalar. Reemplaza lo que antes era editar el
-    .env y correr motor/desplegar.ps1 (que en Cloud Shell no hay cómo correr)."""
-    _exigir(ctx, INSTALADO)
+    .env y correr motor/desplegar.ps1 (que en Cloud Shell no hay cómo correr).
+
+    Guarda de nuevo los tres secretos que vienen del .env (los que no
+    cambiaron quedan «igual»), así que necesita los tres: en el enlace, y en la
+    terminal sin .env, se leen de Secret Manager."""
+    _preparar(ctx, (*BASE, "OPENAI_API_KEY", "CORREO_REMITENTE", "CORREO_APP_PASSWORD"), cloudflare=False)
     paso("Cambiar una credencial", ctx.escribir)
     ctx.escribir("  1. El correo del curso o su contraseña de aplicación")
     ctx.escribir("  2. La clave de OpenAI")
@@ -908,8 +1117,14 @@ def credenciales(ctx: Contexto, args) -> int:
     elif opcion == "2":
         preguntar_openai(ctx, de_nuevo=True)
     elif opcion == "3":
-        preguntar_cloudflare(ctx, de_nuevo=True)
-        ctx.escribir("  Guardado en el .env. Lo usan instalar y actualizar; el sitio no lo necesita.")
+        # La cuenta es la del curso: un token de otra cuenta se rechaza.
+        preguntar_cloudflare(ctx, de_nuevo=True, cuenta_fija=True)
+        if ctx.enlace:
+            ctx.escribir("  El token sirve para la cuenta del curso. Este enlace no lo guarda: lo pide cada vez que")
+            ctx.escribir("  una operación lo necesita, y el sitio no lo usa. Borre el anterior en Cloudflare")
+            ctx.escribir("  (My Profile › API Tokens) si ya no sirve.")
+        else:
+            ctx.escribir("  Guardado en el .env. Lo usan instalar y actualizar; el sitio no lo necesita.")
         return 0
     else:
         raise Falla("Elija 1, 2 o 3.")
@@ -923,6 +1138,9 @@ def credenciales(ctx: Contexto, args) -> int:
         ctx.escribir(f"  {m.secreto(corto)}: {gcp.guardar_secreto(ctx.ej, m.proyecto, m.secreto(corto), valor)}")
     gcp.reiniciar_motor(ctx.ej, m)
     ctx.escribir("  ✓ el próximo trabajo ya usa la credencial nueva")
+    if opcion == "1":
+        # El correo del curso está también en la configuración guardada.
+        guardar_configuracion(ctx)
     return 0
 
 
@@ -930,8 +1148,12 @@ def acceso(ctx: Contexto, args) -> int:
     """Cambiar quién entra al sitio sin reinstalar. Corre acceso.mjs con la lista
     nueva, que reemplaza la política de la aplicación de Access, y la guarda en
     ACCESO_CORREOS. El sitio se publica de nuevo solo si Access cambió los datos
-    con que el Worker verifica la sesión (ACCESO_EQUIPO, ACCESO_AUD)."""
-    _exigir(ctx, INSTALADO)
+    con que el Worker verifica la sesión (ACCESO_EQUIPO, ACCESO_AUD).
+
+    La configuración guardada en la nube se actualiza antes de publicar: si la
+    publicación falla, «actualizar» (también el del enlace) publica con los
+    datos nuevos de Access."""
+    _preparar(ctx, (*BASE, "WEB_TOKEN", "TOKEN_WEB"), cloudflare=True)
     revisar_programas(ctx)
     paso("Cambiar quién entra al sitio", ctx.escribir)
     correos = pedir_equipo_nuevo(ctx)
@@ -939,6 +1161,11 @@ def acceso(ctx: Contexto, args) -> int:
     antes = (ctx.env.get("ACCESO_EQUIPO"), ctx.env.get("ACCESO_AUD"))
     configurar_access(ctx, cf, correos)
     ctx.env.set("ACCESO_CORREOS", ",".join(correos))
+    sin_guardar = None
+    try:
+        guardar_configuracion(ctx)
+    except Falla as e:
+        sin_guardar = e  # primero se publica, para que el sitio no quede con los datos de antes
     if ctx.ej.simular:
         ctx.escribir("  [simular] el sitio se publica de nuevo solo si cambian ACCESO_EQUIPO o ACCESO_AUD")
     elif (ctx.env.get("ACCESO_EQUIPO"), ctx.env.get("ACCESO_AUD")) != antes:
@@ -950,10 +1177,13 @@ def acceso(ctx: Contexto, args) -> int:
             # El .env ya tiene los datos nuevos de Access: repetir `acceso` no vería
             # la diferencia y no publicaría. `actualizar` publica con lo del .env.
             ctx.escribir("  ✗ Access ya cambió, pero el sitio no se publicó y sigue con los datos de antes.")
-            ctx.escribir("    Nadie va a poder entrar hasta publicarlo: corra  python3 instalar.py actualizar")
+            ctx.escribir("    Nadie va a poder entrar hasta publicarlo: " + (
+                "use «Actualizar»." if ctx.enlace else "corra  python3 instalar.py actualizar"))
             raise
     else:
         ctx.escribir("  ✓ el sitio no necesita publicarse de nuevo: Access mantuvo la misma aplicación")
+    if sin_guardar:
+        raise sin_guardar
     paso("Listo", ctx.escribir)
     ctx.escribir(f"Entran:  {', '.join(correos)}")
     ctx.escribir("Quien salió de la lista y tenía la sesión abierta puede seguir entrando hasta que")
@@ -961,9 +1191,23 @@ def acceso(ctx: Contexto, args) -> int:
     return 0
 
 
+def desmontar_curso(ctx: Contexto, args) -> int:
+    """`desmontar` (instalador/desmontar.py) con lo que necesita: la
+    configuración guardada si el .env no la tiene (en el enlace, siempre), el
+    token de la cuenta del curso y, en el enlace, web/wrangler.<curso>.toml para
+    exportar la base (sale de la configuración, como en `actualizar`)."""
+    if ctx.enlace or not ctx.env.get("CURSO"):
+        traer_configuracion(ctx)
+    if ctx.env.get("CURSO") and (ctx.enlace or not ctx.env.get("CLOUDFLARE_API_TOKEN")):
+        preguntar_cloudflare(ctx, cuenta_fija=True)
+    if ctx.enlace and not ctx.ej.simular and ctx.env.get("CLOUDFLARE_D1_ID"):
+        _config(ctx)
+    return desmontar(ctx, args)
+
+
 COMANDOS = {"instalar": instalar, "actualizar": actualizar, "estado": estado,
             "credenciales": credenciales, "acceso": acceso, "cuestionario": cuestionario_de_nuevo,
-            "desmontar": desmontar}
+            "desmontar": desmontar_curso}
 
 
 def leer_argumentos(argv: list[str] | None):

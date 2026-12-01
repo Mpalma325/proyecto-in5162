@@ -22,6 +22,18 @@ que no son el feliz (son los de docs/guia_instalacion/06_problemas.md):
 El permiso de Google es un texto «falso.<vence>.<azar>»: el tokeninfo falso lo
 acepta mientras no pase <vence>, y gcloud falso responde UNAUTHENTICATED,
 como el de verdad, si el archivo del token tiene uno vencido.
+
+Para recorrer el mantenimiento sin instalar antes, `sembrar()` deja un curso
+ya instalado (DEMO1, en el proyecto demo1-cursos) con su configuración
+guardada, archivos en el bucket y la base. El servicio en modo de prueba lo
+siembra al arrancar. Para el mantenimiento también hay valores que fallan:
+
+- un token de Cloudflare que contiene «otra-cuenta»: alcanza solo otra cuenta,
+  no la del curso;
+- un token que contiene «no-borra»: Cloudflare rechaza borrar la base, así que
+  el desmontaje deja lo de Google para el próximo intento;
+- un curso cuyo bucket tiene un archivo «roto»: el respaldo falla y no se
+  borra nada (DEMO1 no lo tiene; las pruebas lo agregan).
 """
 
 from __future__ import annotations
@@ -39,11 +51,13 @@ import urllib.error
 import urllib.parse
 from pathlib import Path
 
+from .. import config_nube, cuestionario, gcp
 from ..validar import CF_API, OPENAI_API
 from .google import TOKENINFO, ALCANCES
 
 CUENTA_GOOGLE = "profesor@ejemplo.cl"
 CUENTA_CF = "0123456789abcdef0123456789abcdef"
+OTRA_CUENTA_CF = "fedcba9876543210fedcba9876543210"
 FACTURACION = ("01A2B3-C4D5E6-F7A8B9", "Mi cuenta de facturación")
 
 
@@ -86,15 +100,18 @@ class NubeFalsa:
         self.proyectos: dict[str, dict] = {}
         self.colas: set[str] = set()
         self.secretos: dict[str, list[str]] = {}
+        # De cada secreto: su proyecto y sus etiquetas (con ellas el enlace busca los cursos).
+        self.secretos_info: dict[str, dict] = {}
         self.cuentas_servicio: set[str] = set()
         self.repositorios: set[str] = set()
         self.servicios: dict[str, str] = {}
-        self.presupuestos: set[str] = set()
+        self.presupuestos: list[dict] = []
         self.facturacion_pedida = False
         # Cloudflare
         self.subdominio: str | None = None
         self.bases: dict[str, str] = {}
         self.buckets: set[str] = set()
+        self.objetos: dict[str, dict[str, bytes]] = {}  # bucket -> {clave: contenido}
         self.organizacion: str | None = None
         self.workers: set[str] = set()
         self.apps: list[dict] = []
@@ -147,6 +164,63 @@ class NubeFalsa:
 
     def hubo(self, patron: str) -> bool:
         return any(re.search(patron, r) for r in self.registro)
+
+    # ------------------------------------------------------------ un curso ya instalado
+
+    def sembrar(self, curso: str = "DEMO1", correos: str = "profesor@ejemplo.cl,ayudante@ejemplo.cl") -> dict:
+        """Deja `curso` como lo deja una instalación terminada: el proyecto
+        <curso>-cursos con el motor y sus secretos, la configuración guardada,
+        y en Cloudflare el sitio, Access, la base y el bucket con archivos.
+        Devuelve la configuración guardada (sus valores)."""
+        c = curso.lower()
+        proyecto = f"{c}-cursos"
+        web = f"https://{c}.{self.subdominio or proyecto}.workers.dev"
+        m = gcp.Motor(curso, proyecto, "us-central1", web)
+        with self._candado:
+            self.subdominio = self.subdominio or proyecto
+            self.proyectos[proyecto] = {"facturacion": FACTURACION[0], "numero": "100000000777", "estado": "ACTIVE"}
+            self.colas |= {m.cola, m.cola_simulaciones}
+            self.cuentas_servicio.add(m.cuenta)
+            self.repositorios.add(gcp.REPOSITORIO)
+            self.servicios[m.servicio] = f"https://{m.servicio}-abc123xyz-uc.a.run.app"
+            self.presupuestos.append({"name": f"billingAccounts/{FACTURACION[0]}/budgets/{c}",
+                                      "displayName": f"{curso.upper()} motor",
+                                      "budgetFilter": {"projects": ["projects/100000000777"]}})
+            claves = {"openai": "sk-demo-guardada-0123456789", "correo-remitente": f"curso.{c}@gmail.com",
+                      "correo-clave": "demoabcdefghijkl", "token-motor": secrets.token_urlsafe(24),
+                      "token-web": secrets.token_urlsafe(24)}
+            for corto in gcp.SECRETOS:
+                self._secreto(m.secreto(corto), claves[corto], proyecto)
+            self.bases[c] = f"{secrets.token_hex(4)}-0000-4000-8000-{secrets.token_hex(6)}"
+            self.buckets.add(f"{c}-semestres")
+            self.objetos[f"{c}-semestres"] = {
+                "_template/configuracion.json": b'{"curso": "' + curso.upper().encode() + b'"}\n',
+                "2027-1/alumnos.csv": "Nombre,Correo\nAna Pérez,ana@ejemplo.cl\nLuis Soto,luis@ejemplo.cl\n".encode(),
+                "2027-1/escala_notas.json": b'{"minima": 1.0, "maxima": 7.0}\n',
+            }
+            self.workers.add(c)
+            self.organizacion = self.organizacion or f"{c}-curso.cloudflareaccess.com"
+            host = urllib.parse.urlsplit(web).netloc
+            for nombre, dominio in ((f"{curso.upper()} sitio", host), (f"{curso.upper()} motor", f"{host}/api/motor"),
+                                    (f"{curso.upper()} subir", f"{host}/api/subir")):
+                self.apps.append({"id": secrets.token_hex(8), "name": nombre, "domain": dominio})
+            self.plantilla.setdefault("configuracion.json", b"{}")
+            _, filas = cuestionario.revisar_textos({"usos": "tests"})
+            valores = {
+                "CURSO": curso.upper(), "NOMBRE_CURSO": "Curso de demostración", "FIRMA": f"Equipo {curso.upper()}",
+                "CORREO_REMITENTE": claves["correo-remitente"], "CLOUDFLARE_ACCOUNT_ID": CUENTA_CF,
+                "CLOUDFLARE_D1_ID": self.bases[c], "WEB_URL": web, "GCP_PROYECTO": proyecto,
+                "GCP_REGION": "us-central1", "MOTOR_URL": self.servicios[m.servicio],
+                "ACCESO_EQUIPO": self.organizacion, "ACCESO_AUD": "aud" + "0" * 61, "ACCESO_CORREOS": correos,
+                **{cuestionario.PREFIJO + f["clave"].upper(): f["valor"] for f in filas if not f["error"]},
+            }
+            self._secreto(config_nube.nombre(curso), config_nube.contenido(valores, "a1b2c3d"), proyecto,
+                          {config_nube.ETIQUETA: "config"})
+        return valores
+
+    def _secreto(self, nombre: str, valor: str, proyecto: str, etiquetas: dict | None = None) -> None:
+        self.secretos[nombre] = [valor]
+        self.secretos_info[nombre] = {"proyecto": proyecto, "etiquetas": dict(etiquetas or {})}
 
     # ------------------------------------------------------------ programas
 
@@ -203,6 +277,8 @@ class NubeFalsa:
             return ""
 
         no_existe = lambda que: (1, "", f"ERROR: (gcloud) NOT_FOUND: {que} was not found\n")  # noqa: E731
+        if l.startswith("auth list"):
+            return 0, f"{CUENTA_GOOGLE}\n", ""
         if l.startswith("projects describe "):
             p = args[2]
             if p not in self.proyectos:
@@ -210,7 +286,21 @@ class NubeFalsa:
                                "or you do not have permission to access it.\n")
             if "projectNumber" in l:
                 return 0, self.proyectos[p]["numero"] + "\n", ""
-            return 0, "ACTIVE\n", ""
+            return 0, self.proyectos[p].get("estado", "ACTIVE") + "\n", ""
+        if l.startswith("projects list"):
+            return 0, "".join(f"{p}\n" for p, d in sorted(self.proyectos.items())
+                              if d.get("estado", "ACTIVE") == "ACTIVE"), ""
+        if l.startswith("projects delete "):
+            p = args[2]
+            if p not in self.proyectos:
+                return no_existe(p)
+            self._dormir(1)
+            self.proyectos[p]["estado"] = "DELETE_REQUESTED"
+            # Lo que vive en el proyecto deja de verse con él.
+            for nombre in [n for n, i in self.secretos_info.items() if i["proyecto"] == p]:
+                self.secretos.pop(nombre, None)
+                self.secretos_info.pop(nombre, None)
+            return 0, "", f"Deleted [https://cloudresourcemanager.googleapis.com/v1/projects/{p}].\n"
         if l.startswith("projects create "):
             p = args[2]
             self._dormir(1.5)
@@ -218,7 +308,8 @@ class NubeFalsa:
                 return 1, "", ("ERROR: (gcloud.projects.create) Project creation failed. The project ID "
                                "you specified is already in use by another project. Please try an "
                                "alternative ID.\n")
-            self.proyectos[p] = {"facturacion": "", "numero": str(100000000000 + len(self.proyectos))}
+            self.proyectos[p] = {"facturacion": "", "numero": str(100000000000 + len(self.proyectos)),
+                                 "estado": "ACTIVE"}
             return 0, "", f"Create in progress for [https://cloudresourcemanager.googleapis.com/v1/projects/{p}].\n"
         if l.startswith("projects get-iam-policy "):
             return 0, '{"bindings": []}\n', ""
@@ -242,10 +333,20 @@ class NubeFalsa:
             self.proyectos.setdefault(args[3], {"numero": "100000000099"})["facturacion"] = opcion("billing-account")
             return 0, "billingEnabled: true\n", ""
         if l.startswith("billing budgets list"):
-            return 0, "".join(f"{n}\n" for n in sorted(self.presupuestos)), ""
+            if "--format=json" in args:
+                return 0, json.dumps(self.presupuestos), ""
+            return 0, "".join(f"{b['displayName']}\n" for b in self.presupuestos), ""
         if l.startswith("billing budgets create"):
-            self.presupuestos.add(opcion("display-name"))
+            proyecto = opcion("filter-projects").removeprefix("projects/")
+            numero = self.proyectos.get(proyecto, {}).get("numero", proyecto)
+            self.presupuestos.append({"name": f"billingAccounts/{opcion('billing-account')}/budgets/"
+                                              f"{secrets.token_hex(4)}",
+                                      "displayName": opcion("display-name"),
+                                      "budgetFilter": {"projects": [f"projects/{numero}"]}})
             return 0, "", "Created budget.\n"
+        if l.startswith("billing budgets delete "):
+            self.presupuestos = [b for b in self.presupuestos if b["name"] != args[3]]
+            return 0, "", f"Deleted budget [{args[3]}].\n"
         if l.startswith("services enable"):
             self._dormir(1.5)
             return 0, "Operation finished successfully.\n", ""
@@ -258,8 +359,21 @@ class NubeFalsa:
             return 0, "Updated IAM policy.\n", ""
         if l.startswith("secrets describe "):
             return (0, f"name: {args[2]}\n", "") if args[2] in self.secretos else no_existe(args[2])
+        if l.startswith("secrets list"):
+            proyecto, filtro = opcion("project"), opcion("filter")
+            m = re.fullmatch(r"labels\.([a-z0-9_-]+)=([a-z0-9_-]+)", filtro)
+            return 0, "".join(f"{n}\n" for n, i in sorted(self.secretos_info.items())
+                              if i["proyecto"] == proyecto and n in self.secretos
+                              and (not m or i["etiquetas"].get(m.group(1)) == m.group(2))), ""
+        if l.startswith("secrets delete "):
+            if args[2] not in self.secretos:
+                return no_existe(args[2])
+            self.secretos.pop(args[2])
+            self.secretos_info.pop(args[2], None)
+            return 0, "", f"Deleted secret [{args[2]}].\n"
         if l.startswith("secrets create "):
-            self.secretos[args[2]] = [entrada or ""]
+            etiquetas = dict(x.split("=", 1) for x in opcion("labels").split(",") if "=" in x)
+            self._secreto(args[2], entrada or "", opcion("project"), etiquetas)
             return 0, "", f"Created version [1] of the secret [{args[2]}].\n"
         if l.startswith("secrets versions access latest"):
             nombre = opcion("secret")
@@ -315,6 +429,15 @@ class NubeFalsa:
                        "🌀 Executing on remote database DB:\n✅ 0001_inicial.sql\n"), ""
         if args[:3] == ["d1", "migrations", "list"]:
             return 0, "✅ No migrations to apply!\n", ""
+        if args[:2] == ["d1", "export"]:
+            base = args[2]
+            if base not in self.bases:
+                return 1, "", f"✘ [ERROR] Couldn't find DB with name '{base}'\n"
+            salida = next((a.split("=", 1)[1] for a in args if a.startswith("--output=")), "")
+            self._dormir(1)
+            Path(salida).write_text(f"-- copia inventada de la base {base}\nCREATE TABLE alumnos (correo TEXT);\n"
+                                    "INSERT INTO alumnos VALUES ('ana@ejemplo.cl');\n", encoding="utf-8")
+            return 0, f"🌀 Exporting...\n🌀 Downloading SQL to {salida}\n🎉 Done!\n", ""
         if args[:1] == ["deploy"]:
             self._dormir(2.5)
             config = args[args.index("--config") + 1] if "--config" in args else "wrangler.toml"
@@ -342,7 +465,7 @@ class NubeFalsa:
         for nombre, dominio in nuevas:
             ya = any(a["domain"] == dominio for a in self.apps)
             if not ya:
-                self.apps.append({"name": nombre, "domain": dominio})
+                self.apps.append({"id": secrets.token_hex(8), "name": nombre, "domain": dominio})
             lineas.append(f"{'Actualizada' if ya else 'Creada'}: {nombre} ({dominio})")
         lineas += ["", f"Pueden entrar: {', '.join(correos)}",
                    f"{config} actualizado. Falta publicar el sitio."]
@@ -381,6 +504,8 @@ class NubeFalsa:
             return 200, {"choices": [{"message": {"content": "ok"}}]}
         if url.startswith(CF_API):
             return self._cloudflare(metodo, url[len(CF_API):], token, datos)
+        if url.endswith("/salud") and any(url == f"{u}/salud" for u in self.servicios.values()):
+            return 200, {"ok": True}
         if "/api/motor/archivos/_template" in url and metodo == "GET":
             if not self.workers:
                 return 404, b"no existe"
@@ -400,11 +525,15 @@ class NubeFalsa:
             return error(401, 1000, "Invalid API Token")
         if ruta == "/user/tokens/verify":
             return ok({"id": "t", "status": "active"})
+        cuenta = OTRA_CUENTA_CF if "otra-cuenta" in token else CUENTA_CF
         if ruta.startswith("/accounts?"):
-            return ok([{"id": CUENTA_CF, "name": "Curso.abc123@gmail.com's Account"}])
+            return ok([{"id": cuenta, "name": "Curso.abc123@gmail.com's Account" if cuenta == CUENTA_CF
+                        else "Otra cuenta"}])
         m = re.match(r"/accounts/([0-9a-f]{32})(/[^?]*)(\?.*)?$", ruta)
         if not m:
             return error(404, 7003, "Could not route")
+        if m.group(1) != cuenta:
+            return error(404, 7003, "Could not route to /accounts, perhaps your object identifier is invalid?")
         resto, consulta = m.group(2), m.group(3) or ""
         cuerpo = json.loads(datos.decode() or "{}") if datos else {}
         if resto == "/tokens/verify":
@@ -416,6 +545,26 @@ class NubeFalsa:
             return ok({"subdomain": self.subdominio}) if self.subdominio else error(404, 10007, "no subdomain")
         if resto == "/workers/scripts":
             return ok([{"id": w} for w in sorted(self.workers)])
+        if m2 := re.fullmatch(r"/workers/scripts/([^/]+)", resto):
+            if metodo == "DELETE":
+                if m2.group(1) not in self.workers:
+                    return error(404, 10007, "workers.api.error.script_not_found")
+                self.workers.discard(m2.group(1))
+                return ok(None)
+        if m2 := re.fullmatch(r"/access/apps/([^/]+)", resto):
+            if metodo == "DELETE":
+                antes = len(self.apps)
+                self.apps = [a for a in self.apps if a.get("id") != m2.group(1)]
+                return ok({"id": m2.group(1)}) if len(self.apps) < antes else error(404, 12130, "app not found")
+        if m2 := re.fullmatch(r"/d1/database/([^/]+)", resto):
+            if metodo == "DELETE":
+                if "no-borra" in token:
+                    return error(403, 7500, "Not allowed to delete this database")
+                nombre = next((n for n, u in self.bases.items() if u == m2.group(1)), None)
+                if nombre is None:
+                    return error(404, 7404, "database not found")
+                del self.bases[nombre]
+                return ok(None)
         if resto == "/d1/database":
             if metodo == "POST":
                 self.bases[cuerpo["name"]] = f"{secrets.token_hex(4)}-0000-4000-8000-{secrets.token_hex(6)}"
@@ -434,8 +583,31 @@ class NubeFalsa:
                     self.buckets.add(cuerpo["name"])
                     return ok({"name": cuerpo["name"]})
                 return ok({"buckets": [{"name": b} for b in sorted(self.buckets)]})
-            nombre = urllib.parse.unquote(resto.split("/", 3)[3])
-            return ok({"name": nombre}) if nombre in self.buckets else error(404, 10006, "bucket not found")
+            partes = resto.split("/", 5)  # ["", "r2", "buckets", <bucket>, "objects", <clave>]
+            nombre = urllib.parse.unquote(partes[3])
+            if nombre not in self.buckets:
+                return error(404, 10006, "bucket not found")
+            objetos = self.objetos.setdefault(nombre, {})
+            if len(partes) == 5 and partes[4] == "objects":
+                return 200, {"success": True, "errors": [], "result": [{"key": k} for k in sorted(objetos)],
+                             "result_info": {"is_truncated": False}}
+            if len(partes) == 6 and partes[4] == "objects":
+                clave = urllib.parse.unquote(partes[5])
+                if clave not in objetos:
+                    return error(404, 10007, "object not found")
+                if metodo == "DELETE":
+                    del objetos[clave]
+                    return ok(None)
+                if "roto" in clave:
+                    return 500, b"error inventado al leer el archivo"
+                return 200, objetos[clave]
+            if metodo == "DELETE":
+                if objetos:
+                    return error(409, 10008, "The bucket you tried to delete is not empty")
+                self.buckets.discard(nombre)
+                self.objetos.pop(nombre, None)
+                return ok(None)
+            return ok({"name": nombre})
         if resto == "/access/organizations":
             if metodo == "POST":
                 if "sin-zt" in token:

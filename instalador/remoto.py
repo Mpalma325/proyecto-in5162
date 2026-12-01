@@ -196,13 +196,16 @@ class PreguntadorRemoto:
 def correr(comando: str, valores: dict, avance, *, consultar=None, respuestas: dict | None = None,
            ej: Ejecutor | None = None, cuenta_google: str = "", entregar=None,
            smtp=smtplib.SMTP, imap=imaplib.IMAP4_SSL, esperar=time.sleep,
-           env: EntornoMemoria | None = None) -> tuple[int, EntornoMemoria]:
+           env: EntornoMemoria | None = None, version: str = "",
+           datos: dict | None = None) -> tuple[int, EntornoMemoria]:
     """Corre `comando` (instalar, estado...) sin terminal.
 
     `valores` se agregan al .env en memoria (`env`, nuevo si no se da: para
     retomar se pasa el de la corrida anterior, que sabe lo que ya se hizo).
-    `avance(tipo, texto)` recibe «linea» y «programa». Devuelve el código de
-    salida y el .env como quedó."""
+    `avance(tipo, texto)` recibe «linea» y «programa». `version` es el commit
+    del enlace (queda en la configuración guardada del curso) y `datos`, si se
+    da, recibe lo que el comando deja para la página (las filas de `estado`).
+    Devuelve el código de salida y el .env como quedó."""
     from . import principal
 
     env = env if env is not None else EntornoMemoria()
@@ -223,6 +226,7 @@ def correr(comando: str, valores: dict, avance, *, consultar=None, respuestas: d
     if ej.transmitir is None:
         ej.transmitir = lambda linea: avance("programa", linea)
     ctx = principal.Contexto(ej=ej, env=env, preg=preg, escribir=escribir, smtp=smtp, imap=imap,
-                             esperar=esperar, enlace=True, cuenta_google=cuenta_google, entregar=entregar)
+                             esperar=esperar, enlace=True, cuenta_google=cuenta_google, entregar=entregar,
+                             version=version, datos=datos if datos is not None else {})
     codigo = principal.correr(ctx, Namespace(accion=comando, simular=ej.simular, sin_git=True))
     return codigo, env

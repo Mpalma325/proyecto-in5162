@@ -7,7 +7,10 @@ creó para él, y nada más.
 
 1. Respaldo. Baja todos los archivos del bucket del curso y exporta la base D1
    a respaldos/desmontar/<CURSO>-<fecha>/ (git ignora esa carpeta: tiene datos
-   de alumnos). Si el respaldo falla, no se borra nada.
+   de alumnos). Desde el enlace de instalación no hay carpeta: el respaldo se
+   arma como un .zip en memoria y la página lo ofrece para descargar; el
+   servicio no acepta la confirmación hasta que se descargó. Si el respaldo
+   falla, no se borra nada.
 2. Lista. Lo que existe y es de este curso, según los nombres que deja el
    instalador: el Worker <curso>, las aplicaciones de Access del dominio del
    sitio, la base D1 <curso>, el bucket <curso>-semestres, la alerta de
@@ -18,9 +21,12 @@ creó para él, y nada más.
    no tiene el nombre que le pone el instalador (<curso>-cursos…), puede tener
    otras cosas: se pregunta aparte y hay que escribir su id.
 4. Borrado, en orden: el Worker primero (el sitio deja de responder), después
-   Access, la base y el bucket, y al final la alerta y el proyecto. Un proyecto
-   borrado queda apagado 30 días y se recupera con `gcloud projects undelete`;
-   lo de Cloudflare no se recupera.
+   Access, la base y el bucket, y al final la alerta y el proyecto. Si algo de
+   Cloudflare no se pudo borrar, lo de Google queda: el proyecto guarda la
+   configuración del curso (instalador/config_nube.py), que el enlace necesita
+   para encontrarlo e intentar de nuevo. Un proyecto borrado queda apagado 30
+   días y se recupera con `gcloud projects undelete`; lo de Cloudflare no se
+   recupera.
 
 No toca el equipo de Zero Trust, la cuenta de facturación, el token de
 Cloudflare ni la clave de OpenAI: si ya no sirven, se borran a mano. El .env
@@ -31,7 +37,11 @@ con esto.
 
 from __future__ import annotations
 
+import io
 import json
+import shutil
+import tempfile
+import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -51,6 +61,7 @@ class Recurso:
     nombre: str
     borrar: object  # () -> (ok, detalle)
     aparte: bool = False  # el proyecto de Google con otro nombre: se confirma por separado
+    google: bool = False  # se borra solo si lo de Cloudflare se borró entero
 
 
 @dataclass
@@ -211,12 +222,19 @@ def armar_plan(ctx, cf: Cuenta) -> Plan:
         for nombre in alertas:
             plan.recursos.append(Recurso("alerta de presupuesto", f"{curso.upper()} motor", lambda n=nombre: _hecho(
                 ej.correr(_g("billing", "budgets", "delete", n, f"--billing-account={cuenta}", "--quiet"),
-                          puede_fallar=True))))
+                          puede_fallar=True)), google=True))
         propio = proyecto.startswith(f"{c[:15]}-cursos")
+        guardada = f"{c}-config"
+        if not propio and ej.existe(_g("secrets", "describe", guardada, "--project", proyecto)):
+            # Si el proyecto queda, que el enlace no siga mostrando un curso sin sitio.
+            plan.recursos.append(Recurso(
+                "configuración guardada del curso", f"{guardada} (en {proyecto})",
+                lambda: _hecho(ej.correr(_g("secrets", "delete", guardada, "--project", proyecto, "--quiet"),
+                                         puede_fallar=True)), google=True))
         plan.recursos.append(Recurso(
             "proyecto de Google Cloud (el motor)" if propio else "proyecto de Google Cloud, con todo lo que tenga",
             proyecto, lambda: _hecho(ej.correr(_g("projects", "delete", proyecto, "--quiet"), puede_fallar=True)),
-            aparte=not propio))
+            aparte=not propio, google=True))
     elif proyecto:
         plan.avisos.append(f"El proyecto {proyecto} ya no está activo en Google Cloud.")
     return plan
@@ -225,11 +243,39 @@ def armar_plan(ctx, cf: Cuenta) -> Plan:
 # ---------------------------------------------------------------- respaldo
 
 
-def respaldar(ctx, cf: Cuenta) -> Path:
-    """Baja el bucket y exporta la base. Si algo falla, levanta Falla: no se borra nada."""
+class _Zip:
+    """El respaldo del enlace: un .zip en memoria. Los archivos entran uno a uno,
+    sin pasar por el disco (en Cloud Run el disco también es memoria)."""
+
+    def __init__(self, raiz: str):
+        self.raiz = raiz
+        self.memoria = io.BytesIO()
+        self.zip = zipfile.ZipFile(self.memoria, "w", zipfile.ZIP_DEFLATED)
+        self.n = 0
+
+    def poner(self, ruta: str, datos: bytes) -> None:
+        self.zip.writestr(f"{self.raiz}/{ruta}", datos)
+        self.n += 1
+
+    def cerrar(self) -> bytes:
+        self.zip.close()
+        return self.memoria.getvalue()
+
+
+def respaldar(ctx, cf: Cuenta) -> Path | str | None:
+    """Baja el bucket y exporta la base. Si algo falla, levanta Falla: no se borra nada.
+
+    En la terminal escribe en CARPETA_RESPALDOS y devuelve la carpeta. Desde el
+    enlace (ctx.enlace) arma un .zip, se lo entrega a la página con
+    ctx.entregar y devuelve su nombre, o None si no había nada que respaldar."""
     env, ej = ctx.env, ctx.ej
     c = env.get("CURSO").lower()
-    destino = CARPETA_RESPALDOS / f"{env.get('CURSO')}-{datetime.now():%Y%m%d-%H%M}"
+    nombre = f"{env.get('CURSO')}-{datetime.now():%Y%m%d-%H%M}"
+    destino = CARPETA_RESPALDOS / nombre
+    enlace = getattr(ctx, "enlace", False)
+    if enlace and not ctx.entregar:
+        raise Falla("Esta página no puede recibir el respaldo. No se borró nada.")
+    caja = _Zip(nombre) if enlace and not ej.simular else None
     bucket = f"{c}-semestres"
     claves = cf.objetos(bucket) if any(b.get("name") == bucket
                                         for b in cf.lista("/r2/buckets", "los buckets R2")) else []
@@ -240,7 +286,9 @@ def respaldar(ctx, cf: Cuenta) -> Path:
         estado, datos = cf.pedir("GET", f"/r2/buckets/{bucket}/objects/{quote(clave, safe='')}", crudo=True)
         if estado != 200 or not isinstance(datos, (bytes, bytearray)):
             raise Falla(f"No pude bajar {clave} (respondió {estado}). No se borró nada.")
-        if not ej.simular:
+        if caja:
+            caja.poner(f"semestres/{clave}", bytes(datos))
+        elif not ej.simular:
             archivo = destino / "semestres" / clave
             archivo.parent.mkdir(parents=True, exist_ok=True)
             archivo.write_bytes(bytes(datos))
@@ -249,28 +297,52 @@ def respaldar(ctx, cf: Cuenta) -> Path:
     if any(b.get("name") == c for b in cf.lista("/d1/database", "las bases D1")):
         config = WEB / nombre_config(env.get("CURSO"))
         if not config.exists() and not ej.simular:
-            raise Falla(f"Falta {_mostrar(config)}, que wrangler necesita para exportar la "
-                        "base. Corra primero  python3 instalar.py actualizar  (lo vuelve a generar). "
-                        "No se borró nada.")
-        if not ej.simular:
-            destino.mkdir(parents=True, exist_ok=True)
-        salida = destino / f"{c}.sql"
-        ej.correr(["npx", "wrangler", "d1", "export", c, "--remote", f"--output={salida}",
-                   "--config", config.name], cwd=WEB,
-                  env={"CLOUDFLARE_API_TOKEN": cf.token, "CLOUDFLARE_ACCOUNT_ID": cf.cuenta,
-                       "WRANGLER_SEND_METRICS": "false"})
+            raise Falla(f"Falta {_mostrar(config)}, que wrangler necesita para exportar la base. " + (
+                "Use «Actualizar» y después desmonte de nuevo. " if enlace else
+                "Corra primero  python3 instalar.py actualizar  (lo vuelve a generar). ") + "No se borró nada.")
+        # Desde el enlace, wrangler escribe en una carpeta temporal y el archivo pasa al .zip.
+        temporal = Path(tempfile.mkdtemp(prefix="respaldo-")) if caja else None
+        try:
+            if temporal is None and not ej.simular:
+                destino.mkdir(parents=True, exist_ok=True)
+            salida = (temporal or destino) / f"{c}.sql"
+            ej.correr(["npx", "wrangler", "d1", "export", c, "--remote", f"--output={salida}",
+                       "--config", config.name], cwd=WEB,
+                      env={"CLOUDFLARE_API_TOKEN": cf.token, "CLOUDFLARE_ACCOUNT_ID": cf.cuenta,
+                           "WRANGLER_SEND_METRICS": "false"})
+            if caja:
+                if not salida.exists():
+                    raise Falla("wrangler terminó sin dejar la copia de la base. No se borró nada.")
+                caja.poner(f"{c}.sql", salida.read_bytes())
+        finally:
+            if temporal:
+                shutil.rmtree(temporal, ignore_errors=True)
         ctx.escribir(f"  ✓ base {c} exportada")
-    return destino
+    if not caja:
+        return destino
+    contenido = caja.cerrar()
+    if not caja.n:
+        return None
+    ctx.entregar(f"{nombre}.zip", contenido)
+    return f"{nombre}.zip"
 
 
 # ---------------------------------------------------------------- el comando
 
 
+# Las claves de las dos confirmaciones. El enlace nunca las responde de
+# antemano: las escribe la persona cuando aparecen.
+CONFIRMAR = "CONFIRMAR"
+CONFIRMAR_PROYECTO = "CONFIRMAR_PROYECTO"
+
+
 def desmontar(ctx, args=None) -> int:
     env = ctx.env
+    enlace = getattr(ctx, "enlace", False)
     faltan = [k for k in ("CURSO", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID") if not env.get(k)]
     if faltan:
-        raise Falla("Al .env le falta " + ", ".join(faltan) + ": no sé qué curso desmontar.")
+        raise Falla(("A la configuración guardada del curso le falta " if enlace else "Al .env le falta ")
+                    + ", ".join(faltan) + ": no sé qué curso desmontar.")
     curso = env.get("CURSO")
     if curso.lower() == curso_base():
         raise Falla(f"{curso} es el curso base de este repositorio (web/wrangler.toml): no se desmonta "
@@ -289,7 +361,14 @@ def desmontar(ctx, args=None) -> int:
 
     paso("Respaldo", ctx.escribir)
     destino = respaldar(ctx, cf)
-    if not ctx.ej.simular:
+    if enlace and destino:
+        ctx.datos["respaldo"] = destino
+        ctx.escribir(f"  Quedó en {destino}. Descárguelo desde esta página antes de confirmar: tiene los")
+        ctx.escribir("  datos de los alumnos y, después de borrar, es la única copia. Este servicio lo guarda")
+        ctx.escribir("  hasta que usted lo borre o pasen dos horas.")
+    elif enlace:
+        ctx.escribir("  No había archivos ni base que respaldar.")
+    elif not ctx.ej.simular:
         ctx.escribir(f"  Quedó en {_mostrar(destino)}/")
 
     if ctx.ej.simular:
@@ -298,7 +377,7 @@ def desmontar(ctx, args=None) -> int:
     paso("Confirmación", ctx.escribir)
     ctx.escribir("  Lo de Cloudflare se borra para siempre; el proyecto de Google queda apagado")
     ctx.escribir("  30 días y después se borra solo.")
-    escrito = ctx.preg.pedir(f"Para borrar todo lo de la lista, escriba {curso}").strip()
+    escrito = ctx.preg.pedir(f"Para borrar todo lo de la lista, escriba {curso}", clave=CONFIRMAR).strip()
     if escrito != curso:
         ctx.escribir("  No coincide: no se borró nada.")
         return 1
@@ -308,7 +387,8 @@ def desmontar(ctx, args=None) -> int:
             ctx.escribir(f"  El proyecto {r.nombre} no lo creó el instalador con su nombre de siempre: puede")
             ctx.escribir("  tener otras cosas además del motor, y se borraría todo.")
             # Enter devuelve «dejarlo»: pedir() no acepta una respuesta vacía.
-            if ctx.preg.pedir(f"Para borrarlo igual, escriba {r.nombre}", defecto="dejarlo").strip() == r.nombre:
+            if ctx.preg.pedir(f"Para borrarlo igual, escriba {r.nombre}", defecto="dejarlo",
+                              clave=CONFIRMAR_PROYECTO).strip() == r.nombre:
                 borrar.append(r)
             else:
                 ctx.escribir(f"  · {r.nombre} queda como está.")
@@ -316,14 +396,26 @@ def desmontar(ctx, args=None) -> int:
     paso("Borrando", ctx.escribir)
     fallas = 0
     for r in borrar:
+        if r.google and fallas:
+            ctx.escribir(f"  · {r.tipo}: {r.nombre} queda para el próximo intento (falló algo de Cloudflare)")
+            continue
         ok, detalle = r.borrar()
         fallas += not ok
         ctx.escribir(f"  {'✓' if ok else '✗'} {r.tipo}: {r.nombre}" + (f" ({detalle})" if detalle else ""))
     if fallas:
-        ctx.escribir(f"\n{fallas} cosa(s) no se pudieron borrar. Corra de nuevo el mismo comando: lo que ya")
-        ctx.escribir("no existe se salta.")
+        if enlace:
+            ctx.escribir(f"\n{fallas} cosa(s) no se pudieron borrar. Use «Desmontar» de nuevo: lo que ya no")
+            ctx.escribir("existe se salta.")
+        else:
+            ctx.escribir(f"\n{fallas} cosa(s) no se pudieron borrar. Corra de nuevo el mismo comando: lo que ya")
+            ctx.escribir("no existe se salta.")
         return 1
+    ctx.datos["desmontado"] = True
     paso("Listo", ctx.escribir)
+    if enlace:
+        ctx.escribir("Queda por borrar a mano, si ya no sirven: el token de Cloudflare (My Profile › API")
+        ctx.escribir("Tokens) y la clave de OpenAI.")
+        return 0
     ctx.escribir("Queda por borrar a mano, si ya no sirven: el token de Cloudflare (My Profile › API")
     ctx.escribir("Tokens), la clave de OpenAI y el archivo .env de esta carpeta.")
     return 0
