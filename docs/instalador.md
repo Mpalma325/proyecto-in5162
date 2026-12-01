@@ -276,7 +276,7 @@ Decisión del 01/12/2026: la app OAuth del enlace es «Interna» y vive en el pr
 
 ### Desplegar (pasos a mano, una vez)
 
-Ninguno se ha hecho todavía.
+Hechos el 01/12/2026, del 1 al 5: app «Instalar la plataforma de tests y tareas», Interna, con openid, userinfo.email y cloud-platform; cliente web «Enlace de instalación» (`1063137034237-vb7p5v320l2sl5b63oj0k7105ieahspn.apps.googleusercontent.com`); servicio en https://enlace-instalacion-1063137034237.us-central1.run.app, revisión `enlace-instalacion-00001-r2d`.
 
 1. **Proyecto.** `in5162-coordinacion`, con facturación. Tiene que estar en la organización: una app «Interna» solo se puede crear en un proyecto de la organización.
 2. **Pantalla de consentimiento.** En `console.cloud.google.com`, con el proyecto elegido, «Google Auth Platform» (antes «Pantalla de consentimiento de OAuth»):
@@ -297,16 +297,13 @@ Ninguno se ha hecho todavía.
 
 ### Lo que no se probó del enlace
 
-Todo el enlace se probó solo con `NubeFalsa`. Con servicios reales falta comprobar:
+El 01/12/2026 se comprobó en producción: la imagen se construye y `/salud` responde; la dirección fija sirve como origen autorizado; y el inicio de sesión con Google entra con in5162@uchile.cl (ventana de Identity Services, COOP y tokeninfo). La consola muestra avisos de COOP sobre `window.closed` y de la CSP sobre un estilo en línea de Identity Services, sin efecto en el inicio de sesión. Con servicios reales falta comprobar:
 
 - `gcloud` con `CLOUDSDK_AUTH_ACCESS_TOKEN_FILE` en cada paso del motor, en particular `gcloud run deploy --source` (que sube el código a Cloud Storage y construye en Cloud Build) y `gcloud billing`.
 - Qué escribe `gcloud` cuando el token vence a mitad de un comando, y si `google.MARCAS_VENCIDO` lo reconoce.
 - La renovación del permiso con `prompt: ""` y `login_hint`: si Google la hace sin volver a mostrar el selector de cuentas.
-- `Referrer-Policy: strict-origin-when-cross-origin` y la COOP con la ventana de Google Identity Services.
-- La dirección fija de Cloud Run como origen autorizado de JavaScript.
 - Cuánto mantiene Cloud Run la instancia sin pedidos con `--no-cpu-throttling` y `--min-instances 0`.
 - Que las cuentas `@uchile.cl` en general (y no solo in5162@uchile.cl) puedan crear proyectos y cuentas de facturación, y que tengan Cloud Shell para el mantenimiento.
-- La imagen misma: no se ha construido.
 - Instalar de nuevo sobre un curso existente sin el `.env` (el mantenimiento con el enlace, sección 5.10 de la guía), salvo con `NubeFalsa`.
 
 Mantenimiento después del enlace: el enlace no deja `.env` ni carpeta. Cambiar claves, la lista de Access o la versión se hace instalando de nuevo con los mismos datos; `estado`, `cuestionario` y `desmontar` piden armar antes el `.env` en Cloud Shell con `python3 instalar.py`. Ofrecer el `.env` sin claves para descargar al final, o comandos de mantenimiento en el mismo enlace, queda como pregunta abierta.
