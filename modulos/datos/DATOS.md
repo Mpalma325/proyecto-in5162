@@ -37,6 +37,14 @@ agregaciones sirven igual desde un script, el motor o el navegador.
 del medio son el ciclo normal; `repregunta` y `tutoria` son las vueltas de
 conversación cuando el alumno pregunta sobre su corrección.
 
+Cuando la tutoría no responde una duda (correo sin texto, tope de vueltas, una
+de Tareas sin su pregunta o sin prompt, error del modelo o del envío) deja un
+`espera`: el texto del alumno en `Respuesta`, el motivo en `Detalle` y el
+Message-ID de su correo en `MessageId`. Va una vez por correo y sin `Ronda`,
+así no gasta vueltas ni entra al historial que ve el modelo. Si una corrida
+posterior la responde, queda su `repregunta` con el mismo Message-ID y el
+sitio la cuenta como respondida (`public/dudas.js`).
+
 `Ronda` vale 0 en el ciclo normal y 1..N en cada vuelta de tutoría. `MessageId`
 es el id del mensaje que produjo el evento y `RespondeA` el del mensaje al que
 contesta: con esos dos se encadena la conversación y se distingue una
