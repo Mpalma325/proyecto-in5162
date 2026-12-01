@@ -131,8 +131,9 @@ export const PESTANAS = {
   // Configuración (datos.js): los ids de #datos/<id>.
   datos: {
     preguntas: "tests", semestre: "tests", correccion: "tests",
-    entregas: "tareas", feedback: "tareas", contexto: "tareas",
-    probar: "criterio", rubricas: "rubricas",
+    entregas: "tareas", feedback: "tareas", contexto: "tareas", tolerancias: "tareas",
+    // Los criterios de las rúbricas van con ellas: solo con rúbrica.
+    probar: "criterio", rubricas: "rubricas", criterios: "rubricas",
   },
   // Resultados (app.js). Alumnos y Pendientes son de Tests: ahí se ve y se ajusta
   // cada nota, y Descargar datos trae la sábana con las notas del semestre.

@@ -20,8 +20,14 @@ import {
   contarCambios, diffLineas, filasDelLog, huella, ordenarVersiones, textoUsos, usosPorHuella, versionesDe,
 } from "./historial-prompts.js";
 import { escribirCsv, leerCsv, textoDeArchivo } from "./csv.js";
-import { cambiosProhibidos, editorPreguntas, enviosDeNotas, fechasDelHorario, textoFecha } from "./preguntas.js";
-import { cargarConfiguracion, RUTA_CONFIGURACION } from "./configuracion.js";
+import {
+  cambiosProhibidos, editorPreguntas, enviosDeNotas, fechasDelHorario, instanciasConPregunta, maxPreguntasUsadas, textoFecha,
+} from "./preguntas.js";
+import {
+  cargarConfiguracion, conOpcion, leerConfiguracion, MAX_PREGUNTAS_POR_TEST, MAX_ROTULO, OPCIONES, PARTES_CORREO,
+  partesParaGuardar, rotuloLimpio, RUTA_CONFIGURACION,
+} from "./configuracion.js";
+import { armarHtml, correccionDeEjemplo } from "./correccion.js";
 import {
   esLegado, gruposDe, LEGADO, MAX_GRUPOS, MAX_NOMBRE, nombresDe, problemasCambioGrupos, resolverGrupo,
 } from "./grupos.js";
@@ -38,6 +44,7 @@ import {
 } from "./precios.js";
 import { vistaProbarCriterio } from "./probar.js";
 import { vistaRubricas } from "./rubricas.js";
+import { vistaCriterios } from "./criterios-rubrica.js";
 import {
   conCorreccion, faltaBase, INTERRUPTORES, leerModulos, moduloDePestana, pestanaVisible, seccionesConfiguracion,
   seccionesParametros, seMuestra, textoOtraCorreccion, valorInterruptores,
@@ -1243,10 +1250,13 @@ function vistaParametros() {
   };
   // La lista del semestre va con la sección de los grupos: se ve y se oculta con ella.
   const gruposSemestre = seccionGruposSemestre();
+  // El límite de respuestas del semestre, con la tutoría.
+  const limiteRespuestas = seccionLimiteRespuestas();
   function ajustarSecciones() {
     const visibles = seccionesParametros(activosAhora(), valor);
     for (const [id, nodo] of Object.entries(secciones)) nodo.hidden = !visibles[id];
     gruposSemestre.hidden = !visibles.grupos;
+    limiteRespuestas.hidden = !visibles.tutoria;
     avisarGrupos();
   }
   ajustarSecciones();
@@ -1277,6 +1287,7 @@ function vistaParametros() {
     secciones.grupos,
     gruposSemestre,
     secciones.tutoria,
+    limiteRespuestas,
     formulario("Remitente de los correos", "El nombre que ve el alumno en los correos. La dirección no cambia.", [
         campoExplicado("Nombre del remitente", remitente, "Por ejemplo, «Coordinación IN5162». Vacío: solo la dirección."),
       ], () => ({ NOMBRE_REMITENTE: remitente.value.trim() }), "Guardado."),
@@ -1312,7 +1323,7 @@ function seccionGruposSemestre() {
     return seccion;
   }
   const textoSiExiste = (ruta) => (existe(ruta) ? leerTexto(ruta) : Promise.resolve(""));
-  Promise.all([cargarConfiguracion(semestre), textoSiExiste(RUTAS.alumnos), textoSiExiste(RUTAS.preguntas)])
+  Promise.all([confDelSemestre(), textoSiExiste(RUTAS.alumnos), textoSiExiste(RUTAS.preguntas)])
     .then(([conf, textoAlumnos, textoPreguntas]) => {
       if (conf.ilegible) {
         cuerpo.replaceChildren(caja("aviso", "configuracion.json no se puede leer. Se arregla en Semestre › Notas y "
@@ -1377,7 +1388,7 @@ function seccionGruposSemestre() {
         try {
           await guardarArchivo(RUTA_CONFIGURACION, `${JSON.stringify(nuevo, null, 2)}\n`, "application/json; charset=utf-8",
             `Grupos del semestre: ${quedan.length} (${nombresDe(quedan, true)})`);
-          conf.datos = nuevo;
+          actualizarConf(conf, nuevo);
           antes = quedan;
           campos.forEach((c, k) => { c.value = quedan[k].nombre; });
           dibujarLista();
@@ -1563,6 +1574,282 @@ function vistaPreguntas() {
       // etag y sin esto chocaría con el guardado que se acaba de hacer.
       alGuardar: async () => { archivos = await api(`/api/archivos/${encodeURIComponent(semestre)}`); },
     })];
+}
+
+// ---------------------------------------------------------------- opciones del semestre
+
+// configuracion.json leído una vez por pestaña dibujada: las secciones de una
+// misma pestaña que lo escriben (Notas y correo; Parámetros) comparten el
+// objeto, y cada Guardar parte de lo que guardó la otra. dibujar() lo olvida.
+let confVista = null;
+const confDelSemestre = () => {
+  confVista ??= cargarConfiguracion(semestre);
+  return confVista;
+};
+
+/**
+ * Deja `conf` (el de cargarConfiguracion) como quedó configuracion.json al
+ * guardar `nuevo`. El objeto `conf.datos` es el mismo de antes, con las claves
+ * de `nuevo`: otra sección que lo tenga a mano ve el cambio.
+ */
+function actualizarConf(conf, nuevo) {
+  const datos = conf.datos && typeof conf.datos === "object" ? conf.datos : {};
+  for (const k of Object.keys(datos)) if (!(k in nuevo)) delete datos[k];
+  Object.assign(datos, nuevo);
+  Object.assign(conf, leerConfiguracion(JSON.stringify(datos)), { datos });
+}
+
+const unirY = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs.at(-1)}` : xs[0] ?? "");
+
+/**
+ * Una sección con opciones enteras del semestre (configuracion.json; OPCIONES
+ * en configuracion.js), con su propio Guardar. Lo que no se entiende rige con
+ * el valor por defecto, y se avisa: Guardar lo deja escrito bien. Sin el
+ * archivo, el primer Guardar lo crea con lo que regía sin él (conOpcion). Un
+ * valor igual al de defecto no se escribe: sin la clave, todo como siempre.
+ * `campos` (o una función que los promete): [{ clave, etiqueta, explicacion(defecto),
+ * minimo?, detalle(valor) }]. `minimo` sube el mínimo de OPCIONES.
+ */
+function seccionOpciones(titulo, texto, campos, { alGuardar } = {}) {
+  const cuerpo = el("div", {}, el("p", { class: "cargando" }, "Leyendo configuracion.json…"));
+  const seccion = el("fieldset", { class: "seccion" }, el("legend", {}, titulo), cuerpo);
+  if (!semestre) {
+    cuerpo.replaceChildren(el("p", { class: "nota-pie" }, "Elige un semestre arriba."));
+    return seccion;
+  }
+  Promise.all([confDelSemestre(), typeof campos === "function" ? campos() : campos]).then(([conf, lista]) => {
+    const entradas = lista.map((c) => {
+      const [defecto, minimo, maximo] = OPCIONES[c.clave];
+      const desde = Math.min(maximo, Math.max(minimo, c.minimo ?? minimo));
+      const input = numero({ min: String(desde), max: String(maximo), step: "1", required: true,
+        value: String(conf.opciones[c.clave]) });
+      return { ...c, input, defecto, desde, maximo };
+    });
+    const claves = entradas.map((e) => e.clave);
+    const problemas = conf.problemasOpciones.filter((x) => claves.some((k) => x.startsWith(`${k} `)));
+    // Un valor guardado que no se entiende, o un archivo ilegible: Guardar lo arregla aunque no se cambie nada.
+    let arreglar = problemas.length > 0 || conf.ilegible;
+    const guardar = el("button", { class: "primario", type: "button", disabled: true }, "Guardar");
+    const estado = el("span", { class: "estado-guardado" }, "Sin cambios");
+    const avisos = el("div");
+    const mensaje = el("div");
+    const cambiadas = () => entradas.filter((e) => Number(e.input.value) !== conf.opciones[e.clave]);
+    const revisar = () => {
+      const malo = entradas.find((e) => !e.input.checkValidity());
+      const hay = cambiadas().length > 0 || arreglar;
+      guardar.disabled = !hay && !malo;
+      estado.textContent = malo ? `${malo.etiqueta}: un entero de ${malo.desde} a ${malo.maximo}`
+        : hay ? "Cambios sin guardar" : "Sin cambios";
+      estado.classList.toggle("pendiente", hay || Boolean(malo));
+      if (hay) parametrosSinGuardar.add(titulo); else parametrosSinGuardar.delete(titulo);
+      sinGuardar = parametrosSinGuardar.size > 0;
+    };
+    guardar.addEventListener("click", async () => {
+      const malo = entradas.find((e) => !e.input.checkValidity());
+      if (malo) { malo.input.reportValidity(); return; }
+      guardar.disabled = true;
+      const valores = Object.fromEntries(entradas.map((e) => [e.clave, Number(e.input.value)]));
+      const nuevo = conOpcion(conf, valores);
+      for (const e of entradas) if (nuevo[e.clave] === e.defecto) delete nuevo[e.clave];
+      const dichas = cambiadas().length ? cambiadas() : entradas;
+      try {
+        await guardarArchivo(RUTA_CONFIGURACION, `${JSON.stringify(nuevo, null, 2)}\n`, "application/json; charset=utf-8",
+          `${titulo}: ${dichas.map((e) => e.detalle(Number(e.input.value))).join("; ")}`);
+        actualizarConf(conf, nuevo);
+        arreglar = false;
+        avisos.replaceChildren();
+        mensaje.replaceChildren(caja("exito", "Guardado."));
+        alGuardar?.(conf);
+      } catch (e) {
+        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+      }
+      revisar();
+    });
+    avisos.replaceChildren(...[
+      conf.ilegible ? caja("aviso", "configuracion.json no se puede leer. Guardar lo reemplaza, y las instancias sin "
+        + "modo elegido esperan revisión.") : null,
+      problemas.length ? caja("aviso", el("span", {}, `En configuracion.json: ${problemas.join("; ")}. `
+        + "Guardar lo deja escrito bien.")) : null].filter(Boolean));
+    cuerpo.replaceChildren(...[
+      texto ? el("p", { class: "nota-pie" }, texto) : null,
+      avisos,
+      el("div", { class: "fila-campos" }, entradas.map((e) => campoExplicado(e.etiqueta, e.input, e.explicacion(e.defecto)))),
+      el("div", { class: "acciones" }, guardar, estado), mensaje].filter(Boolean));
+    cuerpo.addEventListener("input", () => { mensaje.replaceChildren(); revisar(); });
+    revisar();
+  }).catch((e) => cuerpo.replaceChildren(caja("aviso", `No pude leer configuracion.json: ${e.message}`)));
+  return seccion;
+}
+
+/**
+ * Cuántas preguntas puede tener cada instancia de Tests (preguntas_por_test;
+ * de 1 a 9, por defecto 3). No baja de la más alta que ya usa alguna
+ * instancia: esas preguntas dejarían de enviarse.
+ */
+function seccionPreguntasPorTest() {
+  return seccionOpciones("Preguntas por test", "Cuántas preguntas puede tener cada instancia, en cada grupo. "
+    + "Al subirlo, el editor de Preguntas deja agregar más; cada una lleva su pauta y, si se corrige con rúbrica, su rúbrica.",
+  async () => {
+    const texto = existe(RUTAS.preguntas) ? await leerTexto(RUTAS.preguntas) : "";
+    const datos = texto.trim() ? leerCsv(texto) : null;
+    const usadas = maxPreguntasUsadas(datos);
+    const quienes = usadas > 1 ? instanciasConPregunta(datos, usadas) : [];
+    const nombres = quienes.length > 4 ? [...quienes.slice(0, 3), `${quienes.length - 3} más`] : quienes;
+    return [{
+      clave: "preguntas_por_test", etiqueta: "Preguntas por instancia", minimo: usadas,
+      explicacion: (d) => `De ${Math.max(1, usadas)} a ${MAX_PREGUNTAS_POR_TEST}. Por defecto, ${d}.`
+        + (usadas > 1 ? ` No baja de ${usadas}: ${unirY(nombres)} ${quienes.length === 1 ? "tiene" : "tienen"} `
+          + `la pregunta ${usadas}.` : ""),
+      detalle: (v) => `${v} ${v === 1 ? "pregunta" : "preguntas"} por instancia`,
+    }];
+  });
+}
+
+/**
+ * Qué partes del correo de corrección se ven y con qué rótulo (correo_partes).
+ * Vale para las correcciones con pauta o con rúbrica en JSON (las de 2026-2,
+ * en HTML, salen como siempre), desde el próximo correo que se arme. La vista
+ * previa usa una corrección inventada y la escala del semestre.
+ */
+function seccionPartesCorreo() {
+  const cuerpo = el("div", {}, el("p", { class: "cargando" }, "Leyendo configuracion.json…"));
+  const seccion = el("fieldset", { class: "seccion" }, el("legend", {}, "Partes del correo de corrección"), cuerpo);
+  const textoEscala_ = existe(ARCHIVO_ESCALA) ? leerTexto(ARCHIVO_ESCALA).catch(() => null) : Promise.resolve(null);
+  Promise.all([confDelSemestre(), textoEscala_]).then(([conf, textoEscalaNotas]) => {
+    const escala = leerEscala(textoEscalaNotas).escala || undefined;
+    const filas = PARTES_CORREO.map((p) => {
+      const actual = conf.opciones.correo_partes[p.id];
+      const mostrar = el("input", { type: "checkbox", checked: actual.mostrar,
+        "aria-label": `Mostrar ${p.nombre.toLowerCase()}` });
+      // El del título depende de con qué corrige el semestre.
+      const deSiempre = p.rotulo || (conf.correccion === "rubrica" ? "EVALUACIÓN SEGÚN RÚBRICA" : "EVALUACIÓN SEGÚN PAUTA");
+      const rotulo = el("input", { type: "text", value: actual.rotulo, size: 28, maxlength: String(MAX_ROTULO),
+        placeholder: deSiempre, pattern: "[^<>]*", title: `Hasta ${MAX_ROTULO} caracteres, sin < ni >`,
+        "aria-label": `Rótulo de ${p.nombre.toLowerCase()}` });
+      return { ...p, mostrar, rotulo };
+    });
+    const leidas = () => Object.fromEntries(filas.map((f) => [f.id, { mostrar: f.mostrar.checked,
+      rotulo: rotuloLimpio(f.rotulo.value) ?? "" }]));
+    const guardadas = () => JSON.stringify(partesParaGuardar(conf.opciones.correo_partes));
+    const problemas = conf.problemasOpciones.filter((x) => x.startsWith("correo_partes"));
+    let arreglar = problemas.length > 0 || conf.ilegible;
+    const guardar = el("button", { class: "primario", type: "button", disabled: true }, "Guardar");
+    const estado = el("span", { class: "estado-guardado" }, "Sin cambios");
+    const avisos = el("div");
+    const mensaje = el("div");
+    const metodo = el("select", { "aria-label": "Vista previa" },
+      el("option", { value: "pauta", selected: conf.correccion !== "rubrica" }, "con pauta"),
+      el("option", { value: "rubrica", selected: conf.correccion === "rubrica" }, "con rúbrica"));
+    const previa = el("div", { class: "previa-correo" });
+    const dibujarPrevia = () => {
+      const c = correccionDeEjemplo(metodo.value, escala);
+      previa.innerHTML = armarHtml(c, conf.muestra, escala, leidas());
+    };
+    const CLAVE = "Partes del correo de corrección";
+    const revisar = () => {
+      const malo = filas.find((f) => !f.rotulo.checkValidity() || rotuloLimpio(f.rotulo.value) === null);
+      const hay = JSON.stringify(partesParaGuardar(leidas())) !== guardadas() || arreglar;
+      guardar.disabled = !hay || Boolean(malo);
+      estado.textContent = malo ? `${malo.nombre}: hasta ${MAX_ROTULO} caracteres, sin < ni >`
+        : hay ? "Cambios sin guardar" : "Sin cambios";
+      estado.classList.toggle("pendiente", hay || Boolean(malo));
+      if (hay) parametrosSinGuardar.add(CLAVE); else parametrosSinGuardar.delete(CLAVE);
+      sinGuardar = parametrosSinGuardar.size > 0;
+      dibujarPrevia();
+    };
+    guardar.addEventListener("click", async () => {
+      guardar.disabled = true;
+      const partes = partesParaGuardar(leidas());
+      const nuevo = conOpcion(conf, { correo_partes: partes });
+      if (!Object.keys(partes).length) delete nuevo.correo_partes;
+      const ocultas = filas.filter((f) => !f.mostrar.checked).map((f) => f.nombre.toLowerCase());
+      const renombradas = filas.filter((f) => f.mostrar.checked && rotuloLimpio(f.rotulo.value))
+        .map((f) => `${f.nombre.toLowerCase()} «${rotuloLimpio(f.rotulo.value)}»`);
+      const detalle = [ocultas.length ? `sin ${unirY(ocultas)}` : "", renombradas.length ? `rótulos: ${renombradas.join(", ")}` : ""]
+        .filter(Boolean).join("; ") || "todas las partes, con sus rótulos de siempre";
+      try {
+        await guardarArchivo(RUTA_CONFIGURACION, `${JSON.stringify(nuevo, null, 2)}\n`, "application/json; charset=utf-8",
+          `Partes del correo de corrección: ${detalle}`);
+        actualizarConf(conf, nuevo);
+        arreglar = false;
+        avisos.replaceChildren();
+        mensaje.replaceChildren(caja("exito", "Guardado. Vale para los correos que se armen desde ahora."));
+      } catch (e) {
+        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+      }
+      revisar();
+    });
+    avisos.replaceChildren(...[
+      conf.ilegible ? caja("aviso", "configuracion.json no se puede leer. Guardar lo reemplaza, y las instancias sin "
+        + "modo elegido esperan revisión.") : null,
+      problemas.length ? caja("aviso", `En configuracion.json: ${problemas.join("; ")}. Guardar lo deja escrito bien.`)
+        : null].filter(Boolean));
+    const tabla = el("table", { class: "partes-correo" },
+      el("thead", {}, el("tr", {}, el("th", {}, "Mostrar"), el("th", {}, "Parte"), el("th", {}, "Rótulo"))),
+      el("tbody", {}, filas.map((f) => el("tr", {},
+        el("td", {}, f.mostrar),
+        el("td", {}, f.nombre, f.con.length === 1 ? el("span", { class: "explicacion" }, " solo con pauta") : null),
+        el("td", {}, f.rotulo)))));
+    metodo.addEventListener("change", dibujarPrevia);
+    cuerpo.replaceChildren(
+      el("p", { class: "nota-pie" }, "Qué ve el alumno en el bloque de su corrección. Un rótulo vacío usa el de siempre "
+        + "(el que se ve en gris). Lo que el semestre oculta con «En el correo de corrección, mostrar» sigue oculto."),
+      avisos,
+      el("div", { class: "tabla-envoltura" }, tabla),
+      el("div", { class: "acciones" }, guardar, estado), mensaje,
+      el("details", { class: "vista-previa", open: true },
+        el("summary", {}, "Vista previa"),
+        el("p", { class: "nota-pie" }, el("label", { class: "campo-en-linea" }, "Corrección de ejemplo", metodo),
+          " Con la escala y los números que muestra el semestre."),
+        previa),
+      el("p", { class: "nota-pie" }, "Las correcciones de 2026-2 (en HTML) salen como siempre. La nota final no se "
+        + "oculta aquí: se elige arriba."));
+    cuerpo.addEventListener("input", () => { mensaje.replaceChildren(); revisar(); });
+    cuerpo.addEventListener("change", () => { mensaje.replaceChildren(); revisar(); });
+    revisar();
+  }).catch((e) => cuerpo.replaceChildren(caja("aviso", `No pude leer configuracion.json: ${e.message}`)));
+  return seccion;
+}
+
+/** Parámetros › Tutoría, en el semestre elegido: cuántas veces responde la IA en una conversación. */
+function seccionLimiteRespuestas() {
+  return seccionOpciones(semestre ? `Límite de respuestas por conversación en ${semestre}` : "Límite de respuestas por conversación",
+    "Cuántas veces responde la tutoría a un alumno sobre una misma instancia de Tests o tarea. Al llegar al límite "
+    + "deja de responderle: su correo queda sin leer y espera a alguien del equipo, como las dudas que la tutoría no "
+    + "responde.",
+  [{
+    clave: "limite_respuestas_tutoria", etiqueta: "Límite de respuestas por conversación",
+    explicacion: (d) => `De ${OPCIONES.limite_respuestas_tutoria[1]} a ${OPCIONES.limite_respuestas_tutoria[2]}. `
+      + `Por defecto, ${d}.`,
+    detalle: (v) => `${v}`,
+  }]);
+}
+
+/**
+ * Tareas › Tolerancias: cuánto puede atrasarse un envío programado de las
+ * preguntas de una tarea y seguir contando el plazo desde la hora programada
+ * (tareas_atraso_tolerado), y bajo cuántos caracteres una entrega cuenta como
+ * casi vacía y no se le hacen preguntas (tareas_minimo_caracteres).
+ */
+function vistaTolerancias() {
+  return [
+    el("p", { class: "uso-pestana" }, "Dos márgenes de las tareas de este semestre. Valen desde el próximo trabajo."),
+    seccionOpciones("Tolerancias de Tareas", null, [
+      {
+        clave: "tareas_atraso_tolerado", etiqueta: "Atraso tolerado del envío (minutos)",
+        explicacion: (d) => `Si el envío programado de las preguntas sale con más atraso que esto, el plazo para `
+          + `responder se cuenta desde que salió y no desde la hora programada. De 0 a `
+          + `${OPCIONES.tareas_atraso_tolerado[2]}. Por defecto, ${d}.`,
+        detalle: (v) => `atraso tolerado ${v} min`,
+      },
+      {
+        clave: "tareas_minimo_caracteres", etiqueta: "Mínimo de caracteres de una entrega",
+        explicacion: (d) => `Sumando las cuatro preguntas. Una entrega más corta cuenta como casi vacía: el chequeo la `
+          + `marca y no se le hacen preguntas. Con 0 no se mira el largo. Por defecto, ${d.toLocaleString("es-CL")}.`,
+        detalle: (v) => `mínimo ${v.toLocaleString("es-CL")} caracteres`,
+      },
+    ]),
+  ];
 }
 
 // ---------------------------------------------------------------- semestre
@@ -1789,16 +2076,19 @@ function camposHorario(actual, alCambiar) {
  */
 function vistaSemestre() {
   const nodo = el("div", {}, el("p", { class: "cargando" }, "Leyendo configuracion.json…"));
-  cargarConfiguracion(semestre).then((conf) => {
+  // Las opciones del semestre se pueden elegir también sin configuracion.json:
+  // el primer Guardar lo crea con lo que regía sin él.
+  const opciones = () => [seccionPreguntasPorTest(), seccionPartesCorreo()];
+  confDelSemestre().then((conf) => {
     if (!conf.existe) {
       nodo.replaceChildren(
         el("p", {}, `${semestre} usa la configuración de antes: cada corrección de Tests sale al alumno apenas `
           + "queda lista, con puntajes y nota."),
         el("p", { class: "nota-pie" }, "Los semestres nuevos traen configuracion.json, con horario, contenido del "
-          + "correo y escala de notas."));
+          + "correo y escala de notas."),
+        ...opciones());
       return;
     }
-    const datos = conf.datos || {};
     const muestra = el("select", {}, MUESTRAS.map(([v, t]) => el("option", { value: v, selected: conf.muestra === v }, t)));
     // Un archivo o un horario que no se entienden se pueden reemplazar sin cambiar nada antes.
     const guardar = el("button", { class: "primario", type: "button",
@@ -1823,6 +2113,8 @@ function vistaSemestre() {
       const partes = [];
       if (cambiaMuestra()) partes.push(`el correo muestra ${MUESTRAS.find(([v]) => v === muestra.value)?.[1] ?? muestra.value}`);
       if (cambiaHorario(h)) partes.push(h ? `horario: ${textoHorario(h)}` : "sin horario por defecto");
+      // Lo de ahora, con lo que hayan guardado las otras secciones de esta pestaña.
+      const datos = conf.datos || {};
       try {
         // Las demás claves (también `revision`, el respaldo de las instancias) se guardan como estaban.
         const nuevo = { ...datos, ...(conf.ilegible ? { revision: conf.modo } : {}), correo_muestra: muestra.value };
@@ -1831,8 +2123,7 @@ function vistaSemestre() {
         await guardarArchivo(RUTA_CONFIGURACION, `${JSON.stringify(nuevo, null, 2)}\n`, "application/json; charset=utf-8",
           `Configuración del semestre: ${partes.join("; ")}`);
         sinGuardar = false;
-        Object.assign(conf, { muestra: muestra.value, ilegible: false, horario: h, errorHorario: "" });
-        Object.assign(datos, nuevo);
+        actualizarConf(conf, nuevo);
         mensaje.replaceChildren(caja("exito", "Guardado."));
       } catch (e) {
         mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
@@ -1855,7 +2146,8 @@ function vistaSemestre() {
         + "«Ningún número»: solo comentarios."),
       el("div", { class: "acciones" }, guardar), mensaje,
       el("h4", {}, "Escala de notas de Tests"),
-      seccionEscala()].filter(Boolean));
+      seccionEscala(),
+      ...opciones()].filter(Boolean));
   }).catch((e) => nodo.replaceChildren(caja("aviso", `No pude leer configuracion.json: ${e.message}`)));
   return [nodo];
 }
@@ -1932,11 +2224,15 @@ const SECCIONES = [
     ["rubricas", "Rúbricas", () => vistaRubricas({ semestre, instancia: semanaPreguntas,
       alElegir: (n) => { semanaPreguntas = n; history.replaceState(null, "", `#datos/rubricas/${n}`); },
       alCambiar: (hay) => { sinGuardar = hay; } })],
+    ["criterios", "Criterios", () => [vistaCriterios({ semestre,
+      alCambiar: (hay) => { sinGuardar = hay; },
+      alGuardar: async () => { archivos = await api(`/api/archivos/${encodeURIComponent(semestre)}`); } })]],
   ]],
   ["Tareas", [
     ["entregas", "Entregas", vistaEntregas],
     ["feedback", "Feedback", vistaFeedback],
     ["contexto", "Contexto", vistaContexto],
+    ["tolerancias", "Tolerancias", vistaTolerancias],
   ]],
   ["La IA", [
     ["prompts", "Prompts", vistaPrompts],
@@ -1981,6 +2277,9 @@ function pestanasDatos() {
 }
 
 function dibujar() {
+  // Cada pestaña lee configuracion.json de nuevo y parte sin cambios pendientes.
+  confVista = null;
+  parametrosSinGuardar.clear();
   const actual = PESTANAS.find(([id]) => id === sub) || PESTANAS[0];
   sub = actual[0];
   const [, , vista] = actual;
