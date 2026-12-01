@@ -594,7 +594,20 @@ with semestre_desechable(base="_template", sid="_tmp_avisos") as (sid, tmp):
     # ------------------------------------------------------------ 7. gemelas
     titulo("7. las gemelas de la página dan lo mismo")
     from modulos.datos import _csv
+    from modulos.semestre import configuracion as Cf
     from modulos.tareas import alumnos as TA
+    # Los grupos (grupos.js): sin la clave, una lista, una vacía, nombres raros y más de 50.
+    confs_g = [None, {"revision": "auto"}, {"grupos": ["Azul", "  Verde   claro ", "", "Rojo"]},
+               {"grupos": []}, {"grupos": "Azul"}, {"grupos": [f"Equipo {i}" for i in range(55)]},
+               {"grupos": ["x" * 60, 7, None, "Ñandú 🦆"]}]
+    antes_n = [{"Nombre": "Ana", "Correo": "a@x.cl", "Grupo": "g1"},
+               {"Nombre": "Eva", "Correo": "e@x.cl", "Grupo": "Verde claro"},
+               {"Nombre": "Iván", "Correo": "i@x.cl", "Grupo": ""}]
+    despues_n = [{"Nombre": "Ana", "Correo": "a@x.cl", "Grupo": "Azul"},
+                 {"Nombre": "Eva", "Correo": "e@x.cl", "Grupo": "g4"},
+                 {"Nombre": "Iván", "Correo": "i@x.cl", "Grupo": "G1"}]
+    notas_n = [{"Correo": c, "Flujo": "test", "Item": "1", "Enviado": "2026-11-20T10:15:00-03:00"}
+               for c in ("a@x.cl", "e@x.cl", "i@x.cl")]
     rebotes_g = [{"correo": "Ana.Perez@ejemplo.cl", "fecha": "2026-11-23T13:00:00+00:00", "asunto": "Control 2",
                   "motivo": "550"},
                  {"correo": "ana.perez@ejemplo.cl", "fecha": "2026-11-24T13:00:00+00:00", "asunto": "Control 3"},
@@ -634,6 +647,15 @@ with semestre_desechable(base="_template", sid="_tmp_avisos") as (sid, tmp):
          A.texto_grupos_cambiados(cambiados[:1])),
         ("textoGruposCambiados, dos", "comun.textoGruposCambiados", [cambiados], A.texto_grupos_cambiados(cambiados)),
         ("conTestEnviado", "comun.conTestEnviado", [notas_g], sorted(A.con_test_enviado(notas_g))),
+        *[(f"gruposDe {json.dumps(conf, ensure_ascii=False)[:40]}", "grupos.gruposDe", [conf],
+           [vars(g) for g in Cf.grupos_de(conf, avisar=False)]) for conf in confs_g],
+        *[(f"resolverGrupo {valor!r}", "grupos.resolver", [valor, conf],
+           (Cf.resolver(valor, Cf.grupos_de(conf)) or Cf.Grupo("", "", "")).clave or None)
+          for valor in ("g3", " G2 ", "verde  claro", "VERDE CLARO", "Azul", "control", "", None, "g9")
+          for conf in (confs_g[2], None)],
+        ("gruposCambiados con la lista", "comun.gruposCambiadosConLista",
+         [antes_n, despues_n, notas_n, confs_g[2]],
+         A.grupos_cambiados(antes_n, despues_n, notas_n, Cf.grupos_de(confs_g[2]))),
         ("preguntasRepetidas", "preguntas.repetidas", [texto_nuevo],
          P.preguntas_repetidas(P.leer_archivo().filas)),
         ("preguntasRepetidas, formato antiguo", "preguntas.repetidas", [legado_csv],

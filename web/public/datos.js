@@ -22,6 +22,9 @@ import {
 import { escribirCsv, leerCsv, textoDeArchivo } from "./csv.js";
 import { cambiosProhibidos, editorPreguntas, enviosDeNotas, fechasDelHorario, textoFecha } from "./preguntas.js";
 import { cargarConfiguracion, RUTA_CONFIGURACION } from "./configuracion.js";
+import {
+  esLegado, gruposDe, LEGADO, MAX_GRUPOS, MAX_NOMBRE, nombresDe, problemasCambioGrupos, resolverGrupo,
+} from "./grupos.js";
 import { DIAS_EN_ORDEN, leerHorario, mismoHorario, textoHorario } from "./horario.js";
 import { PROMPTS, problemasDePrompt } from "./prompts.js";
 import {
@@ -332,8 +335,9 @@ async function bloqueoDeGrupos() {
 async function revisarAlumnos(datos) {
   const problemas = problemasAlumnos(datos);
   if (!existe(RUTAS.alumnos)) return problemas;
-  const [antes, fijos] = await Promise.all([leerTexto(RUTAS.alumnos), existe("notas.csv") ? leerTexto("notas.csv") : ""]);
-  const cambiados = gruposCambiados(comoObjetos(antes), filasDe(datos), comoObjetos(fijos));
+  const [antes, fijos, conf] = await Promise.all([leerTexto(RUTAS.alumnos),
+    existe("notas.csv") ? leerTexto("notas.csv") : "", cargarConfiguracion(semestre).catch(() => null)]);
+  const cambiados = gruposCambiados(comoObjetos(antes), filasDe(datos), comoObjetos(fijos), conf?.grupos ?? LEGADO);
   return cambiados.length ? [...problemas, textoGruposCambiados(cambiados)] : problemas;
 }
 
@@ -1215,8 +1219,9 @@ function vistaParametros() {
       NOTA_MAX: entre(notaMax, 1.1, 10).toFixed(1),
       TAREA_DEFAULT: tareaDef.value.trim(),
     }), "Guardado."),
-    grupos: formulario("Grupos Control y Tratamiento", "Cada alumno recibe la versión de la pregunta de su grupo.", [
-      el("label", { class: "campo interruptor" }, grupos, "Usar dos grupos (Control y Tratamiento)"),
+    grupos: formulario("Grupos", "Cada alumno recibe la versión de la pregunta de su grupo. Cuántos grupos hay "
+      + "y cómo se llaman se elige en cada semestre, aquí abajo.", [
+      el("label", { class: "campo interruptor" }, grupos, "Repartir a los alumnos en grupos"),
       campoExplicado("Semilla del sorteo", semilla, "Solo afecta a quienes aún no tienen grupo."),
     ], () => ({
       GRUPO_CONTROL_TRATAMIENTO: grupos.checked ? "true" : "false",
@@ -1231,14 +1236,17 @@ function vistaParametros() {
   // Un interruptor encendido se ve aunque su módulo esté apagado, para poder
   // apagarlo. Al apagarlo la sección sigue a la vista hasta volver a la pestaña.
   const avisoGrupos = el("p", { class: "nota-pie" },
-    "El experimento está apagado, pero el reparto en dos grupos sigue encendido.");
+    "El experimento con grupos está apagado, pero el reparto en grupos sigue encendido.");
   secciones.grupos.insertBefore(avisoGrupos, secciones.grupos.querySelector(".fila-campos"));
   const avisarGrupos = () => {
     avisoGrupos.hidden = seMuestra(activosAhora(), "experimento") || valor("GRUPO_CONTROL_TRATAMIENTO") === "false";
   };
+  // La lista del semestre va con la sección de los grupos: se ve y se oculta con ella.
+  const gruposSemestre = seccionGruposSemestre();
   function ajustarSecciones() {
     const visibles = seccionesParametros(activosAhora(), valor);
     for (const [id, nodo] of Object.entries(secciones)) nodo.hidden = !visibles[id];
+    gruposSemestre.hidden = !visibles.grupos;
     avisarGrupos();
   }
   ajustarSecciones();
@@ -1267,6 +1275,7 @@ function vistaParametros() {
     }), "Guardado."),
     secciones.tareas,
     secciones.grupos,
+    gruposSemestre,
     secciones.tutoria,
     formulario("Remitente de los correos", "El nombre que ve el alumno en los correos. La dirección no cambia.", [
         campoExplicado("Nombre del remitente", remitente, "Por ejemplo, «Coordinación IN5162». Vacío: solo la dirección."),
@@ -1283,6 +1292,115 @@ function vistaParametros() {
         el("p", { class: "nota-pie" }, "Para cambiarlas, en Cloud Shell, en la carpeta del proyecto: "
           + "python3 instalar.py credenciales. Sin instalar.py: actualiza el .env y corre motor/desplegar.ps1."))),
   ];
+}
+
+/**
+ * Parámetros › Grupos, la lista del semestre elegido: cuántos grupos hay y
+ * cómo se llaman (configuracion.json, `grupos`; grupos.js). Los alumnos y las
+ * preguntas van por el número del grupo (g3, «G3 P1»), así que el nombre se
+ * cambia cuando se quiera. Se agregan y se quitan al final, y no se quita un
+ * grupo con alumnos o con su versión de alguna pregunta. Un semestre sin la
+ * lista (2026-2 y antes) sigue con Control y Tratamiento y no se convierte
+ * desde aquí: su preguntas.csv y su alumnos.csv dicen esos nombres.
+ */
+function seccionGruposSemestre() {
+  const cuerpo = el("div", {}, el("p", { class: "cargando" }, "Leyendo configuracion.json…"));
+  const seccion = el("fieldset", { class: "seccion" },
+    el("legend", {}, semestre ? `Grupos de ${semestre}` : "Grupos del semestre"), cuerpo);
+  if (!semestre) {
+    cuerpo.replaceChildren(el("p", { class: "nota-pie" }, "Elige un semestre arriba para ver sus grupos."));
+    return seccion;
+  }
+  const textoSiExiste = (ruta) => (existe(ruta) ? leerTexto(ruta) : Promise.resolve(""));
+  Promise.all([cargarConfiguracion(semestre), textoSiExiste(RUTAS.alumnos), textoSiExiste(RUTAS.preguntas)])
+    .then(([conf, textoAlumnos, textoPreguntas]) => {
+      if (conf.ilegible) {
+        cuerpo.replaceChildren(caja("aviso", "configuracion.json no se puede leer. Se arregla en Semestre › Notas y "
+          + "correo; mientras tanto el semestre usa Control y Tratamiento."));
+        return;
+      }
+      if (esLegado(conf.grupos)) {
+        cuerpo.replaceChildren(
+          el("p", {}, `${semestre} usa los dos grupos de antes, Control y Tratamiento.`),
+          el("p", { class: "nota-pie" }, "Los semestres nuevos traen su lista de grupos: ahí se elige cuántos son "
+            + `(hasta ${MAX_GRUPOS}) y cómo se llaman.`));
+        return;
+      }
+      const alumnos = comoObjetos(textoAlumnos);
+      const preguntas = textoPreguntas.trim() ? leerCsv(textoPreguntas) : null;
+      const CLAVE = "Grupos del semestre";
+      let antes = conf.grupos;
+      const enGrupo = (g) => alumnos.filter((a) => resolverGrupo(a.Grupo, antes) === g).length;
+      const campo = (nombre) => el("input", { type: "text", value: nombre, maxlength: String(MAX_NOMBRE), size: 24 });
+      let campos = antes.map((g) => campo(g.nombre));
+      const lista = el("ol", { class: "lista-grupos" });
+      const dibujarLista = () => lista.replaceChildren(...campos.map((c, k) => {
+        c.setAttribute("aria-label", `Nombre del grupo ${k + 1}`);
+        const n = antes[k] ? enGrupo(antes[k]) : 0;
+        return el("li", {}, c, el("span", { class: "clave-grupo" }, `g${k + 1} · ${n === 1 ? "1 alumno" : `${n} alumnos`}`));
+      }));
+      const cuantos = numero({ min: "1", max: String(MAX_GRUPOS), step: "1", value: String(antes.length) });
+      const guardar = el("button", { class: "primario", type: "button", disabled: true }, "Guardar");
+      const estado = el("span", { class: "estado-guardado" }, "Sin cambios");
+      const avisos = el("div");
+      const mensaje = el("div");
+      const limpio = (t) => t.split(/\s+/).filter(Boolean).join(" ");
+      const nombres = () => campos.map((c) => limpio(c.value));
+      const revisar = () => {
+        const hay = JSON.stringify(nombres()) !== JSON.stringify(antes.map((g) => g.nombre));
+        const problemas = hay ? problemasCambioGrupos(antes, nombres(), alumnos, preguntas) : [];
+        avisos.replaceChildren(...(problemas.length
+          ? [caja("aviso", el("ul", {}, problemas.map((p) => el("li", {}, p))))] : []));
+        guardar.disabled = !hay || problemas.length > 0;
+        estado.textContent = problemas.length ? "No se puede guardar" : hay ? "Cambios sin guardar" : "Sin cambios";
+        estado.classList.toggle("pendiente", hay);
+        if (hay) parametrosSinGuardar.add(CLAVE); else parametrosSinGuardar.delete(CLAVE);
+        sinGuardar = parametrosSinGuardar.size > 0;
+      };
+      cuantos.addEventListener("change", () => {
+        const n = Math.min(MAX_GRUPOS, Math.max(1, Math.round(Number(cuantos.value)) || campos.length));
+        cuantos.value = String(n);
+        while (campos.length < n) campos.push(campo(`Grupo ${campos.length + 1}`));
+        campos = campos.slice(0, n);
+        dibujarLista();
+        mensaje.replaceChildren();
+        revisar();
+      });
+      lista.addEventListener("input", () => { mensaje.replaceChildren(); revisar(); });
+      guardar.addEventListener("click", async () => {
+        const nuevos = nombres();
+        if (problemasCambioGrupos(antes, nuevos, alumnos, preguntas).length) return;
+        guardar.disabled = true;
+        const nuevo = { ...conf.datos, grupos: nuevos };
+        const quedan = gruposDe(nuevo);
+        try {
+          await guardarArchivo(RUTA_CONFIGURACION, `${JSON.stringify(nuevo, null, 2)}\n`, "application/json; charset=utf-8",
+            `Grupos del semestre: ${quedan.length} (${nombresDe(quedan, true)})`);
+          conf.datos = nuevo;
+          antes = quedan;
+          campos.forEach((c, k) => { c.value = quedan[k].nombre; });
+          dibujarLista();
+          mensaje.replaceChildren(caja("exito", "Guardado."));
+        } catch (e) {
+          mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        }
+        revisar();
+      });
+      dibujarLista();
+      cuerpo.replaceChildren(
+        el("p", { class: "nota-pie" }, "Un grupo sin versión propia de una pregunta recibe la del primero. El nombre "
+          + "se puede cambiar cuando quieras: los alumnos y las preguntas van por el número del grupo (g1, g2…)."),
+        el("div", { class: "fila-campos" }, campoExplicado("Número de grupos", cuantos,
+          `De 1 a ${MAX_GRUPOS}. Se agregan y se quitan al final.`)),
+        lista,
+        el("p", { class: "nota-pie" }, "El primer envío real reparte a los alumnos sin grupo, parejo y al azar. "
+          + "Si agregas un grupo después, los que lleguen irán primero a él, hasta emparejar. No se quita un grupo "
+          + "que ya tiene alumnos o su versión de alguna pregunta."),
+        avisos,
+        el("div", { class: "acciones" }, guardar, estado), mensaje);
+    })
+    .catch((e) => cuerpo.replaceChildren(caja("aviso", `No pude leer los grupos del semestre: ${e.message}`)));
+  return seccion;
 }
 
 /**

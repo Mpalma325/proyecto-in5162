@@ -370,6 +370,18 @@ input[type=datetime-local] {
   background: var(--info-fondo); color: var(--acento);
 }
 .pildora.tratamiento { background: var(--ok-fondo); color: var(--ok); }
+/* Con la lista de grupos (grupos.js): una versión debajo de otra, cada una con su píldora. */
+.cabeza-variante { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.variantes-grupos { display: flex; flex-direction: column; gap: 14px; }
+.variantes-grupos > .variante + .variante, .sin-version { border-top: 1px dashed var(--linea); padding-top: 12px; }
+.sin-version .nota-pie { margin: 0 0 8px; }
+.sin-version .acciones { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.sin-version select { max-width: 100%; }
+/* Parámetros › Grupos: los nombres del semestre, en dos columnas si caben. */
+.lista-grupos { columns: 2 260px; column-gap: 24px; margin: 12px 0; padding-left: 28px; }
+.lista-grupos li { margin: 0 0 10px; break-inside: avoid; }
+.lista-grupos input { max-width: 100%; }
+.clave-grupo { display: block; font-size: 12px; color: var(--tenue); }
 .vista-previa .asunto { font-size: 14px; margin: 8px 0; }
 iframe.correo {
   width: 100%; height: 520px; border: 1px solid var(--linea); border-radius: 8px; background: #fff;

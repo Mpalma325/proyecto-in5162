@@ -24,7 +24,8 @@ import {
 import { leerConfiguracion } from "./configuracion.js";
 import * as E from "./escala.js";
 import { POR_DEFECTO } from "./escala.js";
-import { asuntoDe, interruptorDeInstancia, leerSemana } from "./preguntas.js";
+import { grupoEfectivo } from "./grupos.js";
+import { asuntoDe, conGrupos, interruptorDeInstancia, ladoDe, leerSemana } from "./preguntas.js";
 
 export const TESTS = "test";
 export const APROBADA = "aprobada";
@@ -466,25 +467,27 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
     }));
     const filasAlumnos = objetosCsv(alumnos.texto);
     const escalaLeida = E.leerEscala(escala.texto);
+    const conf = leerConfiguracion(configuracion.texto);
     datos = {
       log: objetosCsv(log.texto), notas: objetosCsv(notas.texto), plantilla: plantilla.texto,
       nombres: new Map(filasAlumnos.map((a) => [String(a.Correo || "").trim().toLowerCase(), a.Nombre || ""])),
       // El grupo no se muestra: solo dice cuántas preguntas tuvo cada alumno.
-      grupos: new Map(filasAlumnos.map((a) => [String(a.Correo || "").trim().toLowerCase(),
-        String(a.Grupo || "control").trim().toLowerCase()])),
+      grupos: new Map(filasAlumnos.map((a) => [String(a.Correo || "").trim().toLowerCase(), String(a.Grupo || "")])),
+      listaGrupos: conf.grupos,
       decisionesPorId, archivosPorId,
       escala: escalaLeida.escala, errorEscala: escalaLeida.error,
-      muestra: leerConfiguracion(configuracion.texto).muestra,
+      muestra: conf.muestra,
       formatoNuevo: pideJson(prompt.texto),
     };
   }
 
   /** Cuántas preguntas no vacías tuvo el alumno en esa instancia (las de su grupo), o null si no se sabe. */
   function nPreguntasDe(correo, n) {
-    const inst = ciclo?.preguntas ? leerSemana(ciclo.preguntas, n) : null;
+    const inst = ciclo?.preguntas ? leerSemana(conGrupos(ciclo.preguntas, datos.listaGrupos), n) : null;
     if (!inst?.preguntas) return null;
-    const g = datos.grupos.get(correo) === "tratamiento" ? "tratamiento" : "control";
-    return inst.preguntas.map((p) => (p.igual ? p.control : p[g])?.texto?.trim()).filter(Boolean).length || null;
+    // El suyo o, sin uno que exista, el primero: lo mismo con que se le envió (enviar.py).
+    const g = grupoEfectivo(datos.grupos.get(correo), datos.listaGrupos).clave;
+    return inst.preguntas.map((p) => ladoDe(p, g)?.texto?.trim()).filter(Boolean).length || null;
   }
 
   const decisionesDe = (n) => datos.decisionesPorId.get(n) || {};

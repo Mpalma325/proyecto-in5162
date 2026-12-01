@@ -804,7 +804,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("«Lo que sigue» habla de lo que eligió: Tareas y las dos versiones de la pregunta",
           "Configuración › Tareas › Entregas" in " ".join(texto.split()) and "la de tratamiento" in " ".join(texto.split()))
     check("el sitio muestra solo lo marcado (Tests, Tareas y el experimento) y dice dónde se prende lo demás",
-          "el sitio muestra: Tests por correo, Tareas grupales, Experimento con dos grupos, Afinar la pauta "
+          "el sitio muestra: Tests por correo, Tareas grupales, Experimento con grupos, Afinar la pauta "
           "(lo demás se prende en "
           "Configuración › La IA › Parámetros)" in texto
           and "Parámetros › Módulos activos" in " ".join(texto.split()), texto[-2500:])

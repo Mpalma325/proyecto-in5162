@@ -18,10 +18,19 @@
 //              vacía, manda configuracion.json (modoInstancia). Se puede cambiar
 //              en cualquier momento y vale para lo que se corrija desde ahí.
 // En el código, `numero` es siempre el id; el número visible es `numeroTipo`.
+//
+// Los grupos (grupos.js): cada uno tiene sus columnas, «Control P1» y
+// «Tratamiento P1» en un semestre de antes, «G1 P1», «G2 P1»… en uno con la
+// lista de grupos. Cada pregunta trae, por clave de grupo, lo que recibe ese
+// grupo, e `igual` si todos reciben lo mismo. Con la lista de grupos trae
+// además `propias`: los grupos con su propia versión de esa pregunta; los
+// demás reciben la del primero. Un grupo sin ninguna columna llena no tiene
+// versión propia en la instancia y recibe la del primero (preguntas.py).
 
 import { api, caja, centrarSeleccion, conDetalle, confirmar, el, idDe, normalizar, pedirTrabajo, textoHtml,
   textoProgramado, urlTrabajos } from "./comun.js";
 import { escribirCsv, leerCsv } from "./csv.js";
+import { esLegado as sonLosDeAntes, gruposDe, LEGADO, nombresDe } from "./grupos.js";
 import {
   AUTO, AYUDA_REVISION, cargarConfiguracion, modoInstancia, REVISAR, ROTULO_REVISION,
 } from "./configuracion.js";
@@ -44,26 +53,75 @@ export function textoAlCierre(modo, cuando) {
 
 export const RUTA = "tests_semanales/data/preguntas.csv";
 const PLANTILLA_CORREO = "tests_semanales/prompts/correo_pregunta.md";
-const GRUPOS = ["control", "tratamiento"];
 const MAX_PREGUNTAS = 3;
 
 const titulo = (g) => g[0].toUpperCase() + g.slice(1);
-const columna = (grupo, i, pauta) => `${titulo(grupo)} ${pauta ? "Pauta " : ""}P${i}`;
+/** La columna de un grupo: «Control P1», «Tratamiento Pauta P2», «G3 P1». */
+const columna = (grupo, i, pauta) => `${grupo.prefijo} ${pauta ? "Pauta " : ""}P${i}`;
+const columnasDe = (g) => [false, true].flatMap((pauta) => [1, 2, 3].map((i) => columna(g, i, pauta)));
 const COLUMNAS = ["Semana", "Tema", "Fecha de Entrega",
-  ...GRUPOS.flatMap((g) => [1, 2, 3].flatMap((i) => [columna(g, i, false), columna(g, i, true)]))];
+  ...LEGADO.flatMap((g) => [1, 2, 3].flatMap((i) => [columna(g, i, false), columna(g, i, true)]))];
 const COLUMNAS_INSTANCIA = ["Instancia", "Tipo", "Numero", "Estado", "Envio", "Cierre"];
 /** El modo de revisión de cada instancia. Opcional: un archivo sin la columna la recibe al guardar un modo. */
 const COLUMNA_REVISION = "Revision";
-/** La cabecera de un preguntas.csv nuevo, la misma de la plantilla (semestres/_template). */
-export const CABECERA_NUEVA = [...COLUMNAS_INSTANCIA, COLUMNA_REVISION, "Tema", "Fecha de Entrega",
-  ...GRUPOS.flatMap((g) => [false, true].flatMap((pauta) => [1, 2, 3].map((i) => columna(g, i, pauta))))];
+/** La cabecera de un preguntas.csv nuevo con esos grupos: las columnas de cada uno van juntas. */
+export const cabeceraNueva = (grupos = LEGADO) => [...COLUMNAS_INSTANCIA, COLUMNA_REVISION, "Tema", "Fecha de Entrega",
+  ...grupos.flatMap(columnasDe)];
+/** La de un semestre de antes, la misma de la plantilla (semestres/_template). */
+export const CABECERA_NUEVA = cabeceraNueva(LEGADO);
 /** Los tipos que se sugieren al crear una instancia; se puede escribir otro. */
 export const TIPOS = ["Control", "Test", "Evaluación", "Instancia"];
 const TIPO_POR_DEFECTO = "Instancia";
 const ID = /^[1-9]\d{0,2}$/;
 const lleno = (s) => String(s ?? "").trim() !== "";
-/** Un preguntas.csv nuevo, con la cabecera y sin filas. */
-export const archivoVacio = () => ({ columnas: [...CABECERA_NUEVA], filas: [] });
+/**
+ * Un preguntas.csv nuevo, con la cabecera y sin filas. Con la lista de grupos,
+ * las columnas de los dos primeros: las demás se agregan cuando un grupo
+ * recibe su propia versión.
+ */
+export const archivoVacio = (grupos = LEGADO) => (sonLosDeAntes(grupos)
+  ? { columnas: [...CABECERA_NUEVA], filas: [] }
+  : { columnas: cabeceraNueva(grupos.slice(0, 2)), filas: [], grupos });
+
+/**
+ * Los grupos con que se lee el archivo: los del semestre, si se le pusieron
+ * (conGrupos); si no, los que dicen sus columnas: G1, G2… o, sin ellas,
+ * control y tratamiento.
+ */
+export function gruposDelArchivo(datos) {
+  if (datos?.grupos?.length) return datos.grupos;
+  const n = Math.max(0, ...(datos?.columnas || []).map((c) =>
+    Number(String(c).trim().match(/^G(\d{1,2}) (?:Pauta )?P[1-3]$/)?.[1] || 0)));
+  return n ? gruposDe({ grupos: Array.from({ length: n }, (_, k) => `Grupo ${k + 1}`) }) : LEGADO;
+}
+
+/** El archivo con los grupos del semestre (los de configuracion.json, grupos.js), para leerlo y escribirlo. */
+export const conGrupos = (datos, grupos) => (datos ? { ...datos, grupos } : datos);
+
+/** La clave del primer grupo de una pregunta: control, o g1 con la lista de grupos. */
+const primeraDe = (p) => ("control" in p ? "control" : "g1");
+
+/**
+ * Lo que recibe un grupo (su clave) en esa pregunta: su versión, o la del
+ * primero si la pregunta es igual para todos o ese grupo no tiene la suya.
+ */
+export function ladoDe(p, clave) {
+  const base = p[primeraDe(p)];
+  if (p.igual) return base;
+  if (p.propias) return p.propias.includes(clave) ? p[clave] : base;
+  return p[clave] ?? base;
+}
+
+/** Las versiones distintas de una pregunta: [{ grupos, lado }], la del primer grupo primero. */
+export function versionesDe(p, grupos) {
+  const salida = [];
+  for (const g of grupos) {
+    const lado = ladoDe(p, g.clave);
+    const misma = salida.find((v) => v.lado.texto === lado.texto && v.lado.pauta === lado.pauta);
+    if (misma) misma.grupos.push(g); else salida.push({ grupos: [g], lado });
+  }
+  return salida;
+}
 
 // ---------------------------------------------------------------- el archivo, sin pantalla
 
@@ -81,7 +139,10 @@ export function columnasFaltantes(datos) {
   const tiene = (c) => datos.columnas.includes(c);
   if (tiene("Semana") && tiene("Instancia")) return ["solo una de Semana o Instancia, no las dos"];
   if (!tiene("Instancia")) return COLUMNAS.filter((c) => !tiene(c));
-  return [...COLUMNAS_INSTANCIA, ...COLUMNAS.slice(1)].filter((c) => !tiene(c));
+  const grupos = gruposDelArchivo(datos);
+  // Con la lista de grupos basta con las del primero: las de los demás se agregan al escribir.
+  const deGrupos = sonLosDeAntes(grupos) ? COLUMNAS.slice(3) : columnasDe(grupos[0]);
+  return [...COLUMNAS_INSTANCIA, "Tema", "Fecha de Entrega", ...deGrupos].filter((c) => !tiene(c));
 }
 
 function numeroDe(datos, fila) {
@@ -117,24 +178,32 @@ const estadoDeTexto = (t) => (["", "confirmada"].includes(String(t ?? "").trim()
 
 /**
  * Una semana como se edita: tema, fecha y sus preguntas. Cada pregunta trae el
- * enunciado y la pauta de los dos grupos, y `igual` si los dos reciben lo
- * mismo. Si Tratamiento está entero vacío, el envío le manda lo de Control
- * (preguntas.py), así que esas preguntas también cuentan como iguales.
+ * enunciado y la pauta de cada grupo, y `igual` si todos reciben lo mismo. Un
+ * grupo con todas sus columnas vacías recibe lo del primero (preguntas.py),
+ * así que esas preguntas también cuentan como iguales. Con la lista de
+ * grupos, `propias` dice qué grupos tienen su versión de la pregunta.
  */
 export function leerSemana(datos, numero) {
   const fila = datos.filas.find((f) => numeroDe(datos, f) === numero);
   if (!fila) return null;
-  const v = (c) => fila[datos.columnas.indexOf(c)] ?? "";
-  const sinTratamiento = [1, 2, 3].every((i) => !lleno(v(columna("tratamiento", i, false)))
-    && !lleno(v(columna("tratamiento", i, true))));
+  const v = (c) => (datos.columnas.includes(c) ? fila[datos.columnas.indexOf(c)] ?? "" : "");
+  const grupos = gruposDelArchivo(datos);
+  const [primero, ...resto] = grupos;
+  const sinPropia = new Set(resto.filter((g) => [1, 2, 3].every((i) => !lleno(v(columna(g, i, false)))
+    && !lleno(v(columna(g, i, true))))).map((g) => g.clave));
   const preguntas = [];
   for (let i = 1; i <= MAX_PREGUNTAS; i++) {
-    const control = { texto: v(columna("control", i, false)), pauta: v(columna("control", i, true)) };
-    const tratamiento = sinTratamiento ? { ...control }
-      : { texto: v(columna("tratamiento", i, false)), pauta: v(columna("tratamiento", i, true)) };
-    if (![control.texto, control.pauta, tratamiento.texto, tratamiento.pauta].some(lleno)) continue;
-    const igual = control.texto === tratamiento.texto && control.pauta === tratamiento.pauta;
-    preguntas.push({ control, tratamiento, igual });
+    const base = { texto: v(columna(primero, i, false)), pauta: v(columna(primero, i, true)) };
+    const p = { [primero.clave]: base };
+    for (const g of resto) {
+      p[g.clave] = sinPropia.has(g.clave) ? { ...base } : { texto: v(columna(g, i, false)), pauta: v(columna(g, i, true)) };
+    }
+    if (!grupos.some((g) => lleno(p[g.clave].texto) || lleno(p[g.clave].pauta))) continue;
+    const propias = resto.filter((g) => p[g.clave].texto !== base.texto || p[g.clave].pauta !== base.pauta)
+      .map((g) => g.clave);
+    p.igual = !propias.length;
+    if (!sonLosDeAntes(grupos)) p.propias = propias;
+    preguntas.push(p);
   }
   const s = { numero, tema: v("Tema"), fecha: v("Fecha de Entrega"), preguntas };
   if (esLegado(datos)) return s;
@@ -158,7 +227,7 @@ export const textoRevision = (modo) => (modo === AUTO ? "el feedback sale solo" 
  * Qué cambió en una semana, en una frase para el registro: "Semana 11: cambió
  * la fecha de entrega y la pregunta 2 (control)". `antes` es null si es nueva.
  */
-export function cambiosSemana(numero, antes, despues) {
+export function cambiosSemana(numero, antes, despues, grupos = null) {
   const quien = despues.tipo ? nombreDe(despues) : `Semana ${numero}`;
   if (!antes) return despues.tipo ? `${quien}: instancia nueva` : `Semana ${numero}: semana nueva`;
   const cambios = [];
@@ -174,11 +243,17 @@ export function cambiosSemana(numero, antes, despues) {
     const d = despues.preguntas[i];
     if (!a) { cambios.push(`agregó la pregunta ${i + 1}`); continue; }
     if (!d) { cambios.push(`quitó la pregunta ${i + 1}`); continue; }
-    const grupos = GRUPOS.filter((g) => a[g].texto !== d[g].texto || a[g].pauta !== d[g].pauta);
-    if (!grupos.length) continue;
-    const partes = [...new Set(grupos.flatMap((g) => [a[g].texto !== d[g].texto && "enunciado",
-      a[g].pauta !== d[g].pauta && "pauta"]).filter(Boolean))].join(" y ");
-    cambios.push(`la pregunta ${i + 1} (${partes}${d.igual ? "" : `, ${grupos.join(" y ")}`})`);
+    // De antes: «control y tratamiento», como siempre; con la lista, los nombres.
+    const lista = grupos || ("control" in d ? LEGADO : Object.keys(d).filter((k) => /^g\d+$/.test(k))
+      .map((clave) => ({ clave, nombre: `Grupo ${clave.slice(1)}` })));
+    const cambiaron = lista.filter((g) => ladoDe(a, g.clave).texto !== ladoDe(d, g.clave).texto
+      || ladoDe(a, g.clave).pauta !== ladoDe(d, g.clave).pauta);
+    if (!cambiaron.length) continue;
+    const partes = [...new Set(cambiaron.flatMap((g) => [ladoDe(a, g.clave).texto !== ladoDe(d, g.clave).texto && "enunciado",
+      ladoDe(a, g.clave).pauta !== ladoDe(d, g.clave).pauta && "pauta"]).filter(Boolean))].join(" y ");
+    const quienes = sonLosDeAntes(lista) ? cambiaron.map((g) => g.clave).join(" y ")
+      : cambiaron.length === lista.length ? "todos los grupos" : nombresDe(cambiaron, true);
+    cambios.push(`la pregunta ${i + 1} (${partes}${d.igual ? "" : `, ${quienes}`})`);
   }
   if (despues.tipo && (antes.revision || "") !== (despues.revision || "") && despues.revision) {
     cambios.push(`la revisión (ahora ${textoRevision(despues.revision)})`);
@@ -193,14 +268,45 @@ export function cambiosSemana(numero, antes, despues) {
 
 /**
  * El archivo con la fila de esa semana reemplazada; las demás filas no se tocan.
- * Las preguntas se escriben en orden (P1, P2...) y una pregunta "igual" se
- * copia a los dos grupos, que es lo que lee preguntas.py.
+ * Las preguntas se escriben en orden (P1, P2...). En un semestre de antes una
+ * pregunta "igual" se copia a los dos grupos, que es lo que lee preguntas.py.
+ * Con la lista de grupos, un grupo sin versión propia en ninguna pregunta
+ * queda con sus columnas vacías (recibe la del primero), salvo que ya las
+ * tuviera llenas: entonces recibe la copia, como antes. Las columnas de un
+ * grupo que recibe su versión por primera vez se agregan al final.
  */
 export function escribirSemana(datos, numero, semana) {
   // Un archivo de antes del interruptor recibe la columna Revision cuando una instancia dice su modo.
   if (semana.tipo && lleno(semana.revision)) datos = conColumna(datos, COLUMNA_REVISION);
-  const i = datos.filas.findIndex((f) => numeroDe(datos, f) === numero);
-  if (i < 0) throw new Error(`No existe la semana ${numero} en el archivo.`);
+  const i0 = datos.filas.findIndex((f) => numeroDe(datos, f) === numero);
+  if (i0 < 0) throw new Error(`No existe la semana ${numero} en el archivo.`);
+  const grupos = gruposDelArchivo(datos);
+  const legadoGrupos = sonLosDeAntes(grupos);
+  const preguntas = semana.preguntas.filter((p) => grupos.some((g) => lleno(ladoDe(p, g.clave).texto)
+    || lleno(ladoDe(p, g.clave).pauta)));
+  const llenas = (g) => columnasDe(g).some((c) => datos.columnas.includes(c)
+    && lleno(datos.filas[i0][datos.columnas.indexOf(c)]));
+  const base = (p) => ladoDe(p, grupos[0].clave);
+  const escribe = grupos.filter((g, k) => legadoGrupos || k === 0 || llenas(g)
+    || preguntas.some((p) => ladoDe(p, g.clave) !== base(p)));
+  const valores = [];
+  for (let n = 1; n <= MAX_PREGUNTAS; n++) {
+    const p = preguntas[n - 1];
+    for (const g of escribe) {
+      const lado = p ? ladoDe(p, g.clave) : { texto: "", pauta: "" };
+      valores.push([columna(g, n, false), lado.texto], [columna(g, n, true), lado.pauta]);
+    }
+  }
+  // Un grupo sin columnas que recibe algo trae las seis, en el orden de la
+  // plantilla; en uno que ya tiene, una columna que falta se agrega solo si lleva algo.
+  for (const g of escribe) {
+    const suyas = columnasDe(g);
+    if (!suyas.some((c) => datos.columnas.includes(c)) && valores.some(([c, v]) => v !== "" && suyas.includes(c))) {
+      for (const c of suyas) datos = conColumna(datos, c);
+    }
+  }
+  for (const [c, v] of valores) if (v !== "") datos = conColumna(datos, c);
+  const i = i0;
   const fila = [...datos.filas[i]];
   const poner = (c, valor) => { fila[datos.columnas.indexOf(c)] = valor; };
   poner("Tema", semana.tema);
@@ -214,16 +320,7 @@ export function escribirSemana(datos, numero, semana) {
     poner("Cierre", semana.cierre);
     if (datos.columnas.includes(COLUMNA_REVISION)) poner(COLUMNA_REVISION, semana.revision ?? "");
   }
-  const preguntas = semana.preguntas.filter((p) =>
-    [p.control.texto, p.control.pauta, p.tratamiento.texto, p.tratamiento.pauta].some(lleno));
-  for (let n = 1; n <= MAX_PREGUNTAS; n++) {
-    const p = preguntas[n - 1];
-    for (const g of GRUPOS) {
-      const lado = p ? (p.igual ? p.control : p[g]) : { texto: "", pauta: "" };
-      poner(columna(g, n, false), lado.texto);
-      poner(columna(g, n, true), lado.pauta);
-    }
-  }
+  for (const [c, v] of valores) if (datos.columnas.includes(c)) poner(c, v);
   const filas = [...datos.filas];
   filas[i] = fila;
   return { ...datos, filas };
@@ -279,7 +376,8 @@ export function conTipo(datos, s, tipo) {
  */
 export function agregarInstancia(datos, { tipo = null, itemsNotas = [], respaldo = REVISAR, horario = null,
   ahora = Date.now() } = {}) {
-  const base = conColumna(datos && datos.columnas.some(lleno) ? datos : archivoVacio(), COLUMNA_REVISION);
+  const base = conColumna(datos && datos.columnas.some(lleno) ? datos : archivoVacio(datos?.grupos || LEGADO),
+    COLUMNA_REVISION);
   const tipoNuevo = String(tipo ?? tipoPorDefecto(base)).trim() || TIPO_POR_DEFECTO;
   const ids = [...idsDe(base), ...itemsNotas.map(Number).filter((n) => Number.isInteger(n) && n > 0)];
   const numero = ids.length ? Math.max(...ids) + 1 : 1;
@@ -317,8 +415,9 @@ const paraBuscar = (s) => normalizar(s).replace(/\s+/g, " ").trim();
 /**
  * Las semanas que calzan con una búsqueda: [{ numero, coincidencias }], cada
  * coincidencia { pregunta, grupos, texto }. Se busca en el enunciado y el tema;
- * "7" o "semana 7" va directo a esa semana, si existe. `grupo` ("control" o
- * "tratamiento") busca solo en lo que recibe ese grupo; vacío, en los dos.
+ * "7" o "semana 7" va directo a esa semana, si existe. `grupo` (la clave:
+ * "control", "tratamiento", "g3") busca solo en lo que recibe ese grupo;
+ * vacío, en todos.
  */
 export function buscarPreguntas(datos, consulta, grupo = "") {
   const q = paraBuscar(consulta);
@@ -332,8 +431,9 @@ export function buscarPreguntas(datos, consulta, grupo = "") {
   return semanas.flatMap(({ numero }) => {
     const s = leerSemana(datos, numero);
     const coincidencias = s.preguntas.flatMap((p, i) => {
-      const grupos = (grupo ? [grupo] : GRUPOS).filter((g) => paraBuscar(p[g].texto).includes(q));
-      return grupos.length ? [{ pregunta: i + 1, grupos, texto: p[grupos[0]].texto }] : [];
+      const grupos = (grupo ? [grupo] : gruposDelArchivo(datos).map((g) => g.clave))
+        .filter((g) => paraBuscar(ladoDe(p, g).texto).includes(q));
+      return grupos.length ? [{ pregunta: i + 1, grupos, texto: ladoDe(p, grupos[0]).texto }] : [];
     });
     return coincidencias.length || paraBuscar(s.tema).includes(q) ? [{ numero, coincidencias }] : [];
   });
@@ -413,10 +513,16 @@ export function diaQueNoCalza(texto, hoy = new Date()) {
   return `La fecha dice ${DIAS[nombrado]}, pero el ${dma} es ${DIAS[fecha.getDay()]}.`;
 }
 
-/** Lo que le falta a una pregunta: enunciado vacío o sin pauta, en cada grupo que la recibe distinta. */
-export function avisosDePregunta(p, i, corto = false) {
+/**
+ * Lo que le falta a una pregunta: enunciado vacío o sin pauta, en cada grupo
+ * que la recibe distinta. `grupos`: los del semestre, para nombrarlos.
+ */
+export function avisosDePregunta(p, i, corto = false, grupos = null) {
   const avisos = [];
-  const lados = p.igual ? [["", p.control]] : GRUPOS.map((g) => [` (${titulo(g)})`, p[g]]);
+  const lista = grupos || ("control" in p ? LEGADO : null);
+  const lados = p.igual ? [["", ladoDe(p, primeraDe(p))]]
+    : lista && sonLosDeAntes(lista) ? lista.map((g) => [` (${titulo(g.clave)})`, p[g.clave]])
+      : versionesDe(p, lista || []).map((v) => [` (${nombresDe(v.grupos, true)})`, v.lado]);
   for (const [cual, lado] of lados) {
     if (!lleno(lado.texto)) {
       avisos.push(corto ? "pregunta vacía"
@@ -478,11 +584,11 @@ export function bloquePreguntas(preguntas, legado = true) {
 }
 
 /**
- * El correo que recibe un alumno de ese grupo: { asunto, html }. `escala` es la
+ * El correo que recibe un alumno de ese grupo (su clave): { asunto, html }. `escala` es la
  * del semestre (escala.js), para {ESCALA}; sin ella, la de siempre (4,0 a 7,0).
  */
 export function correoDe(plantilla, semana, grupo, nombre = "Ana", escala = POR_DEFECTO) {
-  const preguntas = semana.preguntas.map((p) => (p.igual ? p.control : p[grupo]).texto.trim()).filter(lleno);
+  const preguntas = semana.preguntas.map((p) => ladoDe(p, grupo).texto.trim()).filter(lleno);
   // Como preguntas.py: en el formato nuevo manda el cierre, y la columna queda de respaldo.
   const fecha = (semana.tipo && textoFecha(semana.cierre)) || semana.fecha.trim();
   // Como enviar.py: el nombre, el tema, la fecha y el título van como texto. Con
@@ -922,9 +1028,10 @@ function repeticiones(datos) {
   const donde = new Map();
   for (const n of idsDe(datos)) {
     const fila = datos.filas.find((f) => numeroDe(datos, f) === n);
-    for (const g of GRUPOS) {
+    for (const g of gruposDelArchivo(datos)) {
       for (let i = 1; i <= MAX_PREGUNTAS; i++) {
-        const texto = String(fila[datos.columnas.indexOf(columna(g, i, false))] ?? "").trim();
+        const k = datos.columnas.indexOf(columna(g, i, false));
+        const texto = k < 0 ? "" : String(fila[k] ?? "").trim();
         const clave = comparable(texto);
         if (!clave) continue;
         if (!donde.has(clave)) donde.set(clave, { texto: texto.split(/\s+/).join(" "), ids: [] });
@@ -954,15 +1061,30 @@ export function otrasConLaPregunta(datos, numero, texto) {
   const clave = comparable(texto);
   if (!clave || !datos?.columnas?.length || !columnaId(datos)) return [];
   return idsDe(datos).filter((n) => n !== numero).map((n) => leerSemana(datos, n))
-    .filter((s) => s.preguntas.some((p) => GRUPOS.some((g) => comparable(p[g].texto) === clave)))
+    .filter((s) => s.preguntas.some((p) => gruposDelArchivo(datos).some((g) => comparable(ladoDe(p, g.clave).texto) === clave)))
     .map(nombreDe);
 }
 
 /** «La pregunta 2 ya está en Control 5.» si el enunciado se repite en otra instancia; si no, []. */
 export function avisoPreguntaRepetida(datos, numero, p, i) {
-  const textos = p.igual ? [p.control.texto] : GRUPOS.map((g) => p[g].texto);
+  const textos = gruposDelArchivo(datos).map((g) => ladoDe(p, g.clave).texto);
   const otras = [...new Set(textos.flatMap((t) => otrasConLaPregunta(datos, numero, t)))];
   return otras.length ? [`La pregunta ${i + 1} ya está en ${enLista(otras)}.`] : [];
+}
+
+/**
+ * Los grupos de una semana según lo que reciben en todas sus preguntas:
+ * [{ grupos, preguntas: [textos] }], el primer grupo primero. Dos grupos con
+ * las mismas preguntas van juntos.
+ */
+export function versionesDeSemana(s, grupos) {
+  const salida = [];
+  for (const g of grupos) {
+    const textos = s.preguntas.map((p) => ladoDe(p, g.clave).texto);
+    const misma = salida.find((v) => JSON.stringify(v.preguntas) === JSON.stringify(textos));
+    if (misma) misma.grupos.push(g); else salida.push({ grupos: [g], preguntas: textos });
+  }
+  return salida;
 }
 
 /** Lo que le pasa a la instancia, en pocas palabras, para la lista y el encabezado. */
@@ -1021,6 +1143,11 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   let escalaSemestre = POR_DEFECTO; // escala_notas.json, para {ESCALA}
   let envios = { enviados: new Map(), esperando: new Map(), items: [] }; // de notas.csv
   let legado = true;
+  // Los grupos del semestre (configuracion.json); null si no se pudo leer: los dice el archivo.
+  let gruposSemestre = null;
+  const losGrupos = () => gruposDelArchivo(datos);
+  const deAntes = () => sonLosDeAntes(losGrupos());
+  const nombreDeClave = (clave) => losGrupos().find((g) => g.clave === clave)?.nombre ?? clave;
   // El modo de respaldo de configuracion.json, para las instancias sin Revision; null si no se pudo leer.
   let respaldo = null;
   // El horario por defecto de configuracion.json (horario.js); null si no hay o no se pudo leer.
@@ -1033,7 +1160,10 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   // «La semana 4» o «Control 2»: cómo se nombra la elegida en los mensajes.
   const laElegida = () => (legado ? `La semana ${actual}` : nombreDe(borrador));
   // Sin archivo, o vacío: un semestre nuevo, que empieza en el formato nuevo.
-  const releer = () => { datos = lleno(guardado) ? leerCsv(guardado) : archivoVacio(); };
+  const releer = () => {
+    const leido = lleno(guardado) ? leerCsv(guardado) : archivoVacio(gruposSemestre || LEGADO);
+    datos = gruposSemestre ? conGrupos(leido, gruposSemestre) : leido;
+  };
 
   async function descartarSiHace() {
     if (!hayCambios()) return true;
@@ -1061,7 +1191,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       headers: { "content-type": "text/csv; charset=utf-8", ...(etag ? { "if-match": etag } : { "if-none-match": "*" }),
         ...conDetalle(detalle) },
     });
-    datos = leerCsv(texto);
+    datos = gruposSemestre ? conGrupos(leerCsv(texto), gruposSemestre) : leerCsv(texto);
     guardado = texto;
     etag = await etagDe(semestre);
   }
@@ -1095,8 +1225,14 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   // Filtra la lista de semanas. Lo escrito se mantiene al elegir una semana.
   const buscador = el("input", { type: "search", placeholder: "Buscar…",
     "aria-label": "Buscar por enunciado, tema o número de semana" });
-  const grupoBuscado = usaGrupos ? el("select", { "aria-label": "Buscar en el grupo" },
-    el("option", { value: "" }, "Ambos grupos"), GRUPOS.map((g) => el("option", { value: g }, `Grupo ${g}`))) : null;
+  const grupoBuscado = usaGrupos ? el("select", { "aria-label": "Buscar en el grupo" }) : null;
+  /** Las opciones del buscador, con los grupos del semestre (se llenan al leer el archivo). */
+  function opcionesBuscador() {
+    if (!grupoBuscado) return;
+    const antes = deAntes();
+    grupoBuscado.replaceChildren(el("option", { value: "" }, antes ? "Ambos grupos" : "Todos los grupos"),
+      ...losGrupos().map((g) => el("option", { value: g.clave }, antes ? `Grupo ${g.clave}` : g.nombre)));
+  }
   const columna = el("div", { class: "columna-semanas" },
     el("div", { class: "buscar-preguntas", role: "search" }, buscador, grupoBuscado));
   // Solo se rehace la lista: el buscador no pierde el foco mientras se escribe.
@@ -1112,17 +1248,19 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   function lineaHallada(c, consulta) {
     const x = c && extracto(c.texto, consulta);
     if (!x) return null;
-    const cual = usaGrupos && !grupoBuscado.value && c.grupos.length === 1 ? ` ${titulo(c.grupos[0])}` : "";
+    const cual = usaGrupos && !grupoBuscado.value && c.grupos.length === 1
+      ? ` ${deAntes() ? titulo(c.grupos[0]) : nombreDeClave(c.grupos[0])}` : "";
     return el("span", { class: "extracto" }, `P${c.pregunta}${cual}: `, x.antes, el("mark", {}, x.encontrado), x.despues);
   }
 
   /** Una pregunta vacía, para empezar una instancia o semana nueva. */
-  const preguntaVacia = () => ({ control: { texto: "", pauta: "" }, tratamiento: { texto: "", pauta: "" }, igual: true });
+  const preguntaVacia = () => ({ ...Object.fromEntries(losGrupos().map((g) => [g.clave, { texto: "", pauta: "" }])),
+    igual: true, ...(deAntes() ? {} : { propias: [] }) });
 
   // ------------------------------------------------ la lista de semanas
   function listaSemanas() {
     const consulta = buscador.value.trim();
-    const hallados = consulta ? new Map(buscarPreguntas(datos, consulta, usaGrupos ? grupoBuscado.value : "control")
+    const hallados = consulta ? new Map(buscarPreguntas(datos, consulta, usaGrupos ? grupoBuscado.value : losGrupos()[0].clave)
       .map((r) => [r.numero, r.coincidencias])) : null;
     const semanas = semanasDe(datos).filter((s) => !hallados || hallados.has(s.numero));
     const agregar = el("button", { class: "agregar-semana", type: "button", onclick: async () => {
@@ -1180,10 +1318,13 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   }
 
   // ------------------------------------------------ una variante: enunciado y pauta
-  function variante(lado, etiqueta, numero) {
+  // `etiqueta`: la clave del grupo (control, tratamiento, g3), o vacía si la reciben todos.
+  function variante(lado, etiqueta, numero, extra = null) {
     const ids = `p${numero}-${etiqueta || "unica"}`;
+    const rotulo = deAntes() ? titulo(etiqueta || "x") : nombreDeClave(etiqueta);
     return el("div", { class: "variante" },
-      etiqueta ? el("span", { class: `pildora ${etiqueta}` }, titulo(etiqueta)) : null,
+      etiqueta ? el("div", { class: "cabeza-variante" },
+        el("span", { class: `pildora ${deAntes() ? etiqueta : "grupo"}` }, rotulo), extra) : null,
       el("label", { class: "campo", for: `${ids}-texto` }, "Enunciado"),
       areaTexto(lado.texto, (v) => { lado.texto = v; cambio(); },
         { id: `${ids}-texto`, placeholder: "Pregunta" }),
@@ -1193,6 +1334,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
   }
 
   function tarjetaPregunta(p, i) {
+    if (!deAntes()) return tarjetaConGrupos(p, i);
     const distinta = el("input", { type: "checkbox", checked: !p.igual });
     distinta.addEventListener("change", async () => {
       if (distinta.checked) {
@@ -1235,6 +1377,91 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       avisosTarjeta);
   }
 
+  /**
+   * La tarjeta de una pregunta con la lista de grupos: la versión del primer
+   * grupo y la de cada grupo que tiene la suya. Los demás reciben la del primero,
+   * y se dice. Una versión nueva parte igual a la del primero.
+   */
+  function tarjetaConGrupos(p, i) {
+    const [primero, ...resto] = losGrupos();
+    p.propias ??= [];
+    const base = p[primero.clave];
+    const distinta = el("input", { type: "checkbox", checked: !p.igual });
+    const conTextoPropio = () => p.propias.filter((k) => p[k].texto !== base.texto || p[k].pauta !== base.pauta);
+    distinta.addEventListener("change", async () => {
+      if (distinta.checked) {
+        // Con dos grupos, el segundo parte con su versión; con más, se agregan de a uno.
+        p.propias = resto.length === 1 ? [resto[0].clave] : [];
+        for (const k of p.propias) p[k] = { ...base };
+        p.igual = false;
+      } else {
+        const perdidos = conTextoPropio();
+        if (perdidos.length && !await confirmar(`${nombresDe(perdidos.map((k) => ({ nombre: nombreDeClave(k) })), true)} `
+          + `${perdidos.length === 1 ? "va" : "van"} a recibir lo mismo que ${primero.nombre} y se pierde su texto. ¿Seguir?`,
+        "Dejar iguales", "peligro")) {
+          distinta.checked = true;
+          return;
+        }
+        for (const g of resto) p[g.clave] = { ...base };
+        p.propias = [];
+        p.igual = true;
+      }
+      cambio();
+      dibujar();
+    });
+    const quitar = el("button", { class: "enlace", type: "button", onclick: async () => {
+      const tieneTexto = losGrupos().some((g) => lleno(ladoDe(p, g.clave).texto) || lleno(ladoDe(p, g.clave).pauta));
+      if (tieneTexto && !await confirmar(`¿Quitar la pregunta ${i + 1}? Las siguientes se corren un lugar.`,
+        "Quitar", "peligro")) return;
+      borrador.preguntas.splice(i, 1);
+      cambio();
+      dibujar();
+    } }, "Quitar");
+    const separadas = usaGrupos && !p.igual;
+    const avisosTarjeta = el("div", { class: "avisos-tarjeta" });
+    avisosPorTarjeta.push({ nodo: avisosTarjeta, p, i });
+    let cuerpo;
+    if (!separadas) {
+      cuerpo = variante(base, "", i + 1);
+    } else {
+      const orden = (k) => resto.findIndex((g) => g.clave === k);
+      const quitarVersion = (k) => el("button", { class: "enlace", type: "button", onclick: async () => {
+        const cambiado = p[k].texto !== base.texto || p[k].pauta !== base.pauta;
+        if (cambiado && !await confirmar(`${nombreDeClave(k)} va a recibir lo mismo que ${primero.nombre} y se pierde `
+          + "su texto. ¿Seguir?", "Quitar su versión", "peligro")) return;
+        p.propias = p.propias.filter((x) => x !== k);
+        p[k] = { ...base };
+        cambio();
+        dibujar();
+      } }, "Quitar su versión");
+      const sin = resto.filter((g) => !p.propias.includes(g.clave));
+      const elegir = el("select", { "aria-label": `Grupo que recibe otra versión de la pregunta ${i + 1}` },
+        sin.map((g) => el("option", { value: g.clave }, g.nombre)));
+      const agregar = el("button", { class: "descarga", type: "button", onclick: () => {
+        const k = elegir.value;
+        if (!k) return;
+        p[k] = { ...base };
+        p.propias = [...p.propias, k].sort((a, b) => orden(a) - orden(b));
+        cambio();
+        dibujar();
+      } }, "Darle su versión");
+      cuerpo = el("div", { class: "variantes-grupos" },
+        variante(base, primero.clave, i + 1),
+        p.propias.map((k) => variante(p[k], k, i + 1, quitarVersion(k))),
+        sin.length ? el("div", { class: "sin-version" },
+          el("p", { class: "nota-pie" }, `${nombresDe(sin, true)} sin versión propia: `
+            + `${sin.length === 1 ? "recibe" : "reciben"} la de ${primero.nombre}.`),
+          el("div", { class: "acciones" }, elegir, agregar)) : null);
+    }
+    return el("section", { class: "tarjeta-pregunta" },
+      el("header", {},
+        el("h4", {}, `Pregunta ${i + 1}`),
+        usaGrupos && resto.length ? el("label", { class: "interruptor" }, distinta, "Distinta por grupo") : null,
+        quitar),
+      cuerpo,
+      avisosTarjeta);
+  }
+
   // ------------------------------------------------ vista previa del correo
   function vistaPrevia() {
     const contenido = el("div");
@@ -1243,10 +1470,14 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     const mostrar = (grupo) => {
       const { asunto, html } = correoDe(plantilla, borrador, grupo, "Ana", escalaSemestre);
       const distintas = usaGrupos && borrador.preguntas.some((p) => !p.igual);
+      // De antes, un botón por grupo como siempre; con la lista, uno por versión distinta.
+      const opciones = deAntes() ? losGrupos().map((g) => [g.clave, titulo(g.clave), [g.clave]])
+        : versionesDeSemana(borrador, losGrupos()).map((v) => [v.grupos[0].clave, nombresDe(v.grupos, true),
+          v.grupos.map((g) => g.clave)]);
       contenido.replaceChildren(
-        distintas ? el("div", { class: "chips" }, GRUPOS.map((g) => el("button", {
-          type: "button", class: "chip", "aria-pressed": String(g === grupo), onclick: () => mostrar(g),
-        }, `Como ${titulo(g)}`))) : "",
+        distintas && opciones.length > 1 ? el("div", { class: "chips" }, opciones.map(([clave, texto, claves]) => el("button", {
+          type: "button", class: "chip", "aria-pressed": String(claves.includes(grupo)), onclick: () => mostrar(clave),
+        }, `Como ${texto}`))) : "",
         el("p", { class: "asunto" }, el("span", { class: "tenue" }, "Asunto: "), asunto),
         // Sin permisos: el HTML del correo se muestra, pero no puede correr nada en el sitio.
         el("iframe", { class: "correo", sandbox: "", srcdoc: html,
@@ -1265,7 +1496,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
           return;
         }
       }
-      mostrar("control");
+      mostrar(losGrupos()[0].clave);
     });
     return detalles;
   }
@@ -1284,7 +1515,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     campoFecha?.classList.toggle("falta", sinFecha);
     for (const { nodo, p, i } of avisosPorTarjeta) {
       // La misma pregunta en otra instancia: solo avisa, se guarda igual.
-      nodo.replaceChildren(...[...avisosDePregunta(p, i), ...avisoPreguntaRepetida(datos, actual, p, i)]
+      nodo.replaceChildren(...[...avisosDePregunta(p, i, false, losGrupos()), ...avisoPreguntaRepetida(datos, actual, p, i)]
         .map((a) => el("p", { class: "aviso-campo" }, a)));
     }
     avisos.replaceChildren(borrador.preguntas.length ? ""
@@ -1558,6 +1789,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
         cargarConfiguracion(semestre).catch(() => null)]);
       respaldo = conf ? conf.modo : null;
       horario = conf ? conf.horario : null;
+      gruposSemestre = conf ? conf.grupos : null;
     } catch (e) {
       raiz.replaceChildren(caja("aviso", `No pude leer preguntas.csv: ${e.message}`));
       return;
@@ -1573,6 +1805,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       return;
     }
     legado = esLegado(datos);
+    opcionesBuscador();
     alLeer?.({ legado });
     if (!legado) buscador.setAttribute("aria-label", "Buscar por enunciado, tema o nombre");
     const semanas = semanasDe(datos);
@@ -1608,23 +1841,28 @@ export function resumenSemana(semestre, { usaGrupos = true } = {}) {
     const textoEntrega = s.tipo && lleno(s.cierre) ? textoFecha(s.cierre) : s.fecha.trim();
     if (!enviada && entrega && entrega < new Date()) avisos.push(`La fecha de entrega (${textoEntrega}) ya pasó.`);
     if (s.tipo && s.estado === "borrador") avisos.push("Está en borrador: se puede simular, pero no sale hasta confirmarla.");
-    const lista = (grupo) => el("ol", {}, s.preguntas.map((p) => el("li", {}, (p.igual ? p.control : p[grupo]).texto)));
+    const grupos = gruposDelArchivo(datos);
+    const lista = (grupo) => el("ol", {}, s.preguntas.map((p) => el("li", {}, ladoDe(p, grupo).texto)));
     const distintas = usaGrupos && s.preguntas.some((p) => !p.igual);
+    // De antes, control y tratamiento como siempre; con la lista, una columna por versión distinta.
+    const columnas = sonLosDeAntes(grupos)
+      ? grupos.map((g) => el("div", {}, el("span", { class: `pildora ${g.clave}` }, titulo(g.clave)), lista(g.clave)))
+      : versionesDeSemana(s, grupos).map((v) => el("div", {},
+        el("span", { class: "pildora grupo" }, nombresDe(v.grupos, true)), lista(v.grupos[0].clave)));
     nodo.replaceChildren(el("div", { class: "tarjeta" },
       el("div", { class: "cabeza-resumen" },
         el("strong", {}, `${nombreDe(s)}${lleno(s.tema) ? ` · ${s.tema}` : ""}`), editar),
       el("p", { class: "nota-pie" }, lleno(textoEntrega) ? `Entrega: ${textoEntrega}` : "Sin fecha de entrega"),
-      distintas
-        ? el("div", { class: "dos-variantes" }, GRUPOS.map((g) => el("div", {},
-          el("span", { class: `pildora ${g}` }, titulo(g)), lista(g))))
-        : lista("control"),
+      distintas ? el("div", { class: "dos-variantes" }, columnas) : lista(grupos[0].clave),
       avisos.map((a) => caja("aviso", a))));
   }
 
   async function mostrar(numero, opciones = {}) {
     ultima = numero;
     if (!datos) {
-      pedido ??= leerTexto(semestre, RUTA).then((t) => { datos = leerCsv(t); });
+      // Con los grupos del semestre, para nombrarlos; sin configuracion.json, los que dice el archivo.
+      pedido ??= Promise.all([leerTexto(semestre, RUTA), cargarConfiguracion(semestre).catch(() => null)])
+        .then(([t, conf]) => { datos = conf ? conGrupos(leerCsv(t), conf.grupos) : leerCsv(t); });
       try {
         await pedido;
       } catch (e) {

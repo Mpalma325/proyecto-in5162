@@ -38,6 +38,7 @@
  */
 
 import { correoVerificado } from "./acceso";
+import { CON_GRUPOS, conGruposAlCrear } from "./grupos";
 import { NOMBRE_MODELO, preciosValidos, sugerirPrecios, traerFuente } from "./precios";
 
 export interface Env {
@@ -835,7 +836,10 @@ async function cambiarSemestre(req: Request, env: Env, quien: string): Promise<R
       const hechos = await Promise.all(pagina.objects.map(async (o) => {
         const obj = await env.ARCHIVOS.get(o.key);
         if (!obj) return 0;
-        await env.ARCHIVOS.put(`semestres/${id}/${o.key.slice(plantilla.length)}`, obj.body);
+        const ruta = o.key.slice(plantilla.length);
+        // configuracion.json y preguntas.csv parten con dos grupos con nombre (grupos.ts).
+        const cuerpo = CON_GRUPOS.includes(ruta) ? conGruposAlCrear(ruta, await obj.text()) : obj.body;
+        await env.ARCHIVOS.put(`semestres/${id}/${ruta}`, cuerpo);
         return 1;
       }));
       copiados += hechos.reduce((a, b) => a + b, 0);

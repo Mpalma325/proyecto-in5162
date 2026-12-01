@@ -323,4 +323,70 @@ tres = dos + [casilla("e@x", "Otro", "1", 5.0)]
 check("y si en el corte hay otro grupo además de esos dos, no",
       all(p["Tratamiento"] is None for p in G.variables_por_respuesta(tres)))
 
+# --------------------------------------------------- 9. la página: preguntas.js
+titulo("9. el editor de preguntas de la página lee y escribe lo mismo que el Python")
+import subprocess  # noqa: E402
+import tempfile  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+if shutil.which("node"):
+    from modulos.tests import preguntas as P  # noqa: E402
+
+    conf = {"grupos": CUATRO}
+    grupos = C.grupos_de(conf)
+    texto = "\r\n".join([
+        "Instancia,Tipo,Numero,Estado,Tema,G1 P1,G1 P2,G1 Pauta P1,G1 Pauta P2,G2 P1,G2 P2,G2 Pauta P1,G2 Pauta P2,"
+        "G3 P1,G3 P2,G3 Pauta P1,G3 Pauta P2",
+        '1,Test,1,confirmada,Tema,"¿Común?","¿Segunda?","Pauta común",,"¿Común?","¿Segunda?","Pauta común",,'
+        '"¿Verde?","¿Segunda?",,',
+        '2,Test,2,confirmada,Tema,"¿Sola?",,,,,,,,,,,',
+        '3,Test,3,confirmada,Tema,,,,,,,,,"¿Solo verde?",,,',
+    ]) + "\r\n"
+    with tempfile.TemporaryDirectory() as carpeta:
+        ruta = Path(carpeta) / "preguntas.csv"
+        ruta.write_text(texto, encoding="utf-8", newline="")
+        archivo = P.leer_archivo(ruta, grupos)
+        infos = {n: P._parsear_fila(f, n, legado=False, grupos=grupos) for n, f in archivo.filas.items()}
+        recibe = {n: {g.clave: info.para_grupo(g.clave).preguntas for g in grupos} for n, info in infos.items()}
+        # El Worker al crear un semestre (web/src/grupos.ts) contra con_grupos_al_crear.
+        from modulos.semestre.gestion import con_grupos_al_crear  # noqa: E402
+        plantilla = Path("semestres/_template")
+        casos = [(f"la plantilla: {r}", r, (plantilla / r).read_text(encoding="utf-8-sig"))
+                 for r in ("configuracion.json", "tests_semanales/data/preguntas.csv",
+                           "tests_semanales/data/preguntas.example.csv") if (plantilla / r).exists()]
+        casos += [
+            ("configuracion.json vacío", "configuracion.json", ""),
+            ("configuracion.json que no se entiende", "configuracion.json", "no es json"),
+            ("configuracion.json que es una lista", "configuracion.json", "[1, 2]"),
+            ("configuracion.json que ya tiene grupos", "configuracion.json", '{"grupos": ["A"]}'),
+            ("preguntas.csv con BOM y CRLF", "tests_semanales/data/preguntas.csv",
+             "﻿Instancia,Control P1,Tratamiento Pauta P3\r\n1,a,b\r\n"),
+            ("preguntas.csv con G1 ya puesto", "tests_semanales/data/preguntas.csv", "Instancia,G1 P1,Control P2\n"),
+            ("preguntas.csv con una columna entre comillas", "tests_semanales/data/preguntas.csv",
+             'Instancia,"Tema, largo",Control P1\n1,x,y\n'),
+            ("otro archivo no se toca", "alumnos.csv", "Nombre,Control P1\n"),
+        ]
+        al_crear = [{"nombre": n, "ruta": r, "texto": t, "python": con_grupos_al_crear(r, t.lstrip("﻿"))}
+                    for n, r, t in casos]
+        (Path(carpeta) / "esperado.json").write_text(
+            json.dumps({"texto": texto, "conf": conf, "recibe": recibe, "alCrear": al_crear}, ensure_ascii=False),
+            encoding="utf-8")
+        salida = Path(carpeta) / "salida.csv"
+        r = subprocess.run(["node", "web/scripts/probar-grupos.mjs", str(Path(carpeta) / "esperado.json"), str(salida)],
+                           capture_output=True, text=True, encoding="utf-8")
+        for linea in (r.stdout or "").splitlines():
+            estado, _, nombre = linea.partition("\t")
+            check(nombre, estado == "OK", linea)
+        if r.returncode or not r.stdout:
+            check("probar-grupos.mjs corre", False, (r.stderr or "")[-600:])
+        if salida.exists():
+            escrito = P.leer_archivo(salida, grupos)
+            info = P._parsear_fila(escrito.filas[1], 1, legado=False, grupos=grupos)
+            check("lo que escribió la página, leído por el Python: Gris recibe su versión de la P1",
+                  info.para_grupo("g4").preguntas == ["¿Gris?", "¿Segunda?"]
+                  and info.para_grupo("g2").preguntas == ["¿Común?", "¿Segunda?"]
+                  and info.para_grupo("g3").preguntas == ["¿Verde?", "¿Segunda?"], info.versiones)
+else:
+    print("  (sin node en el PATH: no se prueba preguntas.js)")
+
 sys.exit(resultado())

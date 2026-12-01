@@ -20,8 +20,10 @@ import {
   ARCHIVO as ARCHIVO_ESCALA, dominioNotas as dominioEscala, leerEscala, limitesAjuste, POR_DEFECTO, problemaNota,
   texto as textoNota,
 } from "./escala.js";
+import { cargarConfiguracion } from "./configuracion.js";
+import { esLegado as sonLosDeAntes, grupoEfectivo, LEGADO, nombreGrupo, resolverGrupo } from "./grupos.js";
 import { moduloDePestana, pestanaVisible, seMuestra } from "./modulos.js";
-import { asuntoDe, esLegado, leerSemana, nombreDe, semanasDe } from "./preguntas.js";
+import { asuntoDe, conGrupos as preguntasConGrupos, esLegado, ladoDe, leerSemana, nombreDe, semanasDe } from "./preguntas.js";
 import { cuerpoAviso } from "./revision.js";
 import { seccionSabana } from "./sabana.js";
 import { expressionInterpreter } from "./vega-interpreter.js";
@@ -55,6 +57,9 @@ const conAnalisis = () => !activos || seMuestra(activos, "analisis");
 const estado = {
   semestres: [], semestre: null, activo: null,
   items: [], grupos: [], selItems: new Set(), selGrupos: new Set(),
+  // Los grupos del semestre (configuracion.json, grupos.js). Con la lista, la
+  // columna Grupo del panel llega con la clave (g3) y se muestra con su nombre.
+  listaGrupos: LEGADO,
   semanasAbiertas: new Map(), // correo -> semanas abiertas en su ficha
   pestana: "Alumnos", alumno: null,
   // preguntas.csv del semestre, para mostrar en la ficha lo que se le preguntó a cada uno.
@@ -121,7 +126,7 @@ const TITULOS = {
   Item: "Semana", Casillas: "Casillas", Enviados: "Enviados", EnviosSinRegistro: "Envíos sin registro",
   Respondieron: "Respondieron", SinResponder: "Sin responder", Evaluados: "Evaluados",
   PendientesEvaluar: "Pendientes de evaluar", TasaRespuesta: "% de respuesta", NotaMedia: "Nota media",
-  NotaMin: "Nota mín.", NotaMax: "Nota máx.", Porcentaje: "%", Nivel: "Nivel",
+  NotaMin: "Nota mín.", NotaMax: "Nota máx.", Porcentaje: "%", Nivel: "Nivel", Desviacion: "Desv. estándar",
 };
 
 // ---------------------------------------------------------------- semanas e instancias
@@ -411,22 +416,41 @@ const calc = (nombre) => llamar("_calc", nombre);
 // ---------------------------------------------------------------- datos
 
 
+/** Los valores de Grupo en el orden de la lista del semestre; los que no son de ella, al final. */
+function ordenGrupos(valores) {
+  const lugar = (v) => {
+    const i = estado.listaGrupos.indexOf(resolverGrupo(v, estado.listaGrupos));
+    return i < 0 ? estado.listaGrupos.length : i;
+  };
+  return [...valores].sort((a, b) => lugar(a) - lugar(b) || String(a).localeCompare(String(b)));
+}
+
+/** Cómo se muestra un grupo en un título: «Tratamiento» aunque el panel diga «tratamiento». */
+const tituloGrupo = (v) => resolverGrupo(v, estado.listaGrupos)?.nombre ?? String(v);
+
 async function cargarSemestre(id) {
   estado.semestre = id;
   estado.alumno = null;
-  const [filas, textoEscala] = await Promise.all([
+  const [filas, textoEscala, conf] = await Promise.all([
     api(`/api/panel/${encodeURIComponent(id)}`),
     fetch(`/api/archivo/${encodeURIComponent(id)}/${ARCHIVO_ESCALA}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.text() : null)).catch(() => null),
+    cargarConfiguracion(id).catch(() => null),
   ]);
   // La escala va a Python antes de calcular: los tramos del histograma salen de ella.
   estado.escala = leerEscala(textoEscala).escala;
   llamar("usar_escala", Number(estado.escala.minima), Number(estado.escala.maxima));
+  // Con la lista de grupos, Python recibe el nombre de cada grupo: los filtros,
+  // los gráficos y las tablas lo muestran tal cual. La clave queda en ClaveGrupo.
+  estado.listaGrupos = conf?.grupos ?? LEGADO;
+  if (!sonLosDeAntes(estado.listaGrupos)) {
+    for (const f of filas) Object.assign(f, { ClaveGrupo: f.Grupo, Grupo: nombreGrupo(f.Grupo, estado.listaGrupos) });
+  }
   const meta = llamar("_cargar", JSON.stringify(filas));
   estado.items = meta.items;
-  estado.grupos = meta.grupos;
+  estado.grupos = ordenGrupos(meta.grupos);
   estado.selItems = new Set(meta.items);
-  estado.selGrupos = new Set(meta.grupos);
+  estado.selGrupos = new Set(estado.grupos);
   estado.filas = filas.filter((f) => f.EnRoster);
   estado.semana = semanaActual(estado.filas, estado.items);
   estado.preguntas = null;
@@ -443,7 +467,7 @@ async function cargarSemestre(id) {
     .then((r) => (r.ok ? r.text() : ""))
     .then((texto) => {
       if (!texto || estado.semestre !== id) return;
-      estado.preguntas = leerCsv(texto);
+      estado.preguntas = preguntasConGrupos(leerCsv(texto), estado.listaGrupos);
       // En el formato nuevo, los filtros, ejes y títulos pasan del id al nombre
       // de cada instancia: se redibuja la página entera, no solo la pestaña.
       if (formatoNuevo()) dibujar();
@@ -755,18 +779,26 @@ function seccionOriginalidad() {
 function seccionGrupos() {
   const pg = calc("por_grupo");
   const distintos = new Set(pg.map((f) => f.Grupo));
+  // Todo el corte, una fila por grupo y en el orden de la lista: n, media y desviación.
+  const orden = ordenGrupos([...distintos]);
+  const resumen = calc("resumen_por_grupo").sort((a, b) => orden.indexOf(a.Grupo) - orden.indexOf(b.Grupo));
+  const tablaResumen = tarjeta("Resumen por grupo", tabla(resumen));
   if (!pg.length || distintos.size < 2) {
     return [
       caja("info", estado.grupos.length >= 2
-        ? "Los filtros dejan un solo grupo: marca los dos en Grupos para compararlos."
+        ? `Los filtros dejan un solo grupo: marca ${estado.grupos.length === 2 ? "los dos" : "al menos dos"} en Grupos `
+          + "para compararlos."
         : "Este semestre no tiene dos grupos."),
-      pg.length ? tabla(pg) : null,
+      pg.length ? tablaResumen : null,
+      pg.length ? desplegable("Ver la tabla por grupo", tabla(pg)) : null,
     ];
   }
 
   const c = colores();
   const itemsOrden = [...new Set(pg.map((f) => f.Item))];
   const enCurso = itemsOrden.includes(itemEnCurso()) ? itemEnCurso() : null;
+  // Pasados cuatro grupos, la paleta del sitio se repetiría: una de veinte colores.
+  const escalaGrupos = { domain: orden, ...(orden.length > 4 ? { scheme: "tableau20" } : {}) };
   const porGrupo = (y, tituloEje, dominio) => {
     const sub = pg.filter((f) => hay(f[y]));
     if (!sub.length) return el("p", { class: "tenue" }, "Sin datos.");
@@ -775,44 +807,51 @@ function seccionGrupos() {
       encoding: {
         x: campo("Item", "ordinal", ejeItem({ sort: itemsOrden, scale: { domain: itemsOrden } })),
         y: campo(y, "quantitative", { title: tituloEje, scale: { domain: dominio } }),
-        color: campo("Grupo", "nominal", { title: "Grupo" }),
+        color: campo("Grupo", "nominal", { title: "Grupo", scale: escalaGrupos }),
         tooltip: tooltips(["Item", "Grupo", "NotaMedia", "TasaRespuesta", "Evaluados"]),
       },
     }, (d) => abrirDetalle(`${rotuloItem(d.Item)} · ${d.Grupo}`, { item: d.Item, grupo: d.Grupo }));
   };
 
-  // La diferencia entre brazos es el número que interesa del estudio. Es solo
-  // un reacomodo de las filas de por_grupo para el gráfico, como el pivot de main.py.
-  const pivote = itemsOrden.map((item) => {
-    const fc = pg.find((f) => f.Item === item && f.Grupo === "control");
-    const ft = pg.find((f) => f.Item === item && f.Grupo === "tratamiento");
-    const control = fc ? fc.NotaMedia : null;
-    const tratamiento = ft ? ft.NotaMedia : null;
-    const Diferencia = control !== null && tratamiento !== null
-      ? Math.round((tratamiento - control) * 100) / 100 : null;
-    return { Item: item, control, tratamiento, Diferencia };
+  // La diferencia entre brazos es el número que interesa del estudio, y solo
+  // existe con dos: control y tratamiento en un semestre de antes, o los dos
+  // únicos grupos del corte. Es solo un reacomodo de las filas de por_grupo
+  // para el gráfico, como el pivot de main.py.
+  const reales = orden.filter((g) => g !== "sin grupo");
+  const par = sonLosDeAntes(estado.listaGrupos)
+    ? (distintos.has("control") && distintos.has("tratamiento") ? ["control", "tratamiento"] : null)
+    : (reales.length === 2 ? reales : null);
+  const pivote = !par ? [] : itemsOrden.map((item) => {
+    const [fa, fb] = par.map((g) => pg.find((f) => f.Item === item && f.Grupo === g));
+    const A = fa ? fa.NotaMedia : null;
+    const B = fb ? fb.NotaMedia : null;
+    const Diferencia = hay(A) && hay(B) ? Math.round((B - A) * 100) / 100 : null;
+    return { Item: item, A, B, Diferencia };
   }).filter((f) => f.Diferencia !== null);
+  const [nombreA, nombreB] = (par ?? []).map(tituloGrupo);
 
-  const gDif = distintos.has("control") && distintos.has("tratamiento") && pivote.length ? grafico({
+  const gDif = par && pivote.length ? grafico({
     height: 200, data: { values: pivote },
     mark: "bar",
     encoding: {
       x: campo("Item", "ordinal", ejeItem({ sort: itemsOrden })),
       y: campo("Diferencia", "quantitative", { title: "Puntos de nota" }),
       color: { condition: { test: "datum.Diferencia > 0", value: c.ok }, value: c.rojo },
-      tooltip: tooltips(["Item", "control", "tratamiento", "Diferencia"]),
+      tooltip: [...tooltips(["Item"]), { field: "A", title: nombreA }, { field: "B", title: nombreB },
+        { field: "Diferencia" }],
     },
   }, (d) => abrirDetalle(`${rotuloItem(d.Item)} · los dos grupos`, { item: d.Item, estado: "evaluada" })) : null;
 
   return [
+    tablaResumen,
     el("div", { class: "grilla2" },
       tarjeta("Nota media por grupo", porGrupo("NotaMedia", "Nota media", dominioNotas(pg.map((f) => f.NotaMedia)))),
       tarjeta("Tasa de respuesta por grupo", porGrupo("TasaRespuesta", "% que respondió", [0, 100]), {
         pie: enCurso ? `${rotuloItem(enCurso)}: aún sin evaluar.` : null,
       })),
-    tarjeta("Diferencia de nota (Tratamiento − Control)", gDif, {
-      pie: "Sobre cero, mejor nota media en Tratamiento.",
-    }),
+    gDif ? tarjeta(`Diferencia de nota (${nombreB} − ${nombreA})`, gDif, {
+      pie: `Sobre cero, mejor nota media en ${nombreB}.`,
+    }) : null,
     desplegable("Ver la tabla por grupo", tabla(pg)),
   ];
 }
@@ -1121,13 +1160,14 @@ function fichaAlumno(correo) {
   partes.push(el("h4", {}, formatoNuevo() ? "Instancia por instancia" : "Semana a semana"));
   // Si arriba se eligieron algunas semanas (no todas), esas parten abiertas.
   const elegidas = estado.selItems.size && estado.selItems.size < estado.items.length ? estado.selItems : null;
-  const grupo = f.Grupo === "tratamiento" ? "tratamiento" : "control";
+  // El grupo con que se le envió: el suyo o, sin uno que exista, el primero (como enviar.py).
+  const grupo = grupoEfectivo(f.Grupo, estado.listaGrupos).clave;
   for (const c of f.Casillas) {
     const est = c.NotaTexto ? `nota ${c.NotaTexto}` : c.Descartada ? "descartada, sin feedback"
       : c.PorRevisar ? "corregida, esperando revisión" : c.Respondio ? "respondió, sin evaluar"
       : c.Item === itemEnCurso() ? "en curso, aún sin evaluar" : "sin responder";
     const semana = estado.preguntas ? leerSemana(estado.preguntas, Number(c.Item)) : null;
-    const enunciados = semana ? semana.preguntas.map((p) => p[grupo].texto).filter((x) => x.trim()) : [];
+    const enunciados = semana ? semana.preguntas.map((p) => ladoDe(p, grupo).texto).filter((x) => x.trim()) : [];
     // Las que abrió el docente siguen abiertas al redibujar (cambio de tema, girar el celular).
     const abiertas = estado.semanasAbiertas.get(correo);
     partes.push(el("details", {

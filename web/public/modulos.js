@@ -23,7 +23,7 @@ export const MODULOS = [
     muestra: "Resultados › Curso y el paso Resumen de Tests." },
   { id: "analisis", nombre: "Analizar las respuestas", requiere: "tests",
     muestra: "Resultados › Originalidad y Correlaciones." },
-  { id: "experimento", nombre: "Experimento con dos grupos", requiere: "tests",
+  { id: "experimento", nombre: "Experimento con grupos", requiere: "tests",
     muestra: "Resultados › Grupos y el filtro por grupo." },
   { id: "criterio", nombre: "Afinar la pauta", requiere: "tests", correccion: "pauta",
     muestra: "Configuración › La IA › Probar criterio, cuando los Tests se corrigen con pauta." },

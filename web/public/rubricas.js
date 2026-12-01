@@ -71,6 +71,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
   let datos = null; // el archivo de rúbricas de la instancia
   let etag = null;
   let items = {}; // { clave: { grupos, pregunta, pauta } }
+  let grupos = null; // los del semestre (configuracion.json), o null: los dice preguntas.csv
   let ahora = {}; // { clave: huellas de ahora }
   let estados = {}; // { clave: { estado, cambios } }
   let abierta = null; // la clave que se está editando
@@ -79,6 +80,8 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
   let atrasada = false; // terminó un trabajo mientras se editaba: hay que releer al cerrar
 
   const marcar = (hay) => { editado = hay; if (cuerpo.isConnected) alCambiar(hay); };
+  // «Control P1» en un semestre de antes; «P1 · Azul y Rojo» con la lista de grupos.
+  const rotulo = (clave) => R.rotuloClave(clave, items[clave], grupos);
   const argumentoInstancia = () => ({ [legado ? "semana" : "instancia"]: actual });
   const nombreActual = () => nombreInstancia(actual);
 
@@ -108,7 +111,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
       cuerpo.replaceChildren(caja("aviso", `No pude leer ${R.rutaRubricas(n)}: ${e.message}`));
       return;
     }
-    items = R.preguntasDe(tabla, n) || {};
+    items = R.preguntasDe(tabla, n, grupos) || {};
     ahora = {};
     for (const [clave, item] of Object.entries(items)) ahora[clave] = await R.huellas(item, criterios);
     estados = Object.fromEntries(Object.keys(items).map((c) => [c, R.estadoDe(datos.rubricas[c], ahora[c])]));
@@ -171,14 +174,14 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
   /**
    * Sin `clave`, las que faltan: sin rúbrica, o propuestas desactualizadas
    * (rubrica.generar no toca las aprobadas ni las editadas). Con `clave`, solo
-   * esa pregunta aunque ya tenga: si Control y Tratamiento tienen cada uno la
-   * suya, va el grupo y la del otro no se toca.
+   * esa pregunta aunque ya tenga: si los grupos tienen versiones distintas, va
+   * el grupo (el prefijo de la clave) y las de los otros no se tocan.
    */
   async function generar(clave = null) {
     if (!await descartar()) return;
     if (!clave) { correr("tests.rubrica", {}); return; }
     const e = estados[clave];
-    if (R.revisada(e.estado) && !await confirmar(`${clave} (${e.estado}) queda como propuesta nueva. ¿Generar?`,
+    if (R.revisada(e.estado) && !await confirmar(`${rotulo(clave)} (${e.estado}) queda como propuesta nueva. ¿Generar?`,
       "Generar de nuevo", "real")) return;
     const grupo = R.grupoDe(clave);
     correr("tests.rubrica", { pregunta: R.numeroDe(clave), ...(grupo ? { grupo } : {}) });
@@ -300,7 +303,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
         el("h5", {}, "Pauta"), el("div", { class: "respuesta" }, guardada.pauta || "—")) : null;
 
     editor.replaceChildren(...[
-      el("h4", {}, `${clave} · ${datos.rubricas[clave] ? R.textoEstado(estado.estado) : "escrita a mano"}`),
+      el("h4", {}, `${rotulo(clave)} · ${datos.rubricas[clave] ? R.textoEstado(estado.estado) : "escrita a mano"}`),
       estado.cambios.length ? caja("aviso", `Desactualizada: ${R.textoCambios(estado.cambios)} desde que se generó.`
         + (estado.cambios.includes("criterios") ? " Genérala de nuevo para usar los criterios de ahora." : "")) : null,
       el("details", { class: "pregunta-rubrica" }, el("summary", {}, "La pregunta y la pauta"),
@@ -341,7 +344,8 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
   cuantas.addEventListener("input", pintarProbar);
   todas.addEventListener("change", pintarProbar);
   probar.addEventListener("click", async () => {
-    const k = Object.keys(items).filter((c) => items[c].grupos.includes("Control")).length;
+    const primero = R.prefijosDe(tabla, grupos)[0];
+    const k = Object.keys(items).filter((c) => items[c].grupos.includes(primero)).length;
     const cuanto = todas.checked ? "todas las respuestas corregidas" : `hasta ${Number(cuantas.value)} respuestas`;
     if (!await confirmar(`Se corrigen con la rúbrica ${cuanto} de ${nombreActual()} (${k} llamadas a la API por `
       + "respuesta). No manda correos ni cambia notas. ¿Probar?", "Probar")) return;
@@ -423,7 +427,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
       onclick: () => (accion === "ver" ? abrir(clave) : accion === "aprobar" ? aprobar(clave) : generar(clave)),
     }, texto);
     return el("tr", { class: abierta === clave ? "abierta" : null },
-      el("td", {}, el("strong", {}, clave), el("div", { class: "tenue" }, corto(item.pregunta))),
+      el("td", {}, el("strong", {}, rotulo(clave)), el("div", { class: "tenue" }, corto(item.pregunta))),
       el("td", {},
         el("span", { class: `marca-estado${R.revisada(e.estado) ? " ok" : e.estado === "sin" ? " falta" : ""}` },
           R.textoEstado(e.estado)),
@@ -528,6 +532,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
     }
     definiciones = criterios ? Object.fromEntries(criterios.criterios.map((c) => [c.id, c])) : null;
     correccion = conf?.correccion || "pauta";
+    grupos = conf ? conf.grupos : null;
     const n = lista.some((x) => x.numero === instancia) ? instancia : lista.at(-1).numero;
     elegir.value = String(n);
     await cargarInstancia(n);

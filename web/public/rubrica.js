@@ -7,13 +7,16 @@
 //
 // <semestre>/tests_semanales/rubricas/<instancia>.json:
 //   {"instancia": 3, "rubricas": {"P1": {estado, grupos, pregunta, pauta, huellas, referentes, criterios, …}}}
-// La clave es «P1» si Control y Tratamiento comparten la pregunta; si no,
-// «Control P1» y «Tratamiento P1». Un criterio con «condicion» puede venir
+// La clave es «P1» si todos los grupos reciben la misma pregunta; si no, cada
+// texto distinto va con el prefijo del primer grupo que lo recibe: «Control P1»
+// y «Tratamiento P1», o «G1 P1» y «G3 P1» con la lista de grupos (grupos.js).
+// Un criterio con «condicion» puede venir
 // {"id", "aplica": false, "motivo"}: no se evalúa ni entra a la nota.
 
 import { huella } from "./criterio.js";
 
 export const NIVELES = ["1", "2", "3", "4", "5"];
+/** Los prefijos de un semestre de antes. Uno con la lista de grupos usa los suyos: G1, G2… */
 export const GRUPOS = ["Control", "Tratamiento"];
 export const rutaRubricas = (instancia) => `tests_semanales/rubricas/${instancia}.json`;
 /** Los criterios propios del semestre; sin el archivo, los de la base. */
@@ -46,30 +49,47 @@ function filaDe(tabla, instancia) {
 }
 
 /**
- * {clave: {grupos, pregunta, pauta}}, la gemela de rubrica.preguntas_de. Si
- * Control y Tratamiento tienen la misma pregunta y pauta (o Tratamiento no
- * tiene ninguna pregunta), comparten «P1»; si no, «Control P1» y «Tratamiento P1».
- * null si la instancia no está en el archivo.
+ * Los prefijos de columna de los grupos: los del semestre (`grupos`, de
+ * configuracion.json); sin ellos, los que dicen las columnas del archivo
+ * (G1, G2…) o, si no tiene, Control y Tratamiento.
  */
-export function preguntasDe(tabla, instancia) {
+export function prefijosDe(tabla, grupos = null) {
+  if (grupos?.length) return grupos.map((g) => g.prefijo);
+  const n = Math.max(0, ...tabla.columnas.map((c) =>
+    Number(String(c ?? "").trim().match(/^G(\d{1,2}) (?:Pauta )?P[1-3]$/)?.[1] || 0)));
+  return n ? Array.from({ length: n }, (_, k) => `G${k + 1}`) : [...GRUPOS];
+}
+
+/**
+ * {clave: {grupos, pregunta, pauta}}, la gemela de rubrica.preguntas_de. El
+ * grupo sin ninguna pregunta propia recibe las del primero. Si todos reciben
+ * la misma pregunta con la misma pauta, la clave es «P1»; si no, cada texto
+ * distinto va con el prefijo del primer grupo que lo recibe. `grupos`: los del
+ * semestre (grupos.js). null si la instancia no está en el archivo.
+ */
+export function preguntasDe(tabla, instancia, grupos = null) {
   const fila = filaDe(tabla, instancia);
   if (!fila) return null;
   const v = (c) => fila[c] ?? "";
-  const conTratamiento = [1, 2, 3].some((i) => v(`Tratamiento P${i}`));
+  const prefijos = prefijosDe(tabla, grupos);
+  const propia = Object.fromEntries(prefijos.map((g) => [g, [1, 2, 3].some((i) => v(`${g} P${i}`))]));
   const salida = {};
   for (const i of [1, 2, 3]) {
-    const textos = {};
-    for (const g of GRUPOS) {
-      const fuente = g === "Control" || conTratamiento ? g : "Control";
+    const textos = [];
+    for (const g of prefijos) {
+      const fuente = g === prefijos[0] || propia[g] ? g : prefijos[0];
       const p = v(`${fuente} P${i}`);
-      if (p) textos[g] = [p, v(`${fuente} Pauta P${i}`)];
+      if (p) textos.push([g, p, v(`${fuente} Pauta P${i}`)]);
     }
-    const grupos = Object.keys(textos);
-    if (!grupos.length) continue;
-    if (grupos.length === 2 && textos.Control[0] === textos.Tratamiento[0] && textos.Control[1] === textos.Tratamiento[1]) {
-      salida[`P${i}`] = { grupos: [...GRUPOS], pregunta: textos.Control[0], pauta: textos.Control[1] };
+    const distintos = [];
+    for (const [g, p, pa] of textos) {
+      const d = distintos.find((x) => x.pregunta === p && x.pauta === pa);
+      if (d) d.grupos.push(g); else distintos.push({ grupos: [g], pregunta: p, pauta: pa });
+    }
+    if (distintos.length === 1 && textos.length === prefijos.length) {
+      salida[`P${i}`] = { grupos: [...prefijos], pregunta: distintos[0].pregunta, pauta: distintos[0].pauta };
     } else {
-      for (const g of grupos) salida[`${g} P${i}`] = { grupos: [g], pregunta: textos[g][0], pauta: textos[g][1] };
+      for (const d of distintos) salida[`${d.grupos[0]} P${i}`] = d;
     }
   }
   return salida;
@@ -78,8 +98,21 @@ export function preguntasDe(tabla, instancia) {
 /** El número de la pregunta de una clave: «Control P2» -> 2. */
 export const numeroDe = (clave) => Number(String(clave).slice(-1));
 
-/** El grupo de una clave: «Tratamiento P2» -> "Tratamiento"; «P2», que es de los dos, -> null. */
-export const grupoDe = (clave) => GRUPOS.find((g) => String(clave).startsWith(`${g} `)) ?? null;
+/** El grupo de una clave: «Tratamiento P2» -> "Tratamiento", «G3 P2» -> "G3"; «P2», que es de todos, -> null. */
+export const grupoDe = (clave) => String(clave).match(/^(.+) P[1-3]$/)?.[1] ?? null;
+
+/**
+ * Cómo se muestra una clave: tal cual en un semestre de antes («Control P1»);
+ * con la lista de grupos, la pregunta y los grupos que la reciben
+ * («P1 · Azul, Rojo y Gris»).
+ */
+export function rotuloClave(clave, item, grupos = null) {
+  if (!grupos?.length || grupos[0].clave === "control" || !grupoDe(clave)) return clave;
+  const nombres = (item?.grupos || []).map((p) => grupos.find((g) => g.prefijo === p)?.nombre ?? p);
+  const lista = nombres.length > 3 ? `${nombres[0]} y ${nombres.length - 1} más`
+    : nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+  return `P${numeroDe(clave)} · ${lista}`;
+}
 
 // ---------------------------------------------------------------- huellas
 
@@ -177,8 +210,9 @@ export function faltasCortas(estados) {
  * corregirse con rúbrica, como [[n, faltasCortas], …]. `tabla` es preguntas.csv
  * leído; `leer(ruta)` trae el texto de un archivo del semestre (null si no
  * existe). Los criterios son los del semestre o, sin ellos, los de la base.
+ * `grupos`: los del semestre; sin ellos, los que dicen las columnas (prefijosDe).
  */
-export async function faltasDeInstancias(tabla, instancias, leer) {
+export async function faltasDeInstancias(tabla, instancias, leer, grupos = null) {
   const propios = await leer(RUTA_CRITERIOS).catch(() => null);
   let criterios = null;
   try {
@@ -188,7 +222,7 @@ export async function faltasDeInstancias(tabla, instancias, leer) {
   if (!Array.isArray(criterios?.criterios)) criterios = null;
   const salida = [];
   for (const n of instancias) {
-    const items = preguntasDe(tabla, n);
+    const items = preguntasDe(tabla, n, grupos);
     if (!items || !Object.keys(items).length) continue;
     let guardadas = {};
     try {
@@ -197,7 +231,11 @@ export async function faltasDeInstancias(tabla, instancias, leer) {
     } catch { guardadas = {}; }
     const estados = {};
     for (const [clave, item] of Object.entries(items)) estados[clave] = estadoDe(guardadas[clave], await huellas(item, criterios));
-    const faltas = faltasCortas(estados);
+    // Con la lista de grupos, «P1 · Verde sin rúbrica» en vez de «G3 P1 sin rúbrica».
+    const faltas = faltasCortas(estados).map((texto) => {
+      const clave = Object.keys(items).find((k) => texto.startsWith(`${k} `));
+      return clave ? `${rotuloClave(clave, items[clave], grupos)}${texto.slice(clave.length)}` : texto;
+    });
     if (faltas.length) salida.push([n, faltas]);
   }
   return salida;

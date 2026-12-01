@@ -837,13 +837,13 @@ if shutil.which("node"):
         '"Oferta igual a demanda.";"¿Y un choque de oferta?";',
     ]) + "\n"
 
-    def _preguntas_de(texto, ids):
+    def _preguntas_de(texto, ids, grupos=None):
         salida = []
         with _tempfile.TemporaryDirectory() as tmp:
             ruta = Path(tmp) / "preguntas.csv"
             ruta.write_bytes(texto.encode("utf-8"))
             original = _preguntas_csv.leer_archivo
-            with _patch.object(_rubrica.preguntas, "leer_archivo", lambda r=None: original(ruta)):
+            with _patch.object(_rubrica.preguntas, "leer_archivo", lambda r=None: original(ruta, grupos)):
                 for i in ids:
                     try:
                         sale = _rubrica.preguntas_de(i)
@@ -852,8 +852,27 @@ if shutil.which("node"):
                     salida.append({"instancia": i, "sale": sale})
         return salida
 
+    # Con la lista de grupos (cuatro): G2 con su versión igual a la del primero, G3 distinta en P1,
+    # G4 sin versión propia, y una instancia con preguntas solo de G3.
+    from modulos.semestre import configuracion as _conf_grupos
+    _cuatro = _conf_grupos.grupos_de({"grupos": ["Azul", "Rojo", "Verde", "Gris"]})
+    _con_grupos = "\r\n".join([
+        "Instancia,Tipo,Numero,Estado,Tema,G1 P1,G1 P2,G1 Pauta P1,G1 Pauta P2,G2 P1,G2 P2,G2 Pauta P1,G2 Pauta P2,"
+        "G3 P1,G3 P2,G3 Pauta P1,G3 Pauta P2",
+        '1,Test,1,confirmada,Tema,"¿Común?","¿Segunda?","Pauta común",,"¿Común?","¿Segunda?","Pauta común",,'
+        '"¿Verde?","¿Segunda?","Pauta verde",',
+        '2,Test,2,confirmada,Tema,"¿Sola?",,,,,,,,,,,',
+        '3,Test,3,confirmada,Tema,,,,,,,,,"¿Solo G3?",,,',
+    ]) + "\r\n"
     _pregs = [{"nombre": "preguntas.csv nuevo", "texto": _nuevo, "instancias": _preguntas_de(_nuevo, range(1, 9))},
-              {"nombre": "preguntas.csv antiguo", "texto": _legado, "instancias": _preguntas_de(_legado, [4, 5, 6])}]
+              {"nombre": "preguntas.csv antiguo", "texto": _legado, "instancias": _preguntas_de(_legado, [4, 5, 6])},
+              {"nombre": "preguntas.csv con cuatro grupos", "texto": _con_grupos, "grupos": [vars(g) for g in _cuatro],
+               "instancias": _preguntas_de(_con_grupos, [1, 2, 3], _cuatro)}]
+    check("con cuatro grupos: P1 distinta para G3, P2 de todos; los que no tienen versión reciben la del primero",
+          {k: v["grupos"] for k, v in _pregs[2]["instancias"][0]["sale"].items()}
+          == {"G1 P1": ["G1", "G2", "G4"], "G3 P1": ["G3"], "P2": ["G1", "G2", "G3", "G4"]}
+          and list(_pregs[2]["instancias"][1]["sale"]) == ["P1"]
+          and list(_pregs[2]["instancias"][2]["sale"]) == ["G3 P1"], _pregs[2])
     check("los casos de preguntas_de son los esperados (P1 y P2; Control y Tratamiento aparte; repetida y sin preguntas)",
           [list((x["sale"] or {}).keys()) if x["sale"] is not None else None for x in _pregs[0]["instancias"]]
           == [["P1", "P2"], ["Control P1", "Tratamiento P1", "Control P2"], ["P1"], ["P1"],

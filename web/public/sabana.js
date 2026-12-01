@@ -29,7 +29,7 @@ export const DESCRIPCION = {
   Nombre: "Nombre del alumno",
   Correo: "Correo del alumno",
   EnRoster: "Si está en la lista de alumnos actual (sí/no)",
-  Variante: "Grupo del experimento: control o tratamiento (tests)",
+  Variante: "Grupo del experimento, con su nombre; en los semestres de antes, control o tratamiento (tests)",
   GrupoTarea: "Archivo de la entrega del grupo (tareas)",
   ParteTarea: "Parte de la tarea sobre la que se le preguntó (tareas)",
   Tema: "Tema de la semana (tests)",

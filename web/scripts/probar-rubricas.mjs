@@ -24,10 +24,10 @@ const objetos = (texto) => {
 };
 
 // ---------------------------------------------------------------- gemelas de Python
-for (const { nombre, texto, instancias } of esperado.preguntas) {
+for (const { nombre, texto, instancias, grupos = null } of esperado.preguntas) {
   const tabla = leerCsv(texto);
   for (const { instancia, sale } of instancias) {
-    const js = R.preguntasDe(tabla, instancia);
+    const js = R.preguntasDe(tabla, instancia, grupos);
     check(`${nombre}, instancia ${instancia}: las mismas claves, grupos, preguntas y pautas que preguntas_de`,
       j(js) === j(sale), `${j(js)} ≠ ${j(sale)}`);
   }
@@ -178,6 +178,21 @@ check("con todas aprobadas y al día, no falta nada",
     async (ruta) => archivosInicio[ruta] ?? null);
   check("Inicio: la 4 tiene P2 sin rúbrica; la 5, escrita a mano, está lista; la 9 no existe",
     j(faltan) === j([[4, ["P2 sin rúbrica"]]]), j(faltan));
+}
+
+// ---------------------------------------------------------------- con la lista de grupos
+{
+  const tablaGrupos = leerCsv(esperado.preguntas.find((p) => p.grupos)?.texto ?? "Instancia");
+  check("sin los grupos del semestre, los prefijos salen de las columnas (G1, G2, G3)",
+    j(R.prefijosDe(tablaGrupos)) === j(["G1", "G2", "G3"]), j(R.prefijosDe(tablaGrupos)));
+  check("el grupo de una clave: «G3 P1» -> G3, «Tratamiento P2» -> Tratamiento, «P2» -> null",
+    R.grupoDe("G3 P1") === "G3" && R.grupoDe("Tratamiento P2") === "Tratamiento" && R.grupoDe("P2") === null);
+  const cuatro = esperado.preguntas.find((p) => p.grupos)?.grupos ?? [];
+  check("el rótulo de una clave con la lista: la pregunta y los grupos que la reciben",
+    R.rotuloClave("G1 P1", { grupos: ["G1", "G2", "G4"] }, cuatro) === "P1 · Azul, Rojo y Gris"
+    && R.rotuloClave("P2", { grupos: ["G1"] }, cuatro) === "P2"
+    && R.rotuloClave("Control P1", { grupos: ["Control"] }, null) === "Control P1",
+    R.rotuloClave("G1 P1", { grupos: ["G1", "G2", "G4"] }, cuatro));
 }
 
 fs.writeFileSync(process.argv[3], JSON.stringify({ editada, aMano }), "utf8");

@@ -14,6 +14,7 @@ import fs from "node:fs";
 const avisos = await import(new URL("../public/avisos.js", import.meta.url));
 const comun = await import(new URL("../public/comun.js", import.meta.url));
 const preguntas = await import(new URL("../public/preguntas.js", import.meta.url));
+const grupos = await import(new URL("../public/grupos.js", import.meta.url));
 const { leerCsv } = await import(new URL("../public/csv.js", import.meta.url));
 
 const FUNCIONES = {
@@ -24,6 +25,11 @@ const FUNCIONES = {
   "avisos.ultimoChequeo": avisos.ultimoChequeo,
   "avisos.filasCsv": (texto) => avisos.filasDe(leerCsv(texto)),
   "comun.gruposCambiados": comun.gruposCambiados,
+  // Con la lista de grupos: recibe el contenido de configuracion.json.
+  "comun.gruposCambiadosConLista": (antes, despues, notas, conf) =>
+    comun.gruposCambiados(antes, despues, notas, grupos.gruposDe(conf)),
+  "grupos.gruposDe": grupos.gruposDe,
+  "grupos.resolver": (valor, conf) => grupos.resolverGrupo(valor, grupos.gruposDe(conf))?.clave ?? null,
   "comun.textoGruposCambiados": comun.textoGruposCambiados,
   "comun.conTestEnviado": (notas) => [...comun.conTestEnviado(notas)].sort(),
   "preguntas.repetidas": (texto) => preguntas.preguntasRepetidas(leerCsv(texto)),

@@ -18,7 +18,12 @@
 // "rubrica", la corrección usa la rúbrica en las instancias con todas sus
 // rúbricas aprobadas (Configuración › Tests › Rúbricas). Sin la clave, o con
 // otro valor, la pauta: así siguen los semestres de antes.
+//
+// `grupos` (opcional): los nombres de los grupos del semestre, en orden
+// (grupos.js). Sin la clave, control y tratamiento, como siempre. Se edita en
+// Configuración › Parámetros › Grupos.
 
+import { gruposDe, LEGADO } from "./grupos.js";
 import { leerHorario } from "./horario.js";
 
 export const RUTA_CONFIGURACION = "configuracion.json";
@@ -34,7 +39,7 @@ export function correccionDe(valor) {
 }
 
 /**
- * El texto del archivo (o null si no existe) → { existe, modo, muestra, correccion, horario, datos }.
+ * El texto del archivo (o null si no existe) → { existe, modo, muestra, correccion, horario, grupos, datos }.
  * `modo` es el de respaldo del semestre. `horario` es el horario por defecto
  * ya leído, o null; si la clave no se entiende, null y `errorHorario` dice por
  * qué. `datos` es el objeto tal cual, para guardarlo sin perder claves que la
@@ -42,7 +47,7 @@ export function correccionDe(valor) {
  * el archivo no se pudo leer.
  */
 export function leerConfiguracion(texto) {
-  const sinHorario = { horario: null, errorHorario: "" };
+  const sinHorario = { horario: null, errorHorario: "", grupos: LEGADO };
   if (texto === null || texto === undefined) {
     return { existe: false, modo: AUTO, muestra: "nota", correccion: "pauta", ...sinHorario, datos: null };
   }
@@ -61,7 +66,7 @@ export function leerConfiguracion(texto) {
   const muestra = String(datos.correo_muestra || "nota").trim().toLowerCase();
   const { horario, error } = leerHorario(datos.horario);
   return { existe: true, modo, muestra: MUESTRAS.includes(muestra) ? muestra : "nota",
-    correccion: correccionDe(datos.correccion), horario, errorHorario: error, datos };
+    correccion: correccionDe(datos.correccion), horario, errorHorario: error, grupos: gruposDe(datos), datos };
 }
 
 /**

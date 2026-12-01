@@ -4,6 +4,7 @@
 import { formatoUsd, leerConsumo, leerPrecios, notaMezcla, sumarConsumo, textoConsumo } from "./consumo.js";
 import { armarHtml, datosJson, leer as leerCorreccion } from "./correccion.js";
 import { POR_DEFECTO } from "./escala.js";
+import { esLegado, grupoEfectivo as grupoDeLaLista } from "./grupos.js";
 import { DONDE_SE_ACTIVAN, leerModulos, PAGINAS, seMuestra, textoApagado } from "./modulos.js";
 
 export function el(tag, attrs = {}, ...hijos) {
@@ -565,8 +566,13 @@ export function problemasAlumnos({ columnas, filas }) {
   ].filter(Boolean);
 }
 
-/** El grupo con que se le envía al alumno: vacío es control, como en modulos/tests/enviar.py. */
-const grupoEfectivo = (g) => String(g || "").trim().toLowerCase() || "control";
+/**
+ * El grupo con que se le envía al alumno, como se muestra en el aviso. Sin
+ * `grupos` o con los de antes, vacío es control, como en modulos/tests/enviar.py;
+ * con la lista de grupos (grupos.js), el nombre del suyo o el del primero.
+ */
+const grupoEfectivo = (g, grupos) => (!grupos || esLegado(grupos) ? String(g || "").trim().toLowerCase() || "control"
+  : grupoDeLaLista(g, grupos).nombre);
 const correoDe = (f) => String(f.Correo || "").trim().toLowerCase();
 
 /** Los correos que ya recibieron al menos un test (Enviado en notas.csv): su grupo no se cambia. */
@@ -580,16 +586,17 @@ export function conTestEnviado(notas) {
  * tests pasados, que recibió en la versión del otro. Antes del primer envío se
  * cambia libremente. `antes`, `despues` y `notas` son filas como objetos
  * ({ Nombre, Correo, Grupo }). Devuelve «Ana Pérez (ana@x.cl, control →
- * tratamiento)» por cada uno. Gemela de grupos_cambiados (modulos/datos/alumnos.py).
+ * tratamiento)» por cada uno; con `grupos` (los del semestre, grupos.js), con
+ * sus nombres. Gemela de grupos_cambiados (modulos/datos/alumnos.py).
  */
-export function gruposCambiados(antes, despues, notas) {
+export function gruposCambiados(antes, despues, notas, grupos = null) {
   const fijos = conTestEnviado(notas);
-  const previo = new Map(antes.filter((f) => correoDe(f)).map((f) => [correoDe(f), grupoEfectivo(f.Grupo)]));
+  const previo = new Map(antes.filter((f) => correoDe(f)).map((f) => [correoDe(f), grupoEfectivo(f.Grupo, grupos)]));
   const salida = [];
   for (const f of despues) {
     const correo = correoDe(f);
     if (!fijos.has(correo) || !previo.has(correo)) continue;
-    const nuevo = grupoEfectivo(f.Grupo);
+    const nuevo = grupoEfectivo(f.Grupo, grupos);
     const texto = `${String(f.Nombre || "").trim() || correo} (${correo}, ${previo.get(correo)} → ${nuevo})`;
     if (nuevo !== previo.get(correo) && !salida.includes(texto)) salida.push(texto);
   }

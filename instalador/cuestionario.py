@@ -137,8 +137,8 @@ PREGUNTAS: tuple[Pregunta, ...] = (
                    "El resumen del curso en Resultados y un resumen de cada test escrito por la IA."),
             Opcion("analisis", "Analizar las respuestas",
                    "Originalidad de cada respuesta, correlaciones y descarga de los datos."),
-            Opcion("experimento", "Experimento con dos grupos",
-                   "El curso se divide al azar en dos grupos, que pueden recibir versiones distintas de la pregunta."),
+            Opcion("experimento", "Experimento con grupos",
+                   "El curso se divide al azar en grupos, que pueden recibir versiones distintas de la pregunta."),
         ),
         nota="No lee archivos adjuntos ni se conecta con otras plataformas: la lista de alumnos y las "
              f"entregas se suben desde la página. Lo que no marques queda oculto y se prende en {PARAMETROS}.",
@@ -243,7 +243,7 @@ POR_CLAVE = {p.clave: p for p in PREGUNTAS}
 # (web/public/modulos.js), en el orden del sitio. Sin el parámetro el sitio
 # muestra todo, como IN5162.
 MODULOS = {"tests": "Tests por correo", "tareas": "Tareas grupales", "seguimiento": "Seguir el avance",
-           "analisis": "Analizar las respuestas", "experimento": "Experimento con dos grupos",
+           "analisis": "Analizar las respuestas", "experimento": "Experimento con grupos",
            "criterio": "Afinar la pauta", "rubricas": "Rúbricas por criterio"}
 # Qué partes del sitio prende cada uso.
 MODULOS_DE_USO = {
