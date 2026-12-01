@@ -324,6 +324,12 @@ TEXTOS = {
         {"id": "originalidad", "nombre": "Originalidad <propia> & más", "nivel": 2,
          "racional": "a < b\r\n«cita» & \"c\""}, {"id": "p", "nombre": "P", "nivel": 4, "racional": ""}]}],
         "retroalimentacion": "Sigue & mejora"}, ensure_ascii=False), 1),
+    # Lo que la verificación automática no resolvió (pasadas.py) llega como aviso.
+    "rúbrica con verificación": (json.dumps({**json.loads(niveles_ia([3, 2, 1, 5], retro="Comentario.")),
+                                              "verificacion": ["P1: en precision_conceptual, la cita «x y z» no está",
+                                                               "", 7, "comentario: el comentario habla de la nota"]},
+                                             ensure_ascii=False), 1),
+    "rúbrica con verificación rara": (json.dumps({**json.loads(niveles_ia([3, 2, 1, 5])), "verificacion": "texto"}), 1),
 }
 llamadas, esperado, nombres = [], [], []
 

@@ -1866,6 +1866,19 @@ const CORRECCIONES = [
     + "pregunta necesita su rúbrica aprobada: mientras falte una, esa instancia no se corrige ni se envía."],
 ];
 
+// Las pasadas extra de la corrección con rúbrica (configuracion.json, modulos/tests/pasadas.py).
+const PASADAS_RUBRICA = [
+  ["verificar_correccion", "Revisar cada corrección",
+    "El sistema comprueba que las citas de cada racional estén tal cual en la respuesta y que el nivel que "
+    + "nombra sea el que asigna. Si algo falla, pide otra corrección con el problema; si sigue, la corrección "
+    + "espera tu revisión con un aviso, aunque la instancia esté en automático. Una llamada más solo cuando "
+    + "hay un problema."],
+  ["comentario_enfocado", "Comentario enfocado",
+    "Otra pasada escribe un comentario corto para cada alumno, con una fortaleza y una mejora elegidas entre "
+    + "sus propios criterios más altos y más bajos, y citas de su respuesta que el sistema comprueba. Va al "
+    + "final del correo. Una llamada más por respuesta."],
+];
+
 const DECIMALES = [[0, "sin decimales"], [1, "un decimal"], [2, "dos decimales"]];
 
 // Cómo ve el alumno el número (calificacion en escala_notas.json): las cuentas
@@ -2166,24 +2179,42 @@ function vistaCorreccion() {
     const radios = new Map(CORRECCIONES.map(([v]) => [v, el("input", { type: "radio", name: "correccion-tests",
       value: v, checked: conf.correccion === v })]));
     const elegida = () => [...radios].find(([, r]) => r.checked)?.[0] ?? conf.correccion;
+    const casillas = new Map(PASADAS_RUBRICA.map(([p]) => [p, el("input", { type: "checkbox",
+      checked: Boolean(conf.pasadas?.[p]) })]));
+    const pasadas = () => Object.fromEntries([...casillas].map(([p, c]) => [p, c.checked]));
+    const cajaPasadas = el("fieldset", { class: "pasadas-rubrica" },
+      el("legend", {}, "Con rúbrica, pasadas extra de la IA"),
+      el("div", { class: "lista-modulos" }, PASADAS_RUBRICA.map(([p, titulo, explicacion]) => el("label",
+        { class: "interruptor" }, casillas.get(p),
+        el("span", {}, el("strong", {}, titulo), el("span", { class: "explicacion" }, explicacion))))));
     const guardar = el("button", { class: "primario", type: "button", disabled: true }, "Guardar");
     const mensaje = el("div");
     const cambio = () => {
-      sinGuardar = elegida() !== conf.correccion;
+      const conRubrica = elegida() === "rubrica";
+      for (const c of casillas.values()) c.disabled = !conRubrica;
+      cajaPasadas.classList.toggle("apagada", !conRubrica);
+      sinGuardar = elegida() !== conf.correccion
+        || PASADAS_RUBRICA.some(([p]) => casillas.get(p).checked !== Boolean(conf.pasadas?.[p]));
       guardar.disabled = !sinGuardar;
       mensaje.replaceChildren();
     };
     for (const r of radios.values()) r.addEventListener("change", cambio);
+    for (const c of casillas.values()) c.addEventListener("change", cambio);
+    cambio();
     guardar.addEventListener("click", async () => {
       const valor = elegida();
       guardar.disabled = true;
       const base = conf.existe && !conf.ilegible ? conf.datos : { revision: conf.modo, correo_muestra: conf.muestra };
       const nuevo = { ...base, correccion: valor };
+      // Apagada no se escribe: sin la clave es lo de siempre.
+      for (const [p, prendida] of Object.entries(pasadas())) {
+        if (prendida) nuevo[p] = true; else delete nuevo[p];
+      }
       try {
         await guardarArchivo(RUTA_CONFIGURACION, `${JSON.stringify(nuevo, null, 2)}\n`, "application/json; charset=utf-8",
           `Corrección de Tests: ${valor === "rubrica" ? "con rúbrica" : "con pauta"}`);
         sinGuardar = false;
-        Object.assign(conf, { existe: true, ilegible: false, datos: nuevo, correccion: valor });
+        Object.assign(conf, { existe: true, ilegible: false, datos: nuevo, correccion: valor, pasadas: pasadas() });
         correccion = valor;
         const barra = pestanasDatos();
         barraDatos?.replaceWith(barra);
@@ -2205,6 +2236,7 @@ function vistaCorreccion() {
       el("div", { class: "lista-modulos" }, CORRECCIONES.map(([v, titulo, explicacion]) => el("label",
         { class: "interruptor" }, radios.get(v),
         el("span", {}, el("strong", {}, titulo), el("span", { class: "explicacion" }, explicacion))))),
+      cajaPasadas,
       el("p", { class: "nota-pie" }, "Vale para lo que se corrija desde ahora. Lo ya corregido no cambia."),
       el("div", { class: "acciones" }, guardar), mensaje].filter(Boolean));
   }).catch((e) => nodo.replaceChildren(caja("aviso", `No pude leer configuracion.json: ${e.message}`)));

@@ -108,7 +108,9 @@ def _corregir(plan, grupo: str, grupo_info, respuesta: str) -> tuple[str, list[s
     siguiente. No se corrige con la pauta: o es pauta o es rúbrica.
     """
     if plan is not None and plan.con_rubrica:
-        return plan.corregir(grupo, respuesta), plan.detalle, ""
+        # Con la verificación, lo que no se resolvió deja la corrección esperando revisión.
+        texto = plan.corregir(grupo, respuesta)
+        return texto, plan.detalle, (getattr(texto, "meta", {}) or {}).get("aviso", "")
     texto = evaluar_respuesta(grupo_info.preguntas, grupo_info.pautas, respuesta)
     return texto, plan.detalle if plan is not None else [], ""
 

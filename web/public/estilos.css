@@ -486,6 +486,9 @@ details.nuevo-semestre > .contenido { padding: 4px 0 0; }
 .lista-modulos .interruptor input { flex: none; margin: 1px 0 0; }
 .lista-modulos .explicacion { display: block; font-size: 12px; color: var(--tenue); line-height: 1.4; }
 .lista-modulos input:disabled + span { opacity: 0.6; }
+.pasadas-rubrica { border: 1px solid var(--linea); border-radius: 8px; padding: 8px 14px 12px; margin: 14px 0 0; max-width: 640px; }
+.pasadas-rubrica legend { font-size: 13px; color: var(--tenue); padding: 0 4px; }
+.pasadas-rubrica.apagada legend::after { content: " (solo con rúbrica)"; }
 details.para-admin { margin-top: 8px; }
 .variables { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; font-size: 13px; }
 .variables .chip { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }

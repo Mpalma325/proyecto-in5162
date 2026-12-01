@@ -464,7 +464,19 @@ def _leer_rubrica(datos: dict, escala: _escala.Escala, n_preguntas: int | None) 
         "retroalimentacion": _texto(datos.get("retroalimentacion")),
         "html": "", "puntajes": "", "logro": "", "nota": "", "problemas": [], "avisos": [],
     }
-    return calcular(c, escala, n_preguntas)
+    c = calcular(c, escala, n_preguntas)
+    # Lo que la verificación automática no resolvió (modulos/tests/pasadas.py): un
+    # aviso, así la corrección espera la revisión y no se aprueba en bloque.
+    c["avisos"] += [f"{AVISO_VERIFICACION}{v}" for v in _verificacion(datos)]
+    return c
+
+
+AVISO_VERIFICACION = "Revisión automática: "
+
+
+def _verificacion(datos: dict) -> list[str]:
+    lista = datos.get("verificacion")
+    return [t for t in (_texto(v) for v in lista) if t] if isinstance(lista, list) else []
 
 
 def _calcular_rubrica(c: dict, escala: _escala.Escala, n_preguntas: int | None) -> dict:

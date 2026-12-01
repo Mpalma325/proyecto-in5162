@@ -288,14 +288,22 @@ function leerRubrica(datos, escala, nPreguntas) {
     });
     return { rotulo: textoDe(p.rotulo) || `P${i + 1}`, respuesta: "", puntaje: "", justificacion: "", criterios };
   });
-  return calcular({
+  const c = calcular({
     formato: JSON_, metodo: RUBRICA, preguntas, valores: esObjeto(datos.valores) ? datos.valores : { ...VALORES_NIVEL },
     originalidad: originalidadRubrica(preguntas) || textoDe(datos.originalidad),
     justificacion_originalidad: textoDe(datos.justificacion_originalidad),
     retroalimentacion: textoDe(datos.retroalimentacion),
     html: "", puntajes: "", logro: "", nota: "", problemas: [], avisos: [],
   }, escala, nPreguntas);
+  // Lo que la verificación automática no resolvió (modulos/tests/pasadas.py): un
+  // aviso, así la corrección espera la revisión y no se aprueba en bloque.
+  const verificacion = Array.isArray(datos.verificacion) ? datos.verificacion.map(textoDe).filter(Boolean) : [];
+  c.avisos.push(...verificacion.map((v) => `${AVISO_VERIFICACION}${v}`));
+  return c;
 }
+
+/** El comienzo de un aviso que dejó la verificación automática (correccion.AVISO_VERIFICACION). */
+export const AVISO_VERIFICACION = "Revisión automática: ";
 
 function calcularRubrica(c0, escala, nPreguntas) {
   const c = { ...copiarRubrica(c0), problemas: [], avisos: [] };

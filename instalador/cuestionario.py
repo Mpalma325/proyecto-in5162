@@ -176,6 +176,23 @@ PREGUNTAS: tuple[Pregunta, ...] = (
         defecto="ia", cuando=((es("correccion", "rubrica"),),),
     ),
     Pregunta(
+        "pasadas", UNA, "Con rúbrica, ¿cuántas veces pasa la IA por cada respuesta?", "Pasadas de la IA",
+        opciones=(
+            Opcion("una", "Una vez",
+                   "La IA corrige cada pregunta en una llamada: un nivel y un racional por criterio."),
+            Opcion("revisada", "Una vez, y el sistema revisa la corrección",
+                   "El sistema comprueba que las citas del racional estén tal cual en la respuesta y que el "
+                   "nivel que nombra sea el que asigna. Si algo falla, la IA corrige de nuevo con el problema a "
+                   "la vista; si sigue, la corrección espera su revisión con un aviso."),
+            Opcion("comentario", "Revisada, y además un comentario enfocado",
+                   "Otra pasada escribe para cada alumno un comentario corto con una fortaleza y una mejora, "
+                   "elegidas entre sus propios criterios más altos y más bajos, con citas de su respuesta que el "
+                   "sistema comprueba. Va al final del correo."),
+        ),
+        nota="Cada pasada extra es una llamada más a la IA. Se cambia en Configuración › Tests › Corrección.",
+        defecto="revisada", cuando=((es("correccion", "rubrica"),),),
+    ),
+    Pregunta(
         "revision", UNA, "En Tests, ¿quién decide cuándo le llega la corrección al alumno?", "Correcciones",
         opciones=(
             Opcion("revisar", "Yo apruebo cada corrección",
@@ -573,6 +590,13 @@ class Perfil:
         """pauta o rubrica (configuracion.json, «correccion»)."""
         return "rubrica" if self.una("correccion") == "rubrica" else "pauta"
 
+    def pasadas(self) -> list[str]:
+        """Las pasadas extra que se prenden en configuracion.json (solo con rúbrica)."""
+        if self.correccion() != "rubrica":
+            return []
+        return {"revisada": ["verificar_correccion"],
+                "comentario": ["verificar_correccion", "comentario_enfocado"]}.get(self.una("pasadas"), [])
+
     # ---------------------------------------------------- lo que configura
 
     def modulos(self) -> list[str]:
@@ -626,6 +650,10 @@ class Perfil:
         configuracion = {**_leer_json("configuracion.json"),
                          "revision": "auto" if self.una("revision") == "auto" else "revisar",
                          "correo_muestra": muestra, "correccion": self.correccion()}
+        # Las pasadas extra de la rúbrica: apagadas no se escriben (sin la clave, lo de siempre).
+        for clave in _configuracion.PASADAS:
+            configuracion.pop(clave, None)
+        configuracion.update({clave: True for clave in self.pasadas()})
         # Con el experimento, cada semestre nuevo parte con los grupos pedidos;
         # sin él, con los dos de siempre (con_grupos_al_crear, al subir la plantilla).
         if self.usa("experimento") and self.una("n_grupos"):

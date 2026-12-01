@@ -19,6 +19,12 @@ La configuración de un semestre: `configuracion.json`, en su raíz.
   el trabajo dice qué falta y dónde aprobarlo. La página lo elige en
   Configuración › Tests › Corrección, y si el semestre no tiene el archivo lo
   crea con lo que regía sin él (`auto` y `nota`).
+- `verificar_correccion` y `comentario_enfocado` (opcionales, false): las
+  pasadas extra de la corrección con rúbrica (modulos/tests/pasadas.py).
+  La primera revisa que cada racional cite la respuesta tal cual y nombre el
+  nivel que asigna, y pide otra corrección si no; la segunda escribe un
+  comentario por alumno con una fortaleza y una mejora elegidas entre sus
+  propios niveles. Con la pauta no hacen nada. Ver `pasadas`.
 - `horario` (opcional): con qué Envío y Cierre parte una instancia nueva de
   Tests, por ejemplo `{"envio": {"dia": "viernes", "hora": "12:00"},
   "cierre": {"dia": "lunes", "hora": "10:15"}}`. Lo usa solo la página
@@ -172,6 +178,35 @@ def correccion(semestre_id: str | None = None) -> str:
         print(f"⚠ {ARCHIVO}: correccion «{valor}» no se entiende (pauta o rubrica): se corrige con la pauta.")
         return PAUTA
     return valor
+
+
+# Las pasadas extra de la corrección con rúbrica, en el orden de la página.
+PASADAS = ("verificar_correccion", "comentario_enfocado")
+
+
+def pasadas_de(datos: dict | None) -> tuple[dict[str, bool], list[str]]:
+    """({pasada: prendida}, problemas). Solo `true` prende una pasada: sin la
+    clave o con otro valor, apagada, como antes de que existieran."""
+    datos = datos if isinstance(datos, dict) else {}
+    valores, problemas = {}, []
+    for clave in PASADAS:
+        valor = datos.get(clave)
+        if valor is not None and not isinstance(valor, bool):
+            problemas.append(f"{clave} «{valor}» no es true ni false: queda apagada")
+        valores[clave] = valor is True
+    return valores, problemas
+
+
+def pasadas(semestre_id: str | None = None) -> dict[str, bool]:
+    """Qué pasadas extra hace la corrección con rúbrica. Sin archivo o sin las claves, ninguna."""
+    try:
+        datos = leer(semestre_id)
+    except RuntimeError:
+        datos = None
+    valores, problemas = pasadas_de(datos)
+    for p in problemas:
+        print(f"⚠ {ARCHIVO}: {p}.")
+    return valores
 
 
 # ---------------------------------------------------------------- las opciones del semestre

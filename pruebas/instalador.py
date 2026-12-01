@@ -1518,6 +1518,24 @@ check("los semestres nuevos corrigen como se eligió: correccion en configuracio
       and json.loads(perfil_con(usos="tests").archivos()["configuracion.json"]).get("correccion") == "pauta")
 
 
+def pasadas_de(**dadas):
+    conf = json.loads(perfil_con(**dadas).archivos()["configuracion.json"])
+    return {k: conf[k] for k in ("verificar_correccion", "comentario_enfocado") if k in conf}
+
+
+check("con rúbrica se pregunta cuántas veces pasa la IA, después de quién la escribe, y parte revisada",
+      [p.clave for p in C.PREGUNTAS][3:5] == ["autor_rubrica", "pasadas"]
+      and [o.clave for o in P["pasadas"].opciones] == ["una", "revisada", "comentario"]
+      and respuestas_con(usos="tests", correccion="rubrica")["pasadas"] == "revisada"
+      and "pasadas" not in respuestas_con(usos="tests"))
+check("las pasadas van a configuracion.json: revisada, con comentario, una vez (nada) y con pauta (nada)",
+      pasadas_de(usos="tests", correccion="rubrica") == {"verificar_correccion": True}
+      and pasadas_de(usos="tests", correccion="rubrica", pasadas="comentario")
+      == {"verificar_correccion": True, "comentario_enfocado": True}
+      and pasadas_de(usos="tests", correccion="rubrica", pasadas="una") == {}
+      and pasadas_de(usos="tests") == {})
+
+
 # La escala de Tests.
 def escala_de(**dadas):
     pf = perfil_con(**dadas)

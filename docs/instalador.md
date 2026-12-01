@@ -56,6 +56,7 @@ El cuestionario está escrito como datos. Cada `Pregunta` tiene un tipo (`una`, 
 | ¿Llevan nota? | una: con nota, sin nota (con nota) | Tests | escala, `correo_muestra`, correos y `MODULOS` (ver abajo) |
 | ¿Cómo se corrigen? | una: con pauta, con rúbrica (con pauta) | Tests | `correccion` de `configuracion.json`; `criterio` o `rubricas` en `MODULOS` |
 | ¿Quién escribe la rúbrica? | una: la genera la IA y usted la revisa, la escribe usted (la IA) | con rúbrica | «Lo que sigue» |
+| ¿Cuántas veces pasa la IA? | una: una vez, revisada, revisada y con comentario enfocado (revisada) | con rúbrica | `verificar_correccion` y `comentario_enfocado` de `configuracion.json` |
 | Quién decide cuándo sale la corrección | una: apruebo cada una, apruebo las primeras semanas, salen solas | Tests | `revision` de `configuracion.json` |
 | Cómo se califica | una: con nota, con porcentaje, con puntaje (nota) | con nota | `escala_notas.json`, con `calificacion` |
 | Nota mínima y máxima | número con un decimal (1,0 y 7,0) | con nota o con Tareas | `escala_notas.json`; `NOTA_MIN` y `NOTA_MAX` si hay Tareas |
@@ -75,7 +76,7 @@ Cada uso prende módulos del sitio (`MODULOS_DE_USO`). Con Tests se agrega la he
 
 Tests sin nota sirve para estudiar cómo responde un grupo sin calificarlo. Usa el mismo envío y la misma corrección, con otra configuración: el logro de cada respuesta se guarda en porcentaje (escala lineal de 0 a 100, `calificacion: porcentaje`), `correo_muestra` queda en `nada`, el correo de la pregunta no promete una nota (`SIN_NOTA`) y la encuesta del correo de corrección no pide un número del 1 al 7 (`SIN_NUMEROS`, que se aplica también con nota y «ningún número»). Cada persona recibe los comentarios de su corrección: no hay un modo que corrija sin mandar ningún correo.
 
-La corrección queda en `configuracion.json` (`"correccion": "pauta"` o `"rubrica"`) y se cambia en Configuración › Tests › Corrección. Con rúbrica no hay respaldo con la pauta: una instancia con alguna rúbrica sin aprobar no se corrige, y Inicio dice cuál falta. «Quién escribe la rúbrica» cambia solo «Lo que sigue»: generarlas y aprobarlas en Configuración › Tests › Rúbricas, o escribirlas ahí con «Escribir a mano».
+La corrección queda en `configuracion.json` (`"correccion": "pauta"` o `"rubrica"`) y se cambia en Configuración › Tests › Corrección. Con rúbrica no hay respaldo con la pauta: una instancia con alguna rúbrica sin aprobar no se corrige, y Inicio dice cuál falta. «Quién escribe la rúbrica» cambia solo «Lo que sigue»: generarlas y aprobarlas en Configuración › Tests › Rúbricas, o escribirlas ahí con «Escribir a mano». «Cuántas veces pasa la IA» prende las pasadas extra de `modulos/tests/pasadas.py`: «revisada» escribe `"verificar_correccion": true` y «con comentario» agrega `"comentario_enfocado": true`; «una vez» no escribe ninguna de las dos, que es lo de siempre.
 
 `escala_notas.json` guarda en `calificacion` cómo se llama el número en el correo de corrección: «NOTA FINAL: 6,0», «LOGRO: 67 %» o «PUNTAJE: 6,5 / 10» (`modulos/escala.py`, `Escala.etiqueta`).
 

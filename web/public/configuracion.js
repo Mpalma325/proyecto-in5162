@@ -196,8 +196,17 @@ export function correccionDe(valor) {
   return CORRECCIONES.includes(texto) ? texto : "pauta";
 }
 
+// Las pasadas extra de la corrección con rúbrica (configuracion.PASADAS, modulos/tests/pasadas.py).
+export const PASADAS = ["verificar_correccion", "comentario_enfocado"];
+
+/** { pasada: prendida }: solo `true` la prende (configuracion.pasadas_de). */
+export function pasadasDe(datos) {
+  const d = datos && typeof datos === "object" && !Array.isArray(datos) ? datos : {};
+  return Object.fromEntries(PASADAS.map((p) => [p, d[p] === true]));
+}
+
 /**
- * El texto del archivo (o null si no existe) → { existe, modo, muestra, correccion, horario, grupos, datos }.
+ * El texto del archivo (o null si no existe) → { existe, modo, muestra, correccion, pasadas, horario, grupos, datos }.
  * `modo` es el de respaldo del semestre. `horario` es el horario por defecto
  * ya leído, o null; si la clave no se entiende, null y `errorHorario` dice por
  * qué. `datos` es el objeto tal cual, para guardarlo sin perder claves que la
@@ -207,7 +216,7 @@ export function correccionDe(valor) {
 export function leerConfiguracion(texto) {
   // Las opciones de siempre: sin archivo o sin poder leerlo, los valores por defecto.
   const sinHorario = { horario: null, errorHorario: "", grupos: LEGADO, opciones: opcionesDe(null).valores,
-    problemasOpciones: [] };
+    problemasOpciones: [], pasadas: pasadasDe(null) };
   if (texto === null || texto === undefined) {
     return { existe: false, modo: AUTO, muestra: "nota", correccion: "pauta", ...sinHorario, datos: null };
   }
@@ -228,7 +237,7 @@ export function leerConfiguracion(texto) {
   const { valores: opciones, problemas: problemasOpciones } = opcionesDe(datos);
   return { existe: true, modo, muestra: MUESTRAS.includes(muestra) ? muestra : "nota",
     correccion: correccionDe(datos.correccion), horario, errorHorario: error, grupos: gruposDe(datos),
-    opciones, problemasOpciones, datos };
+    opciones, problemasOpciones, pasadas: pasadasDe(datos), datos };
 }
 
 /**

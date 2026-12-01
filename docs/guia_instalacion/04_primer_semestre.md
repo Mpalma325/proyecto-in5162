@@ -82,6 +82,8 @@ Si edita `evaluar_respuesta.md`, deje las etiquetas `NOTA FINAL:` y `ORIGINALIDA
 
 Si en el cuestionario eligió corregir con rúbrica, la IA corrige cada pregunta con una rúbrica de cinco niveles por criterio que el equipo revisa y aprueba. En Configuración › Tests › Rúbricas, elija la instancia y haga clic en «Generar las que faltan», o escriba la rúbrica usted con «Escribir a mano»; revise cada una con «Ver y editar» y apruébela. «Probar la rúbrica» la aplica a respuestas ya corregidas y compara las notas, sin mandar correos. Una instancia con alguna rúbrica sin aprobar no se corrige, ni con la pauta: la evaluación falla e Inicio dice qué rúbrica falta. La forma de corregir del semestre se cambia en Configuración › Tests › Corrección.
 
+En esa misma pestaña, con rúbrica, hay dos pasadas extra de la IA. «Revisar cada corrección» comprueba que las citas de cada racional estén tal cual en la respuesta y que el nivel que nombra sea el que asigna; si algo falla, la IA corrige de nuevo con el problema a la vista, y si sigue, la corrección queda en Tests › Revisar con un aviso que empieza con «Revisión automática:», aunque la semana esté en automático. «Comentario enfocado» escribe para cada alumno un comentario corto con una fortaleza y una mejora, elegidas entre sus propios criterios más altos y más bajos, y va al final del correo con el rótulo «RETROALIMENTACIÓN» (se cambia en Configuración › Semestre › Notas y correo). En Tests › Revisar se edita como cualquier otra parte de la corrección. Su prompt es `comentario_enfocado.md`: si el semestre no tiene uno propio, se usa el de la plataforma.
+
 ## 4.6 Simular el primer envío
 
 1. Abra «Tests» y la pestaña «1 · Enviar preguntas».
