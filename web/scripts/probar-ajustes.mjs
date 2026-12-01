@@ -1,7 +1,8 @@
 // Resultados › Ajustes (public/ajustes.js): los ajustes de nota que salen de
 // log_envios.csv, con la nota anterior y cuánto cambió. Nombres y correos
 // inventados. La corre pruebas/web.py.
-const { listaDeAjustes, leerDetalle, textoCambio } = await import(new URL("../public/ajustes.js", import.meta.url));
+const { dudasRespondidas, listaDeAjustes, leerDetalle, textoCambio } = await import(
+  new URL("../public/ajustes.js", import.meta.url));
 
 const COLS = "Timestamp,Semestre,Flujo,Item,Correo,Evento,MessageId,RespondeA,Ronda,Modelo,Versiones,"
   + "TokensEntrada,TokensSalida,Nota,Originalidad,Respuesta,EvaluacionIA,Detalle,Puntajes,Logro";
@@ -49,6 +50,24 @@ const casos = [
   ["quien no está en la nómina aparece con su correo", listaDeAjustes(LOG)[0].Nombre === "ana@x.cl"],
   ["un log vacío o sin columnas no tiene ajustes", listaDeAjustes("").length === 0 && listaDeAjustes("a,b\n1,2\n").length === 0],
 ];
+
+// Las dudas que respondió la tutoría, para la ficha: las de Tests y las de Tareas por separado.
+const DUDAS = [
+  COLS,
+  fila("2026-10-01T18:00:00", "test", "3", "ana@x.cl", "repregunta", ""),
+  fila("2026-10-01T18:00:01", "test", "3", "ana@x.cl", "tutoria", ""),
+  fila("2026-10-02T18:00:01", "test", "4", "ana@x.cl", "tutoria", ""),
+  fila("2026-11-20T18:00:01", "tarea", "T2", "Ana@X.cl", "tutoria", ""),
+  fila("2026-11-20T18:00:01", "tarea", "T2", "zoe@x.cl", "tutoria", ""),
+  fila("2026-11-20T18:00:01", "constructor", "T2", "ana@x.cl", "tutoria", ""),
+].join("\n") + "\n";
+casos.push(
+  ["dudas: cuenta las tutorías de Tests y de Tareas por separado, sin mayúsculas en el correo",
+    JSON.stringify(dudasRespondidas(DUDAS, "ana@x.cl")) === JSON.stringify({ test: 2, tarea: 1 })],
+  ["dudas: quien no tiene, cero y cero", JSON.stringify(dudasRespondidas(DUDAS, "beto@x.cl"))
+    === JSON.stringify({ test: 0, tarea: 0 })],
+  ["dudas: un log vacío no falla", JSON.stringify(dudasRespondidas("", "ana@x.cl")) === JSON.stringify({ test: 0, tarea: 0 })],
+);
 let fallas = 0;
 for (const [nombre, ok] of casos) {
   if (!ok) fallas++;
