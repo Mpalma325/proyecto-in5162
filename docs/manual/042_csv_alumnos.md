@@ -6,7 +6,7 @@ modulos: siempre
 |---|---|---|---|
 | Nombre | Nombre completo. El saludo del correo usa la primera palabra: «Hola Ana,» | Texto | Sí. Sin nombre, el saludo dice «Hola estudiante,» |
 | Correo | Dirección a la que llegan los correos. Con ella se reconoce de quién es cada respuesta | Texto | Sí |
-| Grupo | `control` o `tratamiento`, solo si el curso usa dos grupos. Si está vacía, la llena el primer envío real | Texto | No |
+| Grupo | El número del grupo (`g1`, `g2`…) o su nombre, solo si el curso usa grupos; `control` o `tratamiento` en un semestre con esos dos grupos. Si está vacía, la llena el primer envío real | Texto | No |
 | CorreosAlternativos | Otras direcciones del estudiante, separadas por «;», para reconocer una respuesta enviada desde otra cuenta | Texto | No |
 
 Ejemplo:

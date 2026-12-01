@@ -9,7 +9,7 @@ Muestra la lista de estudiantes del semestre activo (archivo `alumnos.csv`). La 
 | # | Número de orden en la lista |
 | Nombre | Nombre del estudiante. El saludo del correo usa la primera palabra |
 | Correo | Dirección a la que se enviarán los correos |
-| Grupo | Grupo al que pertenece: tratamiento o control. Aparece después del primer envío real, o antes si el archivo ya la trae |
+| Grupo | Grupo al que pertenece: su número (`g1`, `g2`…), o `control` o `tratamiento` en un semestre con esos dos grupos. Aparece después del primer envío real, o antes si el archivo ya la trae |
 | × | Quitar al estudiante de la lista |
 
 Para cargar a los estudiantes siga los siguientes pasos:
@@ -26,7 +26,9 @@ Para cargar a los estudiantes siga los siguientes pasos:
 
 «Guardar cambios» no guarda si falta la columna Correo, si una fila no tiene correo o si un correo se repite (sin distinguir mayúsculas). El aviso dice qué filas revisar.
 
-Si el curso usa dos grupos, la plataforma reparte a los estudiantes entre tratamiento y control de manera aleatoria en el primer envío real. Cada grupo recibe sus preguntas. Este reparto lo realiza la plataforma; no necesita asignarlo a mano.
+Si el curso usa grupos, la plataforma reparte a los estudiantes entre ellos de manera aleatoria en el primer envío real. Cada grupo recibe sus preguntas. Este reparto lo realiza la plataforma; no necesita asignarlo a mano.
+
+El grupo de quien ya recibió un test queda fijo: su celda de Grupo no se puede editar, y un aviso sobre la tabla dice cuántos estudiantes están en ese caso. Si un archivo cargado con «Reemplazar con un CSV…» les cambia el grupo, «Guardar cambios» no guarda y dice a quiénes.
 
 ## Al cambiar la lista a mitad de semestre
 

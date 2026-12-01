@@ -4,7 +4,7 @@ Borrador revisado: «Manual de Usuario», versión 1.0 del 08/11/2026. Código r
 
 Mientras escribía entraron seis commits más (hasta `54376a4`), que este documento no cubre: un horario por defecto de los Tests en Configuración › Semestre › Notas y correo, que propone el Envío y el Cierre de cada instancia nueva y agrega «Llenar fechas con el horario» en Preguntas (`web/SITIO.md`, sección «El horario de los Tests»), y rúbricas generadas desde criterios, con su prueba sobre respuestas ya corregidas. Con esos commits se corren las líneas de varios archivos citados (`web/public/datos.js`, `web/public/preguntas.js`, `web/SITIO.md`, `modulos/tests/TESTS.md`); para ubicar lo citado, usar `git show 449b555:<ruta>`.
 
-Actualización del 30/11/2026: cuatro arreglos posteriores cambian varias respuestas, y quedaron corregidas aquí. `52a27dd` recorta los encabezados de los dos CSV y les quita el BOM (P10); `6c3593c` hace que un semestre sin instancias diga que faltan (P28); `3d3b617` manda el enunciado como texto (P17, P18); `29a2b6c` manda una sola vez la pregunta a un correo repetido y hace que «Guardar cambios» revise alumnos.csv (P13, P57). Las líneas citadas siguen siendo las de `449b555`. El manual ya convertido, al día con el código y armado según los módulos del curso, está en `docs/manual/`; lo que queda por decidir, en `docs/manual/dudas_funcionamiento.md`.
+Actualización del 30/11/2026: cuatro arreglos posteriores cambian varias respuestas, y quedaron corregidas aquí. `52a27dd` recorta los encabezados de los dos CSV y les quita el BOM (P10); `6c3593c` hace que un semestre sin instancias diga que faltan (P28); `3d3b617` manda el enunciado como texto (P17, P18); `29a2b6c` manda una sola vez la pregunta a un correo repetido y hace que «Guardar cambios» revise alumnos.csv (P13, P57). Las líneas citadas siguen siendo las de `449b555`. Actualización del 01/12/2026: desde `9378dbf` un semestre nuevo tiene de 1 a 50 grupos con nombre en vez de control y tratamiento, y quedaron corregidas P11, P14 y P58; los semestres de 2026-2 y anteriores siguen con Control y Tratamiento. El manual ya convertido, al día con el código y armado según los módulos del curso, está en `docs/manual/`; lo que queda por decidir, en `docs/manual/dudas_funcionamiento.md`.
 
 Las secciones se nombran con el número que tienen en el borrador. Las preguntas frecuentes 12.1.3 a 12.1.9 aparecen ahí como 10.1.3 a 10.1.9; las cito como 12.1.x y pongo entre paréntesis el número del borrador.
 
@@ -78,7 +78,7 @@ La fila «Nombres de columna» de la tabla 4.2 está mal: los nombres reales lle
 |---|---|---|---|
 | Nombre | Nombre completo. El saludo usa la primera palabra: «Hola Ana,» | Texto | Sí. Sin nombre, el saludo dice «Hola estudiante,» |
 | Correo | Dirección a la que llegan las preguntas. Con ella se reconoce la respuesta | Texto | Sí. Sin correo, el alumno no recibe nada |
-| Grupo | `control` o `tratamiento`. Si está vacía, la llena el primer envío real | Texto | No |
+| Grupo | El número del grupo (`g1`, `g2`…) o su nombre; `control` o `tratamiento` en un semestre de 2026-2 o anterior. Si está vacía, la llena el primer envío real | Texto | No |
 | CorreosAlternativos | Otras direcciones del alumno, separadas por «;», para reconocer respuestas enviadas desde otra cuenta | Texto | No |
 
 Fuentes: `modulos/datos/esquema.py:18`, `modulos/tests/enviar.py:42`, `:104`, `modulos/datos/alumnos.py:49-82`, `modulos/tests/evaluar.py:43-60`.
@@ -110,11 +110,11 @@ Una fila es una instancia (un test, un control, una evaluación) con hasta tres 
 | Revision | `auto` (corrige y manda el feedback) o `revisar` (deja las correcciones en Tests › Revisar) | Texto | No |
 | Tema | Va en el asunto y en el correo | Texto | No |
 | Fecha de Entrega | Texto libre que se usa si Cierre está vacía | Texto | No |
-| Control P1 a P3 | Enunciados del grupo control | Texto | Al menos una pregunta en algún grupo |
-| Control Pauta P1 a P3 | Pauta de cada pregunta; solo la ve la IA | Texto | No, pero el editor avisa si falta |
-| Tratamiento P1 a P3 y Tratamiento Pauta P1 a P3 | Lo mismo para tratamiento | Texto | No. Vacías: el grupo recibe las de control |
+| G1 P1 a P3 | Enunciados del primer grupo | Texto | Al menos una pregunta en algún grupo |
+| G1 Pauta P1 a P3 | Pauta de cada pregunta; solo la ve la IA | Texto | No, pero el editor avisa si falta |
+| G2 P1 a P3 y G2 Pauta P1 a P3, y así hasta el último grupo | La versión propia de ese grupo, si la tiene | Texto | No. Vacías o ausentes: el grupo recibe las del primero |
 
-Fuentes: `web/public/preguntas.js:50-59`, `:463-478`; `modulos/tests/preguntas.py:28-31`, `:199-203`, `:254-287`. El formato antiguo, con `Semana` en lugar de `Instancia` y sin las columnas nuevas, se sigue leyendo; un archivo con las dos columnas da error (`modulos/tests/preguntas.py:132-134`).
+Fuentes: `web/public/preguntas.js:50-59`, `:463-478`; `modulos/tests/preguntas.py:28-31`, `:199-203`, `:254-287`. Las columnas por grupo son de `9378dbf` (`SemanaInfo.para_grupo` en `modulos/tests/preguntas.py`). Un semestre de 2026-2 o anterior sigue con `Control P1` a `Tratamiento Pauta P3`, y en uno con grupos esas columnas se leen como las de G1 y G2 (`cabecera_con_grupos` en `modulos/semestre/configuracion.py`). El formato antiguo, con `Semana` en lugar de `Instancia` y sin las columnas nuevas, se sigue leyendo; un archivo con las dos columnas da error (`modulos/tests/preguntas.py:132-134`).
 
 **P15.** «La plantilla se encuentra disponible en Anexo NUMERO» (preguntas)
 
@@ -402,7 +402,7 @@ Falta «Configuración › Tests › Alumnos». Después hay que guardar con «G
 
 **P58.** «¿Puedo cambiar el número de preguntas por estudiante? PREGUNTAR SI SE PUEDE INDIVIDUALMENTE.»
 
-Por estudiante, no. Cada instancia tiene de 1 a 3 preguntas y todos los alumnos de un grupo reciben las mismas (`web/public/preguntas.js:46`, `:1343`). Control y tratamiento pueden tener preguntas distintas con «Distinta por grupo» (`web/public/preguntas.js:1058`; `modulos/tests/preguntas.py:254-263`). En Tareas cada alumno recibe su propia pregunta, generada desde el informe de su grupo (`modulos/tareas/generar.py:1-14`).
+Por estudiante, no. Cada instancia tiene de 1 a 3 preguntas y todos los alumnos de un grupo reciben las mismas (`web/public/preguntas.js:46`, `:1343`). Cada grupo puede tener su versión de una pregunta con «Distinta por grupo» y, con más de dos grupos, «Darle su versión»; el grupo sin versión propia recibe la del primero (`tarjetaConGrupos` en `web/public/preguntas.js`; `SemanaInfo.para_grupo` en `modulos/tests/preguntas.py`). En Tareas cada alumno recibe su propia pregunta, generada desde el informe de su grupo (`modulos/tareas/generar.py:1-14`).
 
 **P59.** «¿Se pueden repetir preguntas entre semanas? PREGUNTAR SI LO DETECTA»
 

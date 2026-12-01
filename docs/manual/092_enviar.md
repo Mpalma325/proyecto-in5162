@@ -17,7 +17,7 @@ Al elegir la instancia, abajo aparece su tarjeta. Contiene:
 
 - El título: el nombre de la instancia y su tema.
 - La entrega: el día y la hora de cierre.
-- Las preguntas. Si el curso usa dos grupos con preguntas distintas, aparecen en dos columnas, Control y Tratamiento, y cada estudiante recibe las de su grupo.
+- Las preguntas. Si el curso usa grupos con preguntas distintas, aparece una columna por cada versión, con el nombre de los grupos que la reciben, y cada estudiante recibe las de su grupo. En un semestre con Control y Tratamiento, las columnas son esas dos.
 - Los avisos, si los hay: por ejemplo, que la fecha de entrega ya pasó o que la instancia está en borrador.
 
 Revise con atención:
@@ -42,10 +42,10 @@ Con «Solo simular» marcada, la plataforma no envía nada a los estudiantes. Un
 
 ## Revisar la simulación
 
-Aparece un correo de ejemplo por grupo y a cuántos estudiantes se mandaría. Revise:
+Aparece un correo de ejemplo por cada versión de las preguntas, con los grupos que la reciben, y a cuántos estudiantes se mandaría. En un semestre con Control y Tratamiento hay un ejemplo por grupo. Revise:
 
 - Que el saludo lleve el nombre del estudiante.
-- Que el estudiante reciba las preguntas de su grupo, si el curso usa dos.
+- Que cada grupo reciba su versión de las preguntas, si el curso usa grupos.
 - Que figure la fecha y hora de entrega correcta.
 
 El correo se arma con la plantilla del semestre, sin IA: todos los estudiantes reciben el mismo texto, salvo su nombre y las preguntas de su grupo. Si algo no le convence, corríjalo en Preguntas y repita la simulación todas las veces que necesite. Simular no tiene costo.

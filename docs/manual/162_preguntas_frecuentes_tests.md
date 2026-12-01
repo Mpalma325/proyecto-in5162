@@ -5,7 +5,7 @@ modulos: tests
 ## Preguntas
 
 **¿Todos los estudiantes reciben las mismas preguntas?**
-Sí, todos reciben las preguntas de la instancia. Si el curso usa dos grupos, cada grupo puede tener las suyas. Compárelas en la tarjeta de la instancia, en Tests › «1 · Enviar preguntas».
+Sí, todos reciben las preguntas de la instancia. Si el curso usa grupos, cada grupo puede tener su versión; el que no la tiene recibe la del primer grupo. Compárelas en la tarjeta de la instancia, en Tests › «1 · Enviar preguntas».
 
 **¿Puedo cambiar el número de preguntas por estudiante?**
 Por estudiante, no. Cada instancia tiene de una a tres preguntas, y todos los estudiantes de un grupo reciben las mismas.

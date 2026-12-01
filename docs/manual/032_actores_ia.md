@@ -16,7 +16,7 @@ Para comprender el funcionamiento de la plataforma conviene distinguir tres acto
 ## La plataforma
 
 - Leer los archivos y revisar algunos de sus datos al guardarlos.
-- Asignar a cada estudiante sus preguntas y, si el curso usa dos grupos, repartir a los estudiantes en control y tratamiento.
+- Asignar a cada estudiante sus preguntas y, si el curso usa grupos, repartir a los estudiantes entre ellos.
 - Conectarse con la cuenta de correo del curso y realizar los envíos, también los programados.
 - Leer las respuestas de los estudiantes en el buzón del curso.
 - Registrar los resultados.

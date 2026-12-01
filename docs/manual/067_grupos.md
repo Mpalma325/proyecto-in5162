@@ -20,7 +20,7 @@ Se hace en el primer envío real, solo entre quienes no tienen grupo. Es al azar
 
 Si agrega un grupo con el semestre en curso, quienes lleguen después irán primero a ese grupo, hasta emparejar.
 
-Para fijar un grupo a mano, escriba en esa columna el número (`g3`) o el nombre del grupo antes del primer envío. Se puede cambiar después, pero no conviene: desde ese momento el estudiante recibe las preguntas del grupo nuevo y Resultados lo cuenta en el grupo nuevo también en las instancias pasadas.
+Para fijar un grupo a mano, escriba en esa columna el número (`g3`) o el nombre del grupo antes del primer envío. Cuando el estudiante recibe su primer test, su grupo queda fijo y su celda se bloquea en Configuración › Tests › Alumnos: si cambiara, Resultados lo contaría en el grupo nuevo también en las instancias pasadas.
 
 El reparto se enciende o se apaga en la misma pestaña, en la sección «Grupos», donde también está la semilla del sorteo. La semilla solo afecta a quienes aún no tienen grupo. Con el reparto apagado, quien no tiene grupo recibe las preguntas del primero.
 

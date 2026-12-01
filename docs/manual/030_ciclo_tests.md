@@ -6,7 +6,7 @@ La plataforma toma dos archivos CSV, uno con estudiantes y otro con preguntas, y
 
 Entender este proceso le ayudará a saber qué parte depende de usted, cuál depende de la plataforma y cuál de la inteligencia artificial.
 
-Los tests se organizan por instancias: un control, un test, una evaluación. Cada instancia tiene de una a tres preguntas, cada pregunta con su pauta, y una fecha de envío y otra de cierre. Todos los estudiantes reciben las mismas preguntas, salvo que el curso use dos grupos con versiones distintas.
+Los tests se organizan por instancias: un control, un test, una evaluación. Cada instancia tiene de una a tres preguntas, cada pregunta con su pauta, y una fecha de envío y otra de cierre. Todos los estudiantes reciben las mismas preguntas, salvo que el curso use grupos con versiones distintas.
 
 ```
 Entradas (usted las prepara):
@@ -39,7 +39,7 @@ Entrada: usted prepara y carga el CSV de alumnos y el CSV de preguntas.
 
 1. Validación: el usuario debe revisar que los archivos tengan las columnas obligatorias, el formato correcto y datos coherentes. Si identifica errores puede corregirlos directamente en la plataforma, que también revisa algunas cosas al guardar.
 2. Confirmación: usted confirma la instancia en Configuración › Tests › Preguntas. Una instancia en borrador se puede simular, pero no se envía. Al confirmarla quedan programados el envío y la evaluación.
-3. Asignación: todos los estudiantes reciben las preguntas de la instancia. Si el curso usa dos grupos, cada estudiante recibe las de su grupo.
+3. Asignación: todos los estudiantes reciben las preguntas de la instancia. Si el curso usa grupos, cada estudiante recibe las de su grupo, o las del primer grupo si el suyo no tiene versión propia.
 4. Armado: la plataforma arma el correo de cada estudiante con la plantilla del semestre, su nombre y las preguntas de la instancia. Este paso no usa IA.
 5. Previsualización: usted realiza una simulación de envío.
 6. Envío: los correos salen desde la cuenta del curso, a la hora de envío o cuando usted lo pida.

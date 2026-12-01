@@ -15,11 +15,11 @@ Una fila es una instancia (un test, un control, una evaluación), con hasta tres
 | Revision | `auto` (corrige y manda el feedback) o `revisar` (deja las correcciones en Tests › Revisar) | Texto | No |
 | Tema | Va en el asunto y en el correo | Texto | No |
 | Fecha de Entrega | Texto libre que se usa si Cierre está vacía | Texto | No |
-| Control P1 a P3 | Enunciados del grupo control | Texto | Al menos una pregunta en algún grupo |
-| Control Pauta P1 a P3 | Pauta de cada pregunta; solo la ve la IA | Texto | No, pero el editor avisa si falta |
-| Tratamiento P1 a P3 y Tratamiento Pauta P1 a P3 | Lo mismo para tratamiento | Texto | No. Vacías: el grupo recibe las de control |
+| G1 P1 a P3 | Enunciados del primer grupo | Texto | Al menos una pregunta en algún grupo |
+| G1 Pauta P1 a P3 | Pauta de cada pregunta; solo la ve la IA | Texto | No, pero el editor avisa si falta |
+| G2 P1 a P3 y G2 Pauta P1 a P3, y así hasta el último grupo | La versión propia de ese grupo, si la tiene | Texto | No. Vacías o ausentes: el grupo recibe las del primero |
 
-El formato antiguo, con la columna `Semana` en lugar de `Instancia`, se sigue leyendo.
+Un semestre con Control y Tratamiento (2026-2 y anteriores) usa `Control P1` a `Control Pauta P3` y `Tratamiento P1` a `Tratamiento Pauta P3`. Un archivo con esas columnas, como el de ejemplo, sirve también en un semestre con grupos: Control se lee como el grupo 1 y Tratamiento como el grupo 2, y al guardar desde la plataforma pasan a llamarse `G1 P1`, `G2 P1`… El formato antiguo, con la columna `Semana` en lugar de `Instancia`, se sigue leyendo.
 
 ## Reglas de redacción de las preguntas
 
@@ -37,7 +37,7 @@ El formato antiguo, con la columna `Semana` en lugar de `Instancia`, se sigue le
 
 ## Asignación a estudiantes
 
-Todos los estudiantes reciben las preguntas de la instancia. Si el curso usa dos grupos, la plataforma reparte a los estudiantes entre tratamiento y control de manera aleatoria en el primer envío real, y cada grupo recibe su versión de las preguntas.
+Todos los estudiantes reciben las preguntas de la instancia. Si el curso usa grupos, la plataforma reparte a los estudiantes entre ellos de manera aleatoria y pareja en el primer envío real, y cada grupo recibe su versión de las preguntas o, si no tiene una propia, la del primer grupo.
 
 ## Errores comunes en el CSV de preguntas
 

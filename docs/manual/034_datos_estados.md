@@ -6,7 +6,7 @@ modulos: siempre
 |---|---|---|
 | Nombre y apellido del estudiante | CSV de alumnos | Personalizar el saludo del correo, con la primera palabra |
 | Correo electrónico | CSV de alumnos | Dirección de destino, y reconocer de quién es cada respuesta |
-| Grupo (control o tratamiento) | CSV de alumnos, o el reparto del primer envío | Elegir la versión de las preguntas, si el curso usa dos grupos |
+| Grupo | CSV de alumnos, o el reparto del primer envío | Elegir la versión de las preguntas, si el curso usa grupos |
 | Enunciado y pauta de cada pregunta | CSV de preguntas | El enunciado va en el correo; la pauta solo la ve la IA, que corrige con ella |
 | Tema, fechas y modo de revisión de la instancia | CSV de preguntas | Asunto del correo, programación del envío y de la evaluación |
 | Informe de cada grupo | Entregas de Tareas | Generar la pregunta de cada integrante |

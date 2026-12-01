@@ -5,7 +5,7 @@ modulos: siempre
 Estas recomendaciones ayudan a evitar errores, sobre todo porque el envío de preguntas y el de evaluaciones no se pueden deshacer.
 
 - Simule siempre antes de enviar. Haga una simulación con la casilla «Solo simular» marcada y no la desmarque hasta haber revisado el resultado. Repita la simulación después de cualquier cambio en preguntas, prompts o parámetros.
-- Revise el contenido de las preguntas. Léalas completas, de los dos grupos si el curso los usa, buscando errores de ortografía, de concordancia y de datos.
+- Revise el contenido de las preguntas. Léalas completas, las de cada grupo si el curso usa grupos, buscando errores de ortografía, de concordancia y de datos.
 - Revise el correo de ejemplo de la simulación. Verifique que el nombre, las preguntas y la fecha de entrega correspondan.
 - Compruebe las fechas. Revise la instancia y la hora de cierre de la entrega, que siempre es hora de Santiago. Avise a los estudiantes la hora de cierre por el canal habitual del curso.
 - Prepare bien los archivos. Trabaje sobre copias, guarde en UTF-8 y revise que los correos estén bien escritos. No sobrescriba los CSV de semestres anteriores.

@@ -30,7 +30,7 @@ La tabla muestra cada pregunta de la instancia con su estado: «sin rúbrica», 
 
 Para escribirla usted, use «Escribir a mano» en la fila de una pregunta sin rúbrica. El editor se abre en blanco, con los criterios ya puestos; no se guarda nada hasta «Guardar cambios», y entonces queda «editada».
 
-«Generar de nuevo» en una fila rehace solo esa rúbrica. Si Control y Tratamiento tienen cada uno la suya, rehace la de ese grupo y no toca la del otro. Si ya estaba aprobada o editada, la plataforma pide confirmar, porque vuelve a quedar como propuesta. Nada se regenera solo: si cambia la pregunta o la pauta después de aprobar, la rúbrica queda desactualizada hasta que la apruebe de nuevo o la genere otra vez. Si cambiaron los criterios, hay que generarla de nuevo.
+«Generar de nuevo» en una fila rehace solo esa rúbrica. Si los grupos tienen versiones distintas de la pregunta, cada versión tiene su fila y su rúbrica: rehace la de esa fila y no toca las de los otros grupos. Si ya estaba aprobada o editada, la plataforma pide confirmar, porque vuelve a quedar como propuesta. Nada se regenera solo: si cambia la pregunta o la pauta después de aprobar, la rúbrica queda desactualizada hasta que la apruebe de nuevo o la genere otra vez. Si cambiaron los criterios, hay que generarla de nuevo.
 
 ## Probarla
 
