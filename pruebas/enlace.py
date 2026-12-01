@@ -421,6 +421,36 @@ estado, cab, cuerpo = pedir("GET", "/")
 check("GET / responde la página", estado == 200 and "Instalar la plataforma" in cuerpo)
 check("con Content-Security-Policy y X-Frame-Options",
       "accounts.google.com/gsi" in cab.get("Content-Security-Policy", "") and cab.get("X-Frame-Options") == "DENY")
+check("la portada trae el video de demostración, con su imagen",
+      'src="/estatico/demo.mp4"' in cuerpo and 'poster="/estatico/demo.jpg"' in cuerpo)
+
+
+def pedir_bytes(ruta, cabeceras=None):
+    req = urllib.request.Request(BASE + ruta, headers=cabeceras or {})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
+video = servicio.VIDEO.read_bytes()
+estado_v, cab_v, cuerpo_v = pedir_bytes("/estatico/demo.mp4")
+check("GET /estatico/demo.mp4 da el video entero y dice que acepta partes",
+      estado_v == 200 and cab_v.get("Content-Type") == "video/mp4" and cab_v.get("Accept-Ranges") == "bytes"
+      and cuerpo_v == video, (estado_v, cab_v.get("Content-Type"), len(cuerpo_v)))
+estado_v, cab_v, cuerpo_v = pedir_bytes("/estatico/demo.mp4", {"Range": "bytes=0-99"})
+check("con Range da esa parte (206 y Content-Range), como lo pide Safari",
+      estado_v == 206 and cuerpo_v == video[:100] and cab_v.get("Content-Range") == f"bytes 0-99/{len(video)}",
+      (estado_v, cab_v.get("Content-Range")))
+estado_v, cab_v, cuerpo_v = pedir_bytes("/estatico/demo.mp4", {"Range": "bytes=-10"})
+check("«bytes=-10» da los últimos 10", estado_v == 206 and cuerpo_v == video[-10:], estado_v)
+estado_v, cab_v, cuerpo_v = pedir_bytes("/estatico/demo.mp4", {"Range": f"bytes={len(video)}-"})
+check("un rango fuera del video da 416", estado_v == 416 and cab_v.get("Content-Range") == f"bytes */{len(video)}",
+      estado_v)
+estado_v, cab_v, cuerpo_v = pedir_bytes("/estatico/demo.jpg")
+check("la imagen del video, como JPEG y guardable un rato",
+      estado_v == 200 and cab_v.get("Content-Type") == "image/jpeg" and "max-age" in cab_v.get("Cache-Control", ""))
 check("GET /guia responde la guía entera", pedir("GET", "/guia")[0] == 200)
 check("GET /salud responde ok", json.loads(pedir("GET", "/salud")[2]).get("ok") is True)
 conf = json.loads(pedir("GET", "/api/config")[2])

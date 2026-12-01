@@ -113,6 +113,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 .error { color: var(--mal); font-size: 0.93rem; margin: 0.3rem 0 0; }
 .error:empty { display: none; }
 .nota { background: var(--aviso-fondo); border-radius: 6px; padding: 0.6rem 0.8rem; }
+/* El video de la portada: todo el ancho de la columna, sin pasarse en un teléfono. */
+.video-demo { margin: 0.5rem 0 1rem; }
+.video-demo video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; background: #000;
+  border: 1px solid var(--borde); border-radius: 8px; }
+.video-demo figcaption { font-size: 0.9rem; color: var(--suave); margin-top: 0.4rem; }
 
 button {
   font: inherit; font-weight: 600; cursor: pointer; border-radius: 6px; padding: 0.55rem 1.1rem;

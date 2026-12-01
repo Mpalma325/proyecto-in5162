@@ -35,6 +35,12 @@
       <p>Esta página instala, en cuentas del curso, una copia propia del sistema de tests semanales y tareas: un sitio desde el que el equipo docente opera el curso, un motor en Google Cloud que envía las preguntas y corrige las respuestas, y el correo del curso por donde salen y llegan los mensajes.</p>
       <p>Antes de empezar necesita cuatro cuentas, todas con el correo del curso: Gmail con verificación en dos pasos, OpenAI con saldo, Cloudflare, y la consola de Google Cloud con una cuenta de facturación. La página 2 de la guía dice cómo crearlas; abra la ayuda de abajo.</p>
       <p>Después esta página le pide los datos del curso, unas preguntas sobre qué quiere hacer con la plataforma y tres claves, con el enlace a la página donde se crea cada una. Con eso la instalación sigue sola y muestra cada paso. Tarda entre 20 y 40 minutos.</p>
+      <h2>Cómo se ve</h2>
+      <figure class="video-demo">
+        <video controls preload="metadata" playsinline poster="/estatico/demo.jpg" src="/estatico/demo.mp4"
+          aria-describedby="video-demo-texto"></video>
+        <figcaption id="video-demo-texto">Recorrido completo en modo de prueba, con un curso inventado: la instalación, el mantenimiento días después y el desmontaje. Dura unos tres minutos y medio, no tiene sonido y en él la instalación va acelerada.</figcaption>
+      </figure>
       <h2>Qué pasa con sus claves</h2>
       <p>La contraseña de aplicación del correo, la clave de OpenAI y el token de Cloudflare viajan cifrados al servicio que hace la instalación. Ahí quedan solo en la memoria de su instalación: no se escriben en disco ni en ningún registro, y se borran al terminar, o a las dos horas si la instalación quedó a medias. Las que usa el motor quedan guardadas en Secret Manager, en su proyecto de Google Cloud.</p>
       <p>El permiso de Google que da al entrar dura una hora y sirve para crear el proyecto y el motor en su cuenta. Si la instalación se alarga, la página le pide renovarlo.</p>

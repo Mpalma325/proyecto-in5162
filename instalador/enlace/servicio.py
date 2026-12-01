@@ -12,7 +12,7 @@ aplicación.
 
     GET  /                                  la página
     GET  /guia                              la guía de instalación entera
-    GET  /estatico/<archivo>                enlace.js y enlace.css
+    GET  /estatico/<archivo>                enlace.js, enlace.css y el video de la portada
     GET  /api/config                        el cliente OAuth y si es la nube inventada
     GET  /api/ayudas                        las secciones de la guía de cada paso
     GET  /api/sesion                        la cuenta, cuánto le queda al permiso y sus instalaciones
@@ -57,7 +57,13 @@ from . import guia as _guia
 from .trabajos import ErrorPedido, Gestor, Opciones, revisar_valores
 
 ESTATICO = Path(__file__).resolve().parent / "estatico"
-ARCHIVOS = {"enlace.js": "text/javascript; charset=utf-8", "enlace.css": "text/css; charset=utf-8"}
+ARCHIVOS = {"enlace.js": "text/javascript; charset=utf-8", "enlace.css": "text/css; charset=utf-8",
+            "demo.jpg": "image/jpeg"}
+# El video de la portada (instalador/enlace/demo/video.js). Va por partes
+# (Range): Safari no reproduce un video sin eso, y así se puede adelantar.
+VIDEO = ESTATICO / "demo.mp4"
+# El video y su imagen no cambian entre despliegues de la misma versión.
+CACHE_VIDEO = "public, max-age=3600"
 MAX_CUERPO = 64 * 1024
 GSI = "https://accounts.google.com/gsi/"
 CSP = ("default-src 'self'; "
@@ -121,10 +127,10 @@ class Manejador(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------ respuestas
 
-    def _encabezados(self, tipo: str, largo: int) -> None:
+    def _encabezados(self, tipo: str, largo: int, cache: str = "no-store") -> None:
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(largo))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         # El origen basta para Google; ninguna dirección de esta página lleva datos.
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -142,14 +148,45 @@ class Manejador(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(cuerpo)
 
-    def _texto(self, estado: int, contenido: str | bytes, tipo: str, extra: dict | None = None) -> None:
+    def _texto(self, estado: int, contenido: str | bytes, tipo: str, extra: dict | None = None,
+               cache: str = "no-store") -> None:
         cuerpo = contenido.encode("utf-8") if isinstance(contenido, str) else contenido
         self.send_response(estado)
-        self._encabezados(tipo, len(cuerpo))
+        self._encabezados(tipo, len(cuerpo), cache)
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(cuerpo)
+
+    def _video(self) -> None:
+        """El video entero, o la parte que pide Range («bytes=a-b», «bytes=a-» o «bytes=-n»)."""
+        datos = VIDEO.read_bytes()
+        total = len(datos)
+        pedido = re.fullmatch(r"bytes=(\d*)-(\d*)", (self.headers.get("Range") or "").strip())
+        if pedido and not any(pedido.groups()):
+            pedido = None
+        inicio, fin = 0, total - 1
+        if pedido:
+            desde, hasta = pedido.groups()
+            if desde:
+                inicio = int(desde)
+                fin = min(int(hasta), total - 1) if hasta else total - 1
+            else:
+                inicio = max(0, total - int(hasta))
+            if inicio > fin:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{total}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+        parte = datos[inicio:fin + 1]
+        self.send_response(206 if pedido else 200)
+        self._encabezados("video/mp4", len(parte), CACHE_VIDEO)
+        self.send_header("Accept-Ranges", "bytes")
+        if pedido:
+            self.send_header("Content-Range", f"bytes {inicio}-{fin}/{total}")
+        self.end_headers()
+        self.wfile.write(parte)
 
     def _error(self, e: ErrorPedido) -> None:
         self._json(e.estado, {"error": e.mensaje, **e.datos})
@@ -189,8 +226,11 @@ class Manejador(BaseHTTPRequestHandler):
                 self._texto(200, (ESTATICO / "index.html").read_bytes(), "text/html; charset=utf-8")
             elif ruta == "/guia":
                 self._texto(200, s.guia_html, "text/html; charset=utf-8")
+            elif ruta == "/estatico/demo.mp4":
+                self._video()
             elif ruta.startswith("/estatico/") and ruta[10:] in ARCHIVOS:
-                self._texto(200, (ESTATICO / ruta[10:]).read_bytes(), ARCHIVOS[ruta[10:]])
+                cache = CACHE_VIDEO if ruta.endswith(".jpg") else "no-store"
+                self._texto(200, (ESTATICO / ruta[10:]).read_bytes(), ARCHIVOS[ruta[10:]], cache=cache)
             elif ruta == "/salud":
                 # La versión es el commit que desplegó desplegar.ps1.
                 self._json(200, {"ok": True, "version": os.environ.get("ENLACE_VERSION", "")})

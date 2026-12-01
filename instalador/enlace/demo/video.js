@@ -14,6 +14,9 @@
 //    Playwright usa su propio ffmpeg (`npx playwright install ffmpeg`).
 // 3. Para PowerPoint o cualquier reproductor, a MP4:
 //      ffmpeg -i demo-instalador.webm -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +faststart demo.mp4
+//    El de la portada del link (estatico/demo.mp4, con su imagen demo.jpg) va más liviano:
+//      ffmpeg -i demo-instalador.webm -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p -movflags +faststart -an demo.mp4
+//      ffmpeg -ss 6 -i demo.mp4 -frames:v 1 -q:v 4 demo.jpg
 //
 // Cada corrida necesita el servicio recién arrancado: si MKT301 ya existe,
 // «Sus cursos» lo muestra desde el principio. Dura unos 3 minutos y medio.
