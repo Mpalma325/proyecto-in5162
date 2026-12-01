@@ -20,6 +20,7 @@ sería otra cosa y no es lo que hace.
 import sys
 
 from modulos import datos as _datos
+from modulos import rebotes as _rebotes
 from modulos.datos import esquema as _esquema
 from modulos.mail import buscar_no_leidos, enviar_correo, marcar_leidos
 
@@ -73,6 +74,9 @@ def _pendientes(semana: int | None = None,
 
 def main(semana: int | None = None, dry_run: bool = False) -> None:
     _anunciar_semestre()
+    # El sitio corre la tutoría todos los días: de paso se revisa si rebotó
+    # algún correo, para el aviso de Inicio. No marca nada en el buzón.
+    _rebotes.revisar("tests")
 
     de_tareas = []
     pendientes = _pendientes(semana, de_tareas)

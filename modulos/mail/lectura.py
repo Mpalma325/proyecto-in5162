@@ -27,6 +27,7 @@ from email.utils import parseaddr
 
 from . import credenciales
 from .limpieza import _adjuntos, _decodificar_header, _extraer_cuerpo, _limpiar_respuesta
+from .rebotes import es_rebote
 
 
 def _orden(correo: dict) -> datetime:
@@ -89,6 +90,8 @@ def buscar_no_leidos(filtro_asunto=None, filtro=None) -> list[dict]:
                 continue
 
             msg = email.message_from_bytes(partes[0][1])
+            if es_rebote(msg):
+                continue  # cuelga del hilo del envío, pero no es una respuesta (rebotes.py)
             asunto = _decodificar_header(msg.get("Subject", ""))
             if filtro_asunto is not None and not filtro_asunto(asunto):
                 continue
@@ -169,6 +172,8 @@ def buscar_leidos(filtro, desde=None) -> list[dict]:
             if status != "OK" or not partes or not partes[0]:
                 continue
             msg = email.message_from_bytes(partes[0][1])
+            if es_rebote(msg):
+                continue
             correo = _como_respuesta(msg_id, msg, _decodificar_header(msg.get("Subject", "")))
             correo["uid"] = f"{PREFIJO_LEIDO}{correo['uid']}"
             correo["leida"] = True
@@ -294,6 +299,8 @@ def buscar_respuestas(message_ids: list[str]) -> dict[str, list[dict]]:
 
             raw = data[0][1]
             msg = email.message_from_bytes(raw)
+            if es_rebote(msg):
+                continue  # Gmail lo cuelga del hilo de la pregunta: no es la respuesta del alumno
 
             # ¿Este mensaje es respuesta a alguno de los que buscamos?
             in_reply_to = (msg.get("In-Reply-To") or "").strip()

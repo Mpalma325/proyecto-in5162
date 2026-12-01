@@ -27,6 +27,7 @@ from .lectura import (
     marcar_leido,
     marcar_leidos,
 )
+from .rebotes import buscar_rebotes, es_rebote
 from .limpieza import (
     _decodificar_header,
     _extraer_cuerpo,
@@ -46,5 +47,7 @@ __all__ = [
     "buscar_respuestas",
     "marcar_leido",
     "marcar_leidos",
+    "buscar_rebotes",
+    "es_rebote",
     "SMTP_HOST", "SMTP_PORT", "IMAP_HOST", "IMAP_PORT",
 ]

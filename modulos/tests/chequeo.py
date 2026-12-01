@@ -7,15 +7,17 @@ puso nota y cuánto va a costar la corrida.
 
     python -m modulos.tests.chequeo 4
 
-No manda nada ni toca ningún correo: no marca ni desmarca. Lo único que
-escribe es la lista de lo que quedó fuera de la evaluación (respuestas sin
+No manda nada ni toca ningún correo: no marca ni desmarca. Solo escribe dos
+listas: la de lo que quedó fuera de la evaluación (respuestas sin
 alumno o leídas en Gmail antes de evaluar), que la página muestra en Tests ›
-Evaluar respuestas para asignarlas (buzon.py).
+Evaluar respuestas para asignarlas (buzon.py), y la de los correos de alumnos
+que rebotaron, para el aviso de Inicio (modulos/rebotes.py).
 """
 
 import sys
 
 from modulos import datos
+from modulos import rebotes as _rebotes
 
 from . import config
 from . import corregir_rubrica as _corregir_rubrica
@@ -151,6 +153,8 @@ def main(semana: int) -> int:
         print(f"     no son de un alumno    {descartados}  (marcadas así en la página)")
     _buzon.avisar(fuera, leidas.error)
     _buzon.guardar_fuera(semana, fuera, leidas.error)
+    # Los rebotes no son respuestas: quedan para el aviso de Inicio (modulos/rebotes.py).
+    _rebotes.revisar("tests")
 
     vacias = [c for c in a_evaluar if not c.get("texto", "").strip()]
     if vacias:

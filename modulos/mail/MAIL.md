@@ -65,6 +65,21 @@ antes de que el flujo la procesara. Abre el buzón en solo lectura, baja primero
 las cabeceras (de a 200) y el correo entero solo de los que responden a
 `propios`. Su `uid` lleva el prefijo `leido:` y `marcar_leidos` lo salta.
 
+### Rebotes
+
+```python
+mail.buscar_rebotes(desde=fecha)   # [{direcciones, fecha, asunto, motivo, message_id}]
+mail.es_rebote(msg)                # si un email.message.Message es un rebote
+```
+
+Gmail cuelga el rebote del hilo del envío (In-Reply-To), así que las tres
+lecturas de arriba lo saltan con `es_rebote`: antes pasaba por la respuesta
+del alumno. `buscar_rebotes` lee leídos y no leídos desde `desde`, en solo
+lectura y con PEEK, y devuelve las direcciones que fallaron según el informe
+de entrega (o X-Failed-Recipients, o el destinatario del original). Un aviso
+de demora no cuenta. No sabe de alumnos: el flujo cruza las direcciones con su
+lista (`modulos/rebotes.py`).
+
 ## Configuración inyectada
 
 Igual que las credenciales, los servidores se los pasa el flujo:
