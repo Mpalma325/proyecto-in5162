@@ -52,7 +52,7 @@ Cómo se garantiza que un id no se reutilice. Hoy `agregarSemana` toma el máxim
 - El siguiente id es `max(ids de preguntas.csv, Item de tests en notas.csv) + 1`. `agregarInstancia` recibe además los `Item` de `notas.csv`, que la página ya lee para el ciclo (`web/public/ciclo.js:45-63`).
 - No se puede borrar una instancia con envíos. El editor no ofrece borrar una instancia que tenga alguna fila con `Enviado` en `notas.csv`, y «Tabla completa» rechaza el guardado si desaparece un id con envíos («el test 4 ya se envió a 52 alumnos; no se puede borrar»). Una instancia que falta en `preguntas.csv` pero tiene filas en `notas.csv` (archivo editado fuera de la página) se sigue mostrando en Resultados como «Test N», sin título.
 
-Límites que se mantienen y quedan escritos: dos grupos (control y tratamiento) y hasta tres preguntas por grupo (`modulos/tests/preguntas.py:66-75`, `web/public/preguntas.js:14-20`). Una pregunta puede tener subpreguntas (a, b, c) dentro del enunciado, como hoy.
+Límites que se mantienen y quedan escritos: dos grupos (control y tratamiento) y hasta tres preguntas por grupo (`modulos/tests/preguntas.py:66-75`, `web/public/preguntas.js:14-20`). Actualización del 01/12/2026: los grupos pasaron a ser de 1 a 50, y las preguntas, configurables hasta 9 con `preguntas_por_test`. Una pregunta puede tener subpreguntas (a, b, c) dentro del enunciado, como hoy.
 
 Archivo ausente o con solo la cabecera: «todavía no hay tests». `cargar_semana` levanta un error claro («el test 5 no existe; créalo en Preguntas») y ya no `FileNotFoundError` con la instrucción de poner un CSV (`modulos/tests/preguntas.py:44-48`). La plantilla trae `preguntas.csv` con solo la cabecera nueva, además del `.example`.
 

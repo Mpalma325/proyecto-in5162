@@ -310,7 +310,7 @@ En los dos casos, el instalador despliega el motor en el proyecto nuevo y vuelve
 
 **Al crear un semestre: `El semestre ... ya existe: elígelo en la lista de arriba.`** Ya está creado. Elíjalo en «Semestre activo».
 
-**La simulación del envío dice `Nada por enviar.`** El motor no encontró alumnos pendientes para esa semana. Si todavía no mandó esa semana, la lista de alumnos no se leyó: revise en Configuración › Tests semanales › Alumnos que la tabla tenga las columnas `Nombre` y `Correo`, escritas así, y una fila por alumno (página 4, sección 4.3). Si no las tiene, corrija el archivo y súbalo de nuevo con «Reemplazar con un CSV…».
+**La simulación del envío dice `Nada por enviar.`** El motor no encontró alumnos pendientes para esa instancia. Si todavía no la mandó, la lista de alumnos no se leyó: revise en Configuración › Tests › Alumnos que la tabla tenga las columnas `Nombre` y `Correo`, escritas así, y una fila por alumno (página 4, sección 4.3). Si no las tiene, corrija el archivo y súbalo de nuevo con «Reemplazar con un CSV…».
 
 **La evaluación encuentra 0 respuestas.** El sistema toma los correos de la bandeja de entrada del correo del curso: los sin leer y, si ya se abrieron en Gmail, solo los que responden el correo de la pregunta de su alumno. Revise si las respuestas están archivadas o en spam y devuélvalas a la bandeja de entrada. Las que se abrieron sin responder ese correo aparecen en «Respuestas fuera de la evaluación», debajo del formulario de evaluar, y se asignan ahí. Lo que llegó después del cierre tampoco cuenta: queda en «Respuestas tardías». Revise también que los alumnos hayan respondido al correo de la pregunta.
 

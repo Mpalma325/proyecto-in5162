@@ -54,34 +54,19 @@ Para cambios posteriores, la misma pestaña permite editar cada celda, agregar u
 
 ## 4.4 Cargar las preguntas
 
-Las preguntas de todo el semestre van en un archivo `preguntas.csv`, con una fila por semana. Lo práctico es subir el archivo de ejemplo del sistema y editar cada semana en el sitio.
-
-### Conseguir el archivo de ejemplo
-
-Use una de estas dos vías:
-
-- En GitHub, abra `https://github.com/Mpalma325/proyecto-in5162/blob/master/semestres/_template/tests_semanales/data/preguntas.example.csv` y descárguelo con el botón de descarga del archivo («Download raw file»).
-- En Cloud Shell, abra el menú «Más» (⋮) de la terminal y elija «Descargar» (Download). Escriba la ruta del archivo dentro de su carpeta personal: `cloudshell_open/proyecto-in5162/semestres/_template/tests_semanales/data/preguntas.example.csv` si usó el botón de la página 3, o `proyecto-in5162/semestres/_template/tests_semanales/data/preguntas.example.csv` si clonó a mano.
-
-### Subirlo
+Las preguntas se organizan por instancias: cada test, control o evaluación es una instancia con sus preguntas, su hora de envío y su cierre. No hace falta cargar todo el semestre al comienzo; las instancias se pueden crear a medida que avanza el curso.
 
 1. En «Configuración», abra la pestaña «Preguntas». En un semestre nuevo dice «Todavía no hay instancias. Crea la primera con «+ Nueva instancia».»
-2. Haga clic en «Tabla completa». Aparece la tabla vacía, solo con los nombres de las columnas, y el botón «Reemplazar con un CSV…».
-3. Haga clic en «Reemplazar con un CSV…», elija el archivo de ejemplo y haga clic en «Guardar cambios».
+2. Haga clic en «+ Nueva instancia». Queda en borrador. Complete:
+   - «Tipo» (Control, Test, Evaluación u otro texto) y el número. Juntos forman el nombre que ven los alumnos, por ejemplo «Control 1».
+   - «Tema»: va en el asunto y en el correo.
+   - «Envío» y «Cierre», en hora de Santiago. El cierre es la fecha de entrega que lee el alumno y la hora en que el sistema evalúa.
+   - Cada pregunta, con su «Pauta (solo la ve la IA)», que dice qué se espera de la respuesta. El editor avisa si falta una pauta. Son de una a tres por instancia; si el curso usa más, suba «Preguntas por test» en Configuración › Semestre › Notas y correo (hasta 9). Con grupos, «Distinta por grupo» permite escribir la versión de cada grupo; el que no tiene la suya recibe la del primero.
+   - «Revisar las correcciones antes de enviarlas». Encendido, cada corrección espera en Tests › Revisar hasta que alguien del equipo la mande. La primera instancia del semestre parte con la revisión encendida; déjela así en el primer ciclo.
+3. «Vista previa del correo» muestra el correo tal como le llegará al alumno.
+4. Deje la instancia en borrador hasta terminar la sección 4.6. En borrador se puede simular el envío, pero no sale ningún correo.
 
-### Editar cada semana
-
-1. Haga clic en «Por semana». A la izquierda aparece la lista de semanas.
-2. Elija una semana y complete:
-   - «Tema»: el tema de la semana.
-   - «Fecha de entrega»: tal como debe aparecer en el correo, por ejemplo `lunes 16/03/2027, 10:15`. El sitio la usa también para avisar cuándo toca evaluar.
-   - Cada pregunta tiene «Pregunta» (lo que recibe el alumno) y «Pauta (solo la ve la IA)» (lo que se espera en la respuesta). Con grupos, «Distinta por grupo» permite escribir la versión de cada grupo que reciba una distinta; el que no tiene la suya recibe la del primero.
-3. «+ Agregar pregunta» suma otra pregunta, hasta tres por semana. «+ Agregar semana» suma una semana.
-4. Haga clic en «Guardar semana N».
-
-Las semanas del ejemplo que no use se quitan desde «Tabla completa», con la × de su fila y «Guardar cambios».
-
-Si prefiere armar el archivo completo en una planilla, estas son sus 15 columnas, en este orden: `Semana`, `Tema`, `Fecha de Entrega`, `Control P1`, `Control P2`, `Control P3`, `Control Pauta P1`, `Control Pauta P2`, `Control Pauta P3`, `Tratamiento P1`, `Tratamiento P2`, `Tratamiento P3`, `Tratamiento Pauta P1`, `Tratamiento Pauta P2`, `Tratamiento Pauta P3`. Puede ir separado por coma o por punto y coma, igual que la lista de alumnos. Con grupos, las columnas de Control son las del grupo 1 y las de Tratamiento, las del grupo 2; al guardar desde el sitio pasan a llamarse `G1 P1`, `G2 P1`… y un tercer grupo usa `G3 P1` a `G3 Pauta P3`.
+Para armar varias instancias en una planilla, la vista «Tabla completa» tiene «Descargar CSV» y «Reemplazar con un CSV…». El manual describe las columnas en «CSV de preguntas». El archivo `preguntas.example.csv` de la plantilla está en el formato antiguo, por semanas: no lo use en un semestre nuevo.
 
 Con alumnos y preguntas cargados, el aviso de arriba cambia a «✓ Alumnos y preguntas cargados».
 
@@ -90,7 +75,7 @@ Con alumnos y preguntas cargados, el aviso de arriba cambia a «✓ Alumnos y pr
 Los prompts son las instrucciones que recibe el modelo. Ahí está la política de corrección del curso: la escala, los criterios y el tono de los comentarios.
 
 1. En «Configuración», abra la pestaña «Prompts». Arriba hay una lista «Prompt» con el nombre de cada uno y su archivo entre paréntesis.
-2. Revise al menos los de Tests Semanales: «Cómo corrige la IA cada respuesta» (`evaluar_respuesta.md`; hoy da de 0 a 3 puntos por pregunta, y la nota la calcula el sistema con la escala que eligió en el cuestionario), «Correo con la pregunta de la semana» (`correo_pregunta.md`), «Correo con la corrección» (`correo_correccion.md`) y «Cómo responde la IA las dudas de los alumnos» (`tutoria.md`).
+2. Revise al menos los de Tests: «Cómo corrige la IA cada respuesta» (`evaluar_respuesta.md`; hoy da de 0 a 3 puntos por pregunta, y la nota la calcula el sistema con la escala que eligió en el cuestionario), «Correo con la pregunta de la semana» (`correo_pregunta.md`), «Correo con la corrección» (`correo_correccion.md`) y «Cómo responde la IA las dudas de los alumnos» (`tutoria.md`).
 3. El nombre del curso y la firma de los correos ya están escritos donde corresponde. Si cambia algo, haga clic en «Guardar cambios»; vale desde el próximo envío o corrección.
 
 Si edita `evaluar_respuesta.md`, deje las etiquetas `NOTA FINAL:` y `ORIGINALIDAD:` tal como están. El sistema lee la nota y la originalidad de la respuesta del modelo buscando esas etiquetas; sin ellas, la nota no se registra.
@@ -99,23 +84,25 @@ Si en el cuestionario eligió corregir con rúbrica, la IA corrige cada pregunta
 
 ## 4.6 Simular el primer envío
 
-1. Abra «Tests semanales» y la pestaña «1 · Enviar preguntas».
-2. En «Número de semana» deje `1`. Debajo aparecen las preguntas de esa semana.
+1. Abra «Tests» y la pestaña «1 · Enviar preguntas».
+2. En «Instancia», elija la que creó (la lista la marca como borrador). Debajo aparecen su tarjeta, con las preguntas y la fecha de entrega, y un aviso con su estado.
 3. Compruebe que «Solo simular» esté marcado (viene marcado). El botón dice «Simular envío».
 4. Haga clic en «Simular envío». El trabajo corre en el motor y su salida aparece en la página: las preguntas de cada grupo, un correo de ejemplo por grupo con el destinatario, y al final `Se enviaría a N alumno(s).`
 5. Compruebe que N sea la cantidad de alumnos del curso y que el correo de ejemplo se vea como quiere.
 
 La simulación no manda ningún correo ni cambia la lista de alumnos. Con los grupos prendidos, la salida incluye `Asignaría grupo a N alumno(s) nuevo(s); la simulación no lo guarda.`: el envío real de la sección 4.7 los asigna.
 
-Si la salida dice `Nada por enviar.`, el motor no encontró alumnos pendientes: revise en Configuración › Tests semanales › Alumnos que la tabla tenga las columnas Nombre y Correo y una fila por alumno (sección 4.3).
+Si la salida dice `Nada por enviar.`, el motor no encontró alumnos pendientes: revise en Configuración › Tests › Alumnos que la tabla tenga las columnas Nombre y Correo y una fila por alumno (sección 4.3).
 
 ## 4.7 El primer envío real
 
-1. En la misma pestaña, desmarque «Solo simular». El botón cambia a «Enviar preguntas» y aparece el aviso «Cada alumno pendiente recibe la pregunta por correo. No se puede deshacer.»
-2. Haga clic en «Enviar preguntas». El sitio pide confirmar: «Vas a mandar la pregunta de la semana 1 a todos los alumnos que no la tienen. Son correos reales.» Confirme.
+Una instancia confirmada sale sola a su hora de envío, y su evaluación corre sola al cierre.
+
+1. En Configuración › Tests › Preguntas, abra la instancia y haga clic en «Confirmar». El sitio revisa que tenga preguntas, un envío futuro y un cierre posterior, y deja programados el envío y la evaluación. «Confirmar y enviar ahora» la manda de inmediato.
+2. Si quiere mandarla antes de su hora, en Tests › «1 · Enviar preguntas» elija la instancia y desmarque «Solo simular». El botón cambia a «Enviar preguntas» y aparece el aviso «Cada alumno pendiente recibe la pregunta por correo. No se puede deshacer.» Haga clic y confirme. Nadie la recibe dos veces: el envío programado se salta a quien ya la tiene.
 3. La salida muestra una línea con `✓` por cada alumno y termina con `N enviado(s), M fallido(s)`.
 
-Si vuelve a pedir el envío de la misma semana, solo les llega a quienes todavía no la tienen (por ejemplo, alumnos agregados después).
+Si vuelve a pedir el envío de la misma instancia, solo les llega a quienes todavía no la tienen (por ejemplo, alumnos agregados después).
 
 ## 4.8 Evaluar las respuestas
 
@@ -124,14 +111,14 @@ Los alumnos responden al correo de la pregunta. El sistema busca las respuestas 
 - No abra en Gmail las respuestas de los alumnos antes de evaluar. Si abrió alguna, entra igual si responde el correo de la pregunta de ese alumno; si no, aparece en «Respuestas fuera de la evaluación», debajo del formulario de evaluar, y se asigna ahí a su alumno.
 - No mueva esas respuestas a otra carpeta ni las archive antes de evaluar. Revise también la carpeta de spam y devuelva a la bandeja de entrada lo que haya caído ahí.
 
-Después de la fecha de entrega:
+La evaluación de una instancia confirmada corre sola al cierre. Para correrla a mano, o para mirar antes qué encontraría:
 
-1. Abra «Tests semanales» y la pestaña «2 · Evaluar respuestas», con la semana que corresponde.
+1. Abra «Tests» y la pestaña «2 · Evaluar respuestas», y elija la instancia.
 2. Con «Solo simular» marcado, haga clic en «Simular evaluación». La salida empieza con `Módulo N — X respuesta(s) encontrada(s)` y muestra qué haría con cada una, sin llamar al modelo, sin mandar correos y sin marcar nada como leído. Al terminar, el sitio permite elegir qué respuestas evaluar de verdad.
 3. Para evaluar de verdad, desmarque «Solo simular». El botón cambia a «Evaluar y mandar feedback». Haga clic y confirme. El modelo corrige cada respuesta, la nota queda guardada y cada alumno recibe su corrección por correo.
 
 Lo que llega después del cierre no entra en esta evaluación: aparece en «Respuestas tardías», en la misma pestaña, donde se elige corregirlo ahora, programarlo o no corregirlo. El manual lo explica en «Evaluar las respuestas».
 
-La pestaña «3 · Resumen semana» genera, con el modelo, un resumen de la semana para el equipo docente; no manda correos. La pestaña «Responder dudas» responde a mano las dudas de los alumnos sobre su corrección, con el mismo modo de simulación. Cuando quede conforme con el ciclo, puede prender la tutoría automática en Configuración › La IA › Parámetros (sección 4.1).
+Si la instancia se revisa antes de enviar, las correcciones esperan en la pestaña «3 · Revisar»: ahí se leen, se ajustan si hace falta y se mandan. La pestaña «4 · Resumen semana» genera, con el modelo, un resumen para el equipo docente; no manda correos. La pestaña «Responder dudas» responde a mano las dudas de los alumnos sobre su corrección, con el mismo modo de simulación. Cuando quede conforme con el ciclo, puede prender la tutoría automática en Configuración › La IA › Parámetros (sección 4.1).
 
 La página «Resultados» muestra las notas, la tasa de respuesta y la comparación entre grupos del semestre. Las tareas grupales se operan desde la página «Tareas». Si el curso no usa Tests, ahí está también la pestaña «Responder dudas», que responde a mano las dudas de los alumnos sobre el feedback de sus tareas.
