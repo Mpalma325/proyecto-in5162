@@ -1,6 +1,6 @@
 # 4. Primer semestre
 
-Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3, sección 3.8). La página «Configuración» tiene arriba el semestre activo y, debajo, pestañas agrupadas: «Tests» (Alumnos, Preguntas, Corrección y, si el semestre corrige con rúbrica, Rúbricas), «Tareas» (Entregas, Feedback, Contexto), «La IA» (Prompts, Probar criterio si el semestre corrige con pauta, Parámetros), «Semestre» (Notas y correo) y «Registro» (Historial). El instalador y esta guía nombran cada pestaña con esa ruta, por ejemplo Configuración › La IA › Parámetros. Las pestañas de lo que no marcó en el cuestionario no aparecen: sin Tareas no está el grupo «Tareas», y sin Tests el grupo de Alumnos se llama «Semestre» y no están Preguntas ni Notas y correo.
+Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3, sección 3.13). La página «Configuración» tiene arriba el semestre activo y, debajo, pestañas agrupadas: «Tests» (Alumnos, Preguntas, Corrección y, si el semestre corrige con rúbrica, Rúbricas), «Tareas» (Entregas, Feedback, Contexto), «La IA» (Prompts, Probar criterio si el semestre corrige con pauta, Parámetros), «Semestre» (Notas y correo) y «Registro» (Historial). El instalador y esta guía nombran cada pestaña con esa ruta, por ejemplo Configuración › La IA › Parámetros. Las pestañas de lo que no marcó en el cuestionario no aparecen: sin Tareas no está el grupo «Tareas», y sin Tests el grupo de Alumnos se llama «Semestre» y no están Preguntas ni Notas y correo.
 
 ## 4.1 Revisar los parámetros
 

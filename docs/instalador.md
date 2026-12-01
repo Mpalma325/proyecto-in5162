@@ -1,6 +1,6 @@
 # Instalador en la nube (nota para quien mantiene el código)
 
-`instalar.py` monta una copia del sistema para otro curso en las cuentas de Cloudflare y Google Cloud de quien lo corre. Está pensado para Google Cloud Shell, que ya trae `gcloud` con la sesión iniciada, Python 3, Node y git. Esta nota explica cómo está armado; la guía para el profesor está en `docs/guia_instalacion/`.
+`instalar.py` monta una copia del sistema para otro curso en las cuentas de Cloudflare y Google Cloud de quien lo corre. El profesor lo usa desde el enlace de instalación, una página que corre el mismo instalador en un servicio de Cloud Run (sección «El enlace de instalación», al final). La terminal sigue funcionando: es la que corre debajo del enlace, la que usan los comandos de mantenimiento y la que sirve para cuentas de otras instituciones. Está pensada para Google Cloud Shell, que ya trae `gcloud` con la sesión iniciada, Python 3, Node y git. Esta nota explica cómo está armado; la guía para el profesor está en `docs/guia_instalacion/`.
 
 ```
 python3 instalar.py                  # instalar (o retomar una instalación a medias)
@@ -23,7 +23,9 @@ python3 instalar.py --simular        # cualquiera de los anteriores, mostrando l
 | `instalador/gcp.py` | Lo mismo que `motor/desplegar.ps1`, en Python. |
 | `instalador/plantilla.py` | Arma la plantilla de `semestres/_template` con las marcas `«CURSO»`, `«NOMBRE_CURSO»` y `«FIRMA»` llenas. |
 | `instalador/cuestionario.py` | El cuestionario sobre qué quiere hacer el profesor, escrito como datos (tipo, límites y cuándo se pregunta), su validación y lo que cada respuesta configura. |
-| `instalador/principal.py` | Las preguntas, el orden de los pasos y los seis comandos. |
+| `instalador/principal.py` | Las preguntas, el orden de los pasos y los seis comandos. `correr(ctx, args)` es el mismo para la terminal y para el enlace. |
+| `instalador/remoto.py` | El instalador sin terminal: `.env` en memoria, preguntas que responde la página y avance por callback. |
+| `instalador/enlace/` | El enlace de instalación: servicio HTTP, trabajos, permiso de Google, guía, nube de prueba, página, `Dockerfile` y `desplegar.ps1`. |
 
 Como todo pasa por el `Ejecutor`, `--simular` imprime cada comando y cada pedido en vez de hacerlo, y `pruebas/instalador.py` reemplaza `subprocess.run`, `urlopen`, `smtplib.SMTP` e `imaplib.IMAP4_SSL` por dobles. En simulación las consultas también se imprimen: el instalador supone que nada existe y muestra el camino completo.
 
@@ -158,7 +160,7 @@ El último comando debe responder que no hay migraciones pendientes. Si se olvid
 
 ## Pruebas
 
-`pruebas/instalador.py` (en `pruebas/todas.py`) corre sin red ni nube y con nombres inventados. Cubre la validación de cada credencial, que volver a correr no cree lo que existe, el recorrido completo con `--simular`, `actualizar`, `estado`, `credenciales`, `acceso` (con y sin cambio de AUD, y con `acceso.mjs` fallando), el cuestionario, la configuración por curso, la plantilla y la coherencia con `desplegar.ps1`. `web/scripts/probar-programado.mjs`, que corre desde `pruebas/web.py`, prueba el interruptor y la hora de la tutoría, y `web/scripts/probar-modulos.mjs`, qué se ve con cada combinación de `MODULOS`.
+`pruebas/instalador.py` y `pruebas/enlace.py` (en `pruebas/todas.py`) corren sin red ni nube y con nombres inventados. Cubre la validación de cada credencial, que volver a correr no cree lo que existe, el recorrido completo con `--simular`, `actualizar`, `estado`, `credenciales`, `acceso` (con y sin cambio de AUD, y con `acceso.mjs` fallando), el cuestionario, la configuración por curso, la plantilla y la coherencia con `desplegar.ps1`. `web/scripts/probar-programado.mjs`, que corre desde `pruebas/web.py`, prueba el interruptor y la hora de la tutoría, y `web/scripts/probar-modulos.mjs`, qué se ve con cada combinación de `MODULOS`.
 
 ## Probado el 21/11/2026 con las cuentas de IN5162
 
@@ -187,3 +189,124 @@ La parte de Cloudflare (subdominio, D1, R2, Zero Trust, Access, publicación y p
 - El `PUT` de la plantilla contra un sitio recién publicado (se reintenta seis veces cada 20 segundos mientras Access y el Worker se propagan), y con él los archivos del cuestionario.
 - El cuestionario y el comando `cuestionario` contra un sitio real: hasta ahora, solo en simulación y en las pruebas.
 - La política de limpieza de Artifact Registry compartida por varios servicios del mismo proyecto.
+
+## El enlace de instalación
+
+Una página web que reemplaza a la terminal para el profesor, con la guía adentro. Detrás corre el mismo instalador: la página junta las respuestas, el servicio las pasa a `principal.correr` y muestra lo que el instalador escribe. Ninguna lógica de instalación está repetida en `instalador/enlace/`.
+
+### Cómo está armado
+
+| Archivo | Qué hace |
+|---|---|
+| `instalador/remoto.py` | `EntornoMemoria` (el `.env` en memoria, con `claves()` para tachar y `olvidar_claves()`), `PreguntadorRemoto` (cada pregunta sale como ficha con `clave`, `tipo` y `opciones`, y espera la respuesta en `consultar`) y `correr(comando, valores, avance, ...)`. `_para_la_pagina` cambia «presione Enter» por «haga clic en «Seguir»» y otras frases de terminal. |
+| `instalador/comun.py` | Los ganchos del `Ejecutor`: `entorno` (variables para cada programa), `antes(cmd)` y `despues(cmd, resultado)`, que pueden lanzar una `Falla`, `transmitir(linea)` para la salida en vivo y `detener()`. Sin ganchos se porta como antes. |
+| `instalador/enlace/servicio.py` | Servidor HTTP con la biblioteca estándar (como `motor/servidor.py`): la página, `/guia`, `/salud` y la API. Cabeceras de seguridad y límites. |
+| `instalador/enlace/trabajos.py` | `Gestor`: sesiones (una por inicio de sesión con Google), trabajos (una instalación cada uno, en su hilo), preguntas, permiso, detener, retomar, olvidar y purgar. |
+| `instalador/enlace/google.py` | Comprueba el token de Google (`tokeninfo`) y arma la carpeta de `gcloud` de cada trabajo (`SesionGcloud`). |
+| `instalador/enlace/guia.py` | La guía de `docs/guia_instalacion` como ayuda de cada paso y como página entera (`/guia`). |
+| `instalador/enlace/falso.py` | `NubeFalsa`: gcloud, wrangler, npm, las APIs, SMTP e IMAP inventados, con escenarios de error. |
+| `instalador/enlace/estatico/` | `index.html`, `enlace.js` y `enlace.css`, sin dependencias salvo Google Identity Services. |
+| `instalador/enlace/Dockerfile`, `desplegar.ps1` | La imagen (Python 3.12, Node 22, gcloud) y el despliegue en Cloud Run. |
+
+Para probarlo en el PC, sin nube ni claves:
+
+```
+python -m instalador.enlace.servicio --falso
+```
+
+Abre `http://127.0.0.1:8095`. «Entrar con una cuenta de prueba» da un permiso inventado (de una hora o de tres minutos, para ver la renovación). Los escenarios de error salen de los datos: una contraseña con `rechaz` la rechaza Gmail, la clave `sk-sin-saldo` no tiene saldo, un token que no empieza con `cf-` no sirve, uno con `sin-r2` o `sin-zt` hace esperar por R2 o Zero Trust, y un proyecto que empieza con `tomado` o `sin-facturacion` lleva a esas preguntas (`falso.py`). `--pausa 0` lo hace sin esperas. `python -m instalador.enlace.guia --revisar` dice qué sección de la guía ayuda a cada paso.
+
+### Recorrido
+
+1. La página pide `/api/config` y `/api/ayudas`, y abre el inicio de sesión de Google con el cliente de tokens de Google Identity Services (`initTokenClient`, dentro del clic para que el navegador no bloquee la ventana). Pide dos alcances: `cloud-platform` y `userinfo.email`.
+2. `POST /api/sesion` con el token. El servicio lo comprueba con `tokeninfo` (por POST, para que el token no quede en ningún registro): que sea de este cliente (`aud` o `azp`), que traiga `cloud-platform`, de qué cuenta es, cuánto le queda y, con `ENLACE_DOMINIOS`, que la cuenta sea de esos dominios. Devuelve un id de sesión que la página manda en la cabecera `X-Sesion` (sin cookies) y guarda en `localStorage`.
+3. Los pasos del formulario usan `/api/cuestionario` (las preguntas que aplican y sus errores, con `cuestionario.describir` y `validar`), `/api/validar` (formato) y `/api/comprobar/{correo,openai,cloudflare}` (las mismas pruebas de `validar.py`).
+4. `POST /api/trabajos` crea el trabajo y su hilo, que corre `remoto.correr("instalar", ...)` con un `Ejecutor` cuyos programas usan una carpeta de `gcloud` propia: `CLOUDSDK_CONFIG` temporal y `CLOUDSDK_AUTH_ACCESS_TOKEN_FILE` con el token del profesor.
+5. La página consulta `GET /api/trabajos/<id>?desde=N` cada segundo. Cada evento lleva un número, así que una página que se recarga pide desde 0 y una que se reconecta, desde el último que vio. Si hay una pregunta, viene en `pregunta` y se responde con `POST .../respuesta`.
+6. Al terminar quedan el resumen (sitio, motor, equipo de Access, proyecto, «Lo que sigue») y el manual (`GET .../manual`), y las claves se borran.
+
+Se eligió consultar cada segundo en vez de SSE o WebSocket: funciona igual detrás de cualquier proxy, se reconecta sin estado y basta con la biblioteca estándar. Cuesta un pedido por segundo por página abierta.
+
+### El permiso de Google y su vencimiento
+
+El token de Google dura una hora y el modelo de tokens de Identity Services no da un token de actualización; renovarlo pide un clic del profesor. Por eso:
+
+- Para empezar o retomar, al permiso le tienen que quedar 20 minutos (`Opciones.minimo_para_empezar`).
+- El gancho `antes` mira cada `gcloud`: si quedan menos de 10 minutos (`margen_gcloud`, lo que tarda en construirse el motor), pone el trabajo en `permiso` y espera hasta 30 minutos a que la página renueve (`POST /api/sesion/token`, misma cuenta). La renovación reescribe el archivo del token de cada trabajo de esa sesión, de forma atómica, y el trabajo sigue.
+- El gancho `despues` reconoce en la salida de `gcloud` un token vencido o revocado (`google.MARCAS_VENCIDO`: `UNAUTHENTICATED` y los textos de credenciales inválidas o de no poder renovar) y detiene el trabajo como `permiso_vencido`.
+- Los pasos de Cloudflare no usan el token y siguen aunque esté por vencer.
+
+Se descartó pedir acceso sin conexión (un token de actualización): habría que guardarlo, y es una credencial de larga duración sobre todo Google Cloud del profesor.
+
+### Detener y retomar
+
+«Detener» marca el trabajo; el gancho `antes` lanza `Detenida` antes del siguiente programa y `Ejecutor.detener()` corta el que se está transmitiendo. «Retomar» vuelve a correr `instalar` con la misma `EntornoMemoria`, así que funciona como volver a correr la terminal: lo que existe no se crea de nuevo. Al retomar, los valores del formulario que no cambiaron desde el último envío no se vuelven a aplicar (se compara una huella SHA-256 de cada uno), para que una clave corregida en una pregunta del avance no la pise el formulario.
+
+### Las claves
+
+Pasan por el servicio y no se guardan: viven en la `EntornoMemoria` del trabajo. Nunca van en una dirección (todo es POST con JSON), en el registro del servicio (que anota método, ruta sin consulta y código) ni en disco, salvo lo que el instalador ya hacía: los secretos a Secret Manager por la entrada estándar y el archivo temporal de secretos de `wrangler deploy`, con permisos 600 y borrado al terminar. En los eventos que ve la página, cada clave y cada respuesta secreta se reemplaza por `••••`. Se borran al terminar bien, con «Borrar mis claves de este servicio» (`/olvidar`) y a las dos horas sin uso (`purgar`, que borra el trabajo entero). Python no permite borrar memoria de forma segura: borrar es soltar las referencias.
+
+La carpeta de `gcloud` de cada trabajo se borra al terminar. `web/wrangler.<curso>.toml` se borra al empezar y al terminar, para que dos instalaciones del mismo código no compartan configuración; con la nube de prueba, si el archivo ya existe (quizá de una instalación real en el PC), el trabajo se detiene sin tocarlo.
+
+### Seguridad de la página
+
+- Cabeceras: `Content-Security-Policy` que solo admite scripts propios y `accounts.google.com/gsi`, `Cross-Origin-Opener-Policy: same-origin-allow-popups` (la ventana de Google), `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options`, `X-Frame-Options: DENY` y, fuera de la prueba, HSTS.
+- Todo POST exige la cabecera `X-Enlace: 1`, `Content-Type: application/json` y un `Origin` igual al propio. Es la defensa contra pedidos desde otros sitios; como la sesión va en una cabecera y no en una cookie, un formulario ajeno tampoco la tendría.
+- Cuerpos de hasta 64 KB; límites por dirección IP (la de `X-Forwarded-For`) para entrar y para comprobar, y 30 comprobaciones de claves por hora por sesión.
+- Una instalación corriendo por cuenta y por curso, y tres en total (`simultaneas`).
+
+### Cloud Run
+
+`desplegar.ps1` deja el servicio con una sola instancia (`--max-instances 1`), porque las sesiones y los trabajos viven en su memoria, y con CPU siempre asignada (`--no-cpu-throttling`), porque el hilo de cada instalación trabaja entre los pedidos de la página. `--session-affinity` no hace falta con una instancia, pero deja preparado el paso a varias. 2 CPU y 2 GiB alcanzan para `wrangler` y `gcloud` de tres instalaciones a la vez; la construcción del motor corre en Cloud Build del proyecto del profesor, no aquí.
+
+Si la instancia se reinicia o se apaga, se pierden las instalaciones en curso. Lo creado queda en las cuentas del profesor y se termina instalando de nuevo con los mismos datos; la página lo avisa al volver (`#sesion-perdida`). Con `--min-instances 0`, Cloud Run puede apagar la instancia cuando lleva un rato sin pedidos: mientras la página está abierta consulta cada segundo, pero si el profesor la cierra a mitad de camino, la instalación puede quedar cortada. Dejar una instancia siempre encendida evitaría eso a cambio de pagarla todo el mes.
+
+La imagen se construye desde una carpeta que arma `desplegar.ps1`: el `Dockerfile` del enlace en la raíz y, en `app/`, lo que `git archive` saca del commit para una lista de rutas (`instalador`, `modulos`, `motor`, `web`, `semestres/_template`, `docs/guia_instalacion` y el `Dockerfile`, `.gcloudignore` y `.dockerignore` del motor). Se permite en vez de prohibir, como en `.gcloudignore`: el `.env`, los semestres y los cambios sin commit no viajan. El `Dockerfile` del motor tiene que ir en `app/` porque el instalador corre `gcloud run deploy --source .` desde la raíz del repositorio, que en la imagen es `/app`. `npm ci` corre al construir la imagen, así que el instalador no lo repite.
+
+### La app OAuth: interna de la Universidad de Chile
+
+Decisión del 01/12/2026: la app OAuth del enlace es «Interna» y vive en el proyecto `in5162-coordinacion`, que está en la organización u.uchile.cl (id 402652530503). Así:
+
+- Solo entran cuentas de esa organización. Google lo hace cumplir en la pantalla de inicio de sesión («Acceso bloqueado», `org_internal`), y el servicio lo repite con `ENLACE_DOMINIOS` (por defecto `uchile.cl` en `desplegar.ps1`, que admite también subdominios), por si la app cambia de tipo sin que cambie el servicio.
+- No hay verificación de Google, ni aviso de «app no verificada», ni tope de 100 usuarios.
+- El proyecto que crea el enlace queda en la organización de la universidad. El 21/11/2026 se comprobó que esa organización acepta `--allow-unauthenticated` en Cloud Run (`GET /salud` del motor de PRUEBA1 respondió 200 sin sesión).
+- El correo del curso, OpenAI y Cloudflare siguen pudiendo ir con un Gmail del curso: el inicio de sesión con Google es solo para Google Cloud.
+
+**Pendiente: profesores de otras instituciones.** Mientras tanto instalan desde la terminal (página 7 de la guía). Para que usen el enlace, la app tendría que ser «Externa». En modo de prueba admite hasta 100 usuarios que hay que anotar a mano uno por uno. En producción, `cloud-platform` es un alcance sensible y exige la verificación de Google: página de inicio y política de privacidad en un dominio propio verificado (una dirección `run.app` no sirve), un video que muestre el uso de cada alcance y la justificación. Sin verificar, en producción aparece el aviso de app no verificada y rige un tope de 100 usuarios para siempre. No se construyó nada de esto.
+
+### Desplegar (pasos a mano, una vez)
+
+Ninguno se ha hecho todavía.
+
+1. **Proyecto.** `in5162-coordinacion`, con facturación. Tiene que estar en la organización: una app «Interna» solo se puede crear en un proyecto de la organización.
+2. **Pantalla de consentimiento.** En `console.cloud.google.com`, con el proyecto elegido, «Google Auth Platform» (antes «Pantalla de consentimiento de OAuth»):
+   - «Branding»: nombre de la app (por ejemplo «Instalar la plataforma de tests y tareas»), correo de asistencia y correo de contacto del desarrollador.
+   - «Público»: tipo de usuario «Interno».
+   - «Acceso a los datos»: agregar los alcances `https://www.googleapis.com/auth/cloud-platform` y `https://www.googleapis.com/auth/userinfo.email`.
+3. **Desplegar una primera vez para tener la dirección.** El id de cliente aún no existe, pero la dirección de Cloud Run es fija: `https://enlace-instalacion-<número del proyecto>.us-central1.run.app`. `gcloud projects describe in5162-coordinacion --format "value(projectNumber)"` da el número.
+4. **Id de cliente.** «Google Auth Platform» › «Clientes» › «Crear cliente», tipo «Aplicación web». En «Orígenes autorizados de JavaScript», la dirección del paso 3. Sin URI de redirección: el cliente de tokens usa una ventana emergente. El id termina en `.apps.googleusercontent.com`; el cliente no tiene secreto que usar aquí.
+5. **Desplegar.** Desde la raíz del repositorio, con `gcloud auth login` de una cuenta con permisos en el proyecto:
+
+   ```
+   .\instalador\enlace\desplegar.ps1 -Proyecto in5162-coordinacion -ClientId <id>.apps.googleusercontent.com
+   ```
+
+   Activa las APIs, crea la cuenta de servicio `enlace-instalacion` sin ningún rol (el servicio no toca su propio proyecto: todo lo hace con el token de cada profesor), arma la carpeta, despliega y comprueba `/salud`, que devuelve el commit desplegado.
+6. **Probar.** Abrir la dirección, entrar con una cuenta `@uchile.cl` e instalar un curso de prueba con cuentas de prueba. Después, desmontarlo desde la terminal (página 5 de la guía, secciones 5.10 y 5.9).
+7. **Entregar la dirección** a los profesores. La guía no la escribe: dice que la da quien mantiene el sistema.
+
+### Lo que no se probó del enlace
+
+Todo el enlace se probó solo con `NubeFalsa`. Con servicios reales falta comprobar:
+
+- `gcloud` con `CLOUDSDK_AUTH_ACCESS_TOKEN_FILE` en cada paso del motor, en particular `gcloud run deploy --source` (que sube el código a Cloud Storage y construye en Cloud Build) y `gcloud billing`.
+- Qué escribe `gcloud` cuando el token vence a mitad de un comando, y si `google.MARCAS_VENCIDO` lo reconoce.
+- La renovación del permiso con `prompt: ""` y `login_hint`: si Google la hace sin volver a mostrar el selector de cuentas.
+- `Referrer-Policy: strict-origin-when-cross-origin` y la COOP con la ventana de Google Identity Services.
+- La dirección fija de Cloud Run como origen autorizado de JavaScript.
+- Cuánto mantiene Cloud Run la instancia sin pedidos con `--no-cpu-throttling` y `--min-instances 0`.
+- Que las cuentas `@uchile.cl` en general (y no solo in5162@uchile.cl) puedan crear proyectos y cuentas de facturación, y que tengan Cloud Shell para el mantenimiento.
+- La imagen misma: no se ha construido.
+- Instalar de nuevo sobre un curso existente sin el `.env` (el mantenimiento con el enlace, sección 5.10 de la guía), salvo con `NubeFalsa`.
+
+Mantenimiento después del enlace: el enlace no deja `.env` ni carpeta. Cambiar claves, la lista de Access o la versión se hace instalando de nuevo con los mismos datos; `estado`, `cuestionario` y `desmontar` piden armar antes el `.env` en Cloud Shell con `python3 instalar.py`. Ofrecer el `.env` sin claves para descargar al final, o comandos de mantenimiento en el mismo enlace, queda como pregunta abierta.

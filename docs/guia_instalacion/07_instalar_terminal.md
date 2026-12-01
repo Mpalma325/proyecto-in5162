@@ -1,8 +1,10 @@
-# 3. Instalar
+# 7. Instalar desde la terminal
+
+Esta página instala lo mismo que el enlace de la página 3, con el instalador corriendo en Google Cloud Shell. Úsela si no tiene el enlace o si el enlace falla. Los comandos de mantenimiento de la página 5 también corren en Cloud Shell, así que la sección 7.1 sirve además para abrirlo con el sistema descargado.
 
 Necesita las cuatro cuentas de la página 2, con la sesión iniciada en la misma ventana del navegador. Cloud Shell trabaja con la cuenta de Google que tenga la sesión abierta, y el proyecto de Google Cloud queda a nombre de esa cuenta. Las claves se crean en esa misma ventana a medida que el instalador las pide.
 
-## 3.1 Abrir Cloud Shell con el sistema
+## 7.1 Abrir Cloud Shell con el sistema
 
 Cloud Shell es una terminal de Google que se abre en el navegador y ya trae los programas que usa el instalador. Hay dos formas de abrirla con el sistema descargado; use una.
 
@@ -43,7 +45,7 @@ Escriba `ls instalar.py` y presione Enter. La terminal debe responder `instalar.
 - Ctrl+C detiene el instalador. Se puede volver a correr y retoma donde quedó.
 - Deje la pestaña abierta mientras dura la instalación. Si Cloud Shell se desconecta, vuelva a abrirlo, entre a la carpeta con `cd` y corra el mismo comando: el instalador retoma.
 
-## 3.2 Node.js
+## 7.2 Node.js
 
 El instalador necesita Node.js 22 o más nuevo. Si Cloud Shell trae uno más antiguo, el instalador instala la versión 22 con nvm, el programa de versiones de Node que trae Cloud Shell, y muestra algo así:
 
@@ -59,7 +61,7 @@ nvm install 22
 nvm use 22
 ```
 
-## 3.3 Correr el instalador
+## 7.3 Correr el instalador
 
 Si quiere ver antes todo lo que va a hacer, sin crear ni cambiar nada, corra `python3 instalar.py --simular`. Hace las mismas preguntas, no comprueba las claves, no guarda las respuestas y muestra cada comando en vez de ejecutarlo.
 
@@ -81,7 +83,7 @@ Si algo falla, corríjalo y corra de nuevo: retoma donde quedó.
 
 Los números de versión pueden ser otros. Cada etapa empieza con una línea `===`. Las líneas con `✓` indican que algo quedó bien, las que tienen `+` indican algo creado y las que tienen `✗` indican un problema; la página 6 explica cada mensaje de error.
 
-## 3.4 Las preguntas
+## 7.4 Las preguntas
 
 El instalador pregunta en este orden y comprueba cada dato apenas lo escribe. Cada respuesta queda guardada en el archivo `.env` de la carpeta del sistema: si vuelve a correr el instalador, no pregunta de nuevo lo que ya está bien, solo lo muestra (las claves aparecen como `(ya guardada)`).
 
@@ -116,19 +118,9 @@ El nombre y la firma no pueden llevar llaves `{ }`, y si parecen una clave o un 
 === Qué quiere hacer con la plataforma
 ```
 
-Ninguna pregunta pide texto libre. Las de alternativas se responden con el número; debajo de cada alternativa aparece lo que hace la plataforma si la elige. Las notas, la exigencia y la hora se escriben en un campo, y si el valor no sirve el instalador dice por qué y lo pide de nuevo. En todas, Enter acepta lo que aparece entre corchetes. Solo se pregunta lo que corresponde a lo que marcó, así que no siempre son las mismas.
+Ninguna pregunta pide texto libre. Las de alternativas se responden con el número; debajo de cada alternativa aparece lo que hace la plataforma si la elige. La primera acepta varios números separados por comas, por ejemplo `1,2`. Las notas, la exigencia y la hora se escriben en un campo, y si el valor no sirve el instalador dice por qué y lo pide de nuevo. En todas, Enter acepta lo que aparece entre corchetes. Solo se pregunta lo que corresponde a lo que marcó, así que no siempre son las mismas.
 
-1. Qué quiere hacer. Acepta varios números separados por comas, por ejemplo `1,2`. Las alternativas son Tests por correo, Tareas grupales, Seguir el avance, Analizar las respuestas y Experimento con grupos. Hay que marcar Tests o Tareas, porque lo demás trabaja sobre sus respuestas, y los tres últimos necesitan Tests. Lo que no marque no aparece en el sitio: si elige solo Tests, el menú no muestra Tareas.
-2. Con Tests, si llevan nota. «Sin nota» sirve para estudiar cómo responde un grupo: cada estudiante recibe solo comentarios, sin números, y usted ve el logro en porcentaje en Resultados. El correo de la pregunta no promete una nota, la encuesta del final del correo de corrección no pide un número del 1 al 7, y el sitio muestra también Seguir el avance y Analizar las respuestas. Sin nota no se pregunta cómo se califica, la escala ni qué números ve el correo.
-3. Con Tests, cómo se corrigen las respuestas: con pauta (la IA pone de 0 a 3 puntos a cada pregunta) o con rúbrica (la IA califica cada criterio en cinco niveles con la rúbrica de la pregunta, y una instancia con alguna rúbrica sin aprobar no se corrige). Es una u otra, nunca las dos, y se cambia después en Configuración › Tests › Corrección. Según lo que elija, el sitio trae «Afinar la pauta» o «Rúbricas por criterio»; ninguna de las dos tiene casilla.
-4. Con rúbrica, quién la escribe: la IA la genera y usted la revisa, o la escribe usted en Configuración › Tests › Rúbricas, con «Escribir a mano». Esta respuesta solo cambia lo que dice «Lo que sigue» al final.
-5. Con Tests, quién decide cuándo le llega la corrección al alumno: usted aprueba cada una, las aprueba solo las primeras semanas, o salen solas.
-6. Si llevan nota, cómo se califica: con nota, con porcentaje (de 0 a 100) o con puntaje (de 0 al máximo que elija). El correo de corrección lo rotula «NOTA FINAL», «LOGRO» o «PUNTAJE».
-7. Si califica con nota: la nota mínima y la máxima (1,0 y 7,0), la exigencia (60 %, de 0 a 99) y la nota de aprobación, que parte en el punto medio entre la mínima y la máxima (4,0 con la escala de 1 a 7). Con exigencia 0 la nota sube pareja de la mínima a la máxima y no se pregunta la aprobación. Si marcó Tareas, la nota mínima y la máxima se preguntan aunque Tests no lleve nota, porque también son las de Tareas; ahí la mínima va de 1,0 a 6,9 y la máxima llega hasta 10,0.
-8. Si califica con puntaje: el puntaje máximo (10).
-9. Si llevan nota, qué números ve el alumno en el correo de su corrección: el puntaje de cada pregunta, el total y la calificación; solo el puntaje de cada pregunta; o ninguno. Con «Ningún número», la encuesta del final del correo tampoco pide uno.
-10. Con Tests o con Tareas, qué hace la tutoría con las dudas de los alumnos: responde sola una vez al día, responde cuando usted la lance, o no se usa. Con Tests atiende las dudas sobre la corrección y se lanza desde Tests › Responder dudas; si además marcó Tareas, ese mismo botón atiende las dudas sobre el feedback de las tareas. Con solo Tareas, la pregunta habla del feedback de las tareas y se lanza desde Tareas › Responder dudas. Si elige que responda sola, pregunta a qué hora de Chile, en punto (18:00).
-11. Con el experimento: en cuántos grupos se divide el curso, de 2 a 50 (2). Parten como «Grupo 1», «Grupo 2»… y en el sitio se les cambia el nombre y el número.
+Las preguntas y lo que configura cada respuesta son las mismas del enlace: están en la página 3, sección 3.4.
 
 Con las respuestas, el curso parte configurado. Qué partes del sitio se muestran, la tutoría diaria y su hora, el reparto en grupos y las notas de Tareas quedan en los parámetros del sitio. La forma de corregir, la revisión, la escala, cuántos grupos tiene un semestre nuevo, lo que muestra el correo y los textos de los correos de Tests quedan en la plantilla con que se crea cada semestre. Todo se cambia después en el sitio. Para responder de nuevo el cuestionario, corra `python3 instalar.py cuestionario` (página 5).
 
@@ -250,7 +242,7 @@ Correos del equipo docente, separados por coma:
 
 Escriba los correos separados por coma, incluido el suyo: `profesor@ejemplo.cl, ayudante@ejemplo.cl`. Para cambiar esta lista más adelante, siga la página 5.
 
-## 3.5 Lo que hace después
+## 7.5 Lo que hace después
 
 Con las respuestas completas, el instalador sigue solo. Muestra bastante texto de los programas que usa (`npm`, `wrangler`, `gcloud`); no hace falta leerlo mientras no aparezca una línea con `✗`. Estas son las etapas, en orden.
 
@@ -319,7 +311,7 @@ Activa los servicios de Google Cloud que usa el motor, crea las dos colas (`abc1
 
 Un proyecto creado por el instalador con una cuenta @gmail.com no pertenece a ninguna organización, así que este paso no tiene restricciones. Si en cambio escribió el id de un proyecto de una organización (por ejemplo, la de una universidad), lea esto:
 
-**No verificado.** Si la organización tiene la política *Domain Restricted Sharing*, Google no deja publicar el motor con acceso abierto, y el sitio no puede llamarlo. Se detecta así: durante esta etapa aparece un aviso o error de `gcloud` que menciona la política IAM o `allUsers`, o al final `python3 instalar.py estado` muestra `✗ motor responde` (sección 3.7). Si pasa, siga la página 6, «El motor no responde»: ahí está cómo mover el motor a un proyecto «Sin organización».
+**No verificado.** Si la organización tiene la política *Domain Restricted Sharing*, Google no deja publicar el motor con acceso abierto, y el sitio no puede llamarlo. Se detecta así: durante esta etapa aparece un aviso o error de `gcloud` que menciona la política IAM o `allUsers`, o al final `python3 instalar.py estado` muestra `✗ motor responde` (sección 7.7). Si pasa, siga la página 6, «El motor no responde»: ahí está cómo mover el motor a un proyecto «Sin organización».
 
 ### Access
 
@@ -358,7 +350,7 @@ Es normal. Termina con:
 
 Si no eligió Tests en el cuestionario, son 21: falta la escala de Tests.
 
-## 3.6 El final
+## 7.6 El final
 
 Una instalación completa termina así (con sus datos):
 
@@ -378,7 +370,7 @@ Después viene «Lo que sigue, en el sitio»: los pasos de la página 4 que corr
 
 Si usó un proyecto que ya existía, puede aparecer antes un párrafo que empieza con `El motor corre con su propia cuenta de servicio` y muestra uno o dos comandos `gcloud projects remove-iam-policy-binding ...`. Es un paso de seguridad opcional: le quita a la cuenta de servicio por defecto del proyecto permisos que el motor no usa. El sistema funciona sin hacerlo. Si el proyecto es solo para este curso, copie cada comando, péguelo en la terminal y presione Enter. En un proyecto creado por el instalador ese párrafo no aparece, porque la cuenta por defecto no tiene esos permisos.
 
-## 3.7 Comprobar la instalación
+## 7.7 Comprobar la instalación
 
 En la terminal, escriba:
 
@@ -417,7 +409,7 @@ Las dos últimas líneas muestran el código HTTP con que respondieron el motor 
 
 Si alguna línea tiene `✗`, corra de nuevo `python3 instalar.py`: crea lo que falta sin tocar lo que ya existe. Una línea con `?` significa que Cloudflare no respondió al consultar; espere unos minutos y vuelva a consultar.
 
-## 3.8 Entrar al sitio
+## 7.8 Entrar al sitio
 
 1. Abra la dirección del sitio (`https://abc123.abc123-cursos.workers.dev`).
 2. Aparece la página de inicio de sesión de Cloudflare Access, en la dirección del equipo (`abc123.cloudflareaccess.com`). Escriba su correo, que tiene que ser uno de la lista del equipo, y pida el código («Send me a code»).
