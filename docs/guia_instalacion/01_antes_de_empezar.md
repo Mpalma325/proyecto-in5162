@@ -42,4 +42,4 @@ El sistema guarda nombres, correos, respuestas y notas de los alumnos en Cloudfl
 
 Nada antes de instalar. Las claves se crean durante la instalación: cuando el instalador necesita una, muestra el enlace a la página donde se crea, y la clave se pega apenas aparece. Así no quedan claves copiadas en un archivo del computador.
 
-Al terminar, anote la dirección del sitio y el id del proyecto de Google Cloud, que el enlace muestra en su resumen final (página 3, sección 3.12). Con ellos se hace el mantenimiento: cambiar una clave, cambiar quién entra o traer una versión nueva (página 5).
+Al terminar, anote la dirección del sitio y el id del proyecto de Google Cloud, que el enlace muestra en su resumen final (página 3, sección 3.12). Para el mantenimiento (cambiar una clave, cambiar quién entra, traer una versión nueva) se vuelve al mismo enlace con la misma cuenta de Google, que encuentra el curso en su proyecto; el id sirve si no aparece (página 5).

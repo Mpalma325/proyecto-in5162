@@ -8,9 +8,9 @@ Esta guía instala, para un curso, una copia propia del sistema de tests semanal
 | [2. Cuentas y claves](02_cuentas_y_claves.md) | Crear las cuentas del curso en Gmail, OpenAI, Cloudflare y Google Cloud; cómo se crean las claves que pide la instalación | 30 minutos |
 | [3. Instalar con el enlace](03_instalar.md) | Abrir el enlace de instalación, responder sus pasos, pegar las claves, seguir el avance y entrar al sitio | 30 a 40 minutos |
 | [4. Primer semestre](04_primer_semestre.md) | Crear el semestre, cargar alumnos y preguntas, simular y hacer el primer envío | 30 minutos |
-| [5. Mantenimiento](05_mantenimiento.md) | Actualizar, cambiar una clave, revisar el estado, cambiar quién entra, recuperar la instalación | Consulta |
+| [5. Mantenimiento](05_mantenimiento.md) | Desde el enlace o la terminal: revisar el estado, actualizar, cambiar una clave o quién entra, responder de nuevo el cuestionario, desmontar el curso | Consulta |
 | [6. Problemas](06_problemas.md) | Cada mensaje de error de la instalación y del sitio, y qué hacer | Consulta |
-| [7. Instalar desde la terminal](07_instalar_terminal.md) | Lo mismo que la página 3, con el instalador en Google Cloud Shell: para cuentas de otras instituciones, si el enlace falla, y para el mantenimiento | 30 a 40 minutos |
+| [7. Instalar desde la terminal](07_instalar_terminal.md) | Lo mismo que la página 3, con el instalador en Google Cloud Shell: para cuentas de otras instituciones, si el enlace falla, y para mantener desde la terminal | 30 a 40 minutos |
 
 ## Lo que necesita tener a mano
 
