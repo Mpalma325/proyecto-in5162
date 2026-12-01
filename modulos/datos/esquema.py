@@ -44,6 +44,8 @@ EVENTOS = (
     "evaluacion",   # el agente la corrigió y le mandó el feedback
     "repregunta",   # el alumno preguntó algo sobre ese feedback
     "tutoria",      # el agente le respondió la duda, sin tocar la nota
+    "espera",       # una duda que la tutoría no respondió: espera a una persona (por qué, en Detalle).
+                    # Una vez por correo del alumno; si después se responde, queda su 'repregunta'
     "ajuste",       # alguien del equipo docente cambió la nota a mano (motivo en Detalle)
     "feedback",     # salió el correo de una corrección que se guardó para revisarla antes
                     # (tareas, 2026-2). Ya no se escribe: ahora es una 'evaluacion' con MessageId.
@@ -67,9 +69,9 @@ COLUMNAS_LOG = [
     "TokensEntrada",  # lo que costó la llamada, para poder medirlo después
     "TokensSalida",
     "Nota", "Originalidad",
-    "Respuesta",      # lo que escribió el alumno ('respuesta' y 'repregunta')
+    "Respuesta",      # lo que escribió el alumno ('respuesta', 'repregunta' y 'espera')
     "EvaluacionIA",   # lo que devolvió el modelo ('evaluacion' y 'tutoria')
-    "Detalle",        # en 'error': el mensaje
+    "Detalle",        # en 'error': el mensaje; en 'espera': por qué la IA no la respondió
     "Puntajes",       # puntaje de cada pregunta, separados por ";" (p. ej. "3;2;0.5");
                       # con rúbrica, sin redondear ("3;2.5;7/3")
     "Logro",          # de 0 a 1: puntaje obtenido / puntaje máximo

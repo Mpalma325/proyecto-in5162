@@ -703,7 +703,8 @@ details.correo-plegable > .correo-gmail { margin: 0; border: 0; border-top: 1px 
 .atencion-inicio ul { margin: 6px 0 18px; padding-left: 20px; }
 .atencion-inicio li { margin: 4px 0; }
 .atencion-inicio li.ojo strong, .ojo-aviso strong { color: var(--aviso); }
-.atencion-inicio a, .franja-semana a { color: var(--acento); }
+.atencion-inicio a, .franja-semana a, .linea-dudas a { color: var(--acento); }
+.linea-dudas { margin: 0 0 18px; }
 
 /* La tarjeta de la semana en curso (Inicio). */
 .franja-semana {
