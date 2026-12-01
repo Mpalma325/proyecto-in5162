@@ -85,12 +85,13 @@ try {
     # del motor, que el instalador sube a cada proyecto con gcloud run deploy.
     $rutas = @("instalador", "modulos", "motor", "web", "semestres/_template", "docs/guia_instalacion",
                "Dockerfile", ".gcloudignore", ".dockerignore")
-    $tar = Join-Path $armado "app.tar"
-    & git -C $raiz archive --format=tar -o $tar $Commit @rutas
+    # En zip y no en tar: según el PATH, «tar» puede ser el de Git Bash, que
+    # lee «C:» como un servidor remoto y falla. Expand-Archive es de PowerShell.
+    $zip = Join-Path $armado "app.zip"
+    & git -C $raiz archive --format=zip -o $zip $Commit @rutas
     if ($LASTEXITCODE -ne 0) { throw "Falló: git archive $Commit" }
-    & tar -xf $tar -C $app
-    if ($LASTEXITCODE -ne 0) { throw "Falló: tar -xf" }
-    Remove-Item $tar
+    Expand-Archive -Path $zip -DestinationPath $app -Force
+    Remove-Item $zip
     Copy-Item (Join-Path $PSScriptRoot "Dockerfile") (Join-Path $armado "Dockerfile")
     # Sin .gcloudignore propio, gcloud arma uno; con este, sube la carpeta tal cual.
     Set-Content -Path (Join-Path $armado ".gcloudignore") -Value "# Todo: la carpeta ya trae solo lo necesario." -Encoding ascii
