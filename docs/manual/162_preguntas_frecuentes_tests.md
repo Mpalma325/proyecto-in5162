@@ -81,7 +81,7 @@ Al cierre, la evaluación se ejecuta automáticamente. Si necesita adelantarla, 
 Depende del modo de la instancia. En modo automático, el feedback sale apenas se corrige. Con «Revisar las correcciones antes de enviarlas», cada corrección espera en Tests › «3 · Revisar» hasta que alguien del equipo la apruebe.
 
 **¿Qué significa «N respuestas sin nota»?**
-Son respuestas que llegaron y todavía no tienen nota. Aparecen en «Requiere atención», en Inicio, y el enlace lleva a Resultados › Pendientes.
+Son respuestas que llegaron y todavía no tienen nota; pueden ser respuestas fuera de plazo. Aparecen en «Requiere atención», en Inicio, una línea por instancia. El enlace abre Tests › «Evaluar respuestas» en esa instancia, que nombra a los estudiantes.
 
 **La IA calificó mal una respuesta, ¿puedo corregir la nota?**
 Sí. Antes de que salga el feedback, con «Editar» en Tests › Revisar; después, con «Ajustar nota manualmente» en la ficha del estudiante. Se explica en «Ajustar una nota de Tests».

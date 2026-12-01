@@ -212,7 +212,7 @@ Reglas que no hay que romper al tocarlo:
   página llama «Límite de respuestas por conversación»; vale también para
   Tareas.
 - Lo que no responde queda sin leer y en el log como `espera`, con el motivo:
-  el sitio lo muestra en Resultados › Dudas como «espera a una persona». Ese
+  el sitio lo muestra en Tests › Responder dudas como «espera a una persona». Ese
   evento no lleva `Ronda` ni entra al historial del modelo.
 - El modelo recibe la pregunta, la pauta, lo que respondió el alumno, la
   corrección que se le mandó y el historial. Sin ese contexto no puede explicar

@@ -4,7 +4,7 @@
 // el alumno) y 'tutoria' (el HTML que mandó la IA). La que la IA no respondió
 // deja una 'espera' con el motivo en Detalle, y espera a una persona hasta que
 // una corrida posterior la responda: entonces queda su 'repregunta' con el
-// mismo Message-ID. Resultados › Dudas las lista, la ficha del alumno muestra
+// mismo Message-ID. Tests › Responder dudas las lista (vista-dudas.js), la ficha del alumno muestra
 // las suyas e Inicio las cuenta. Sin pantalla: scripts/probar-dudas.mjs.
 import { leerCsv } from "./csv.js";
 

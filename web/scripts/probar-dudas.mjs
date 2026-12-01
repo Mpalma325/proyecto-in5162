@@ -1,4 +1,4 @@
-// Resultados › Dudas, la ficha e Inicio (public/dudas.js): las dudas de los
+// Tests › Responder dudas, la ficha e Inicio (public/dudas.js): las dudas de los
 // alumnos que salen de log_envios.csv, respondidas por la IA o esperando a una
 // persona. Nombres y correos inventados. La corre pruebas/dudas.py:
 //

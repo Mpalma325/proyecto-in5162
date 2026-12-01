@@ -225,6 +225,9 @@ const ciclo = armarCiclo(notasCsv, [], "");
 const s4 = ciclo.estadoDe(4);
 check("el ciclo separa por revisar, descartadas y sin corregir", s4.porRevisar === 1 && s4.descartadas === 1
   && s4.evaluadas === 1 && s4.sinNota === 1 && s4.corregidas === 3, j(s4));
+check("sinNotaDe(): quiénes respondieron y no tienen nota (Tests › Evaluar los nombra)",
+  j(ciclo.sinNotaDe(4)) === j(["d@correo.test"]) && j(ciclo.sinNotaDe(5)) === j([]) && j(ciclo.sinNotaDe(9)) === j([]),
+  j(ciclo.sinNotaDe(4)));
 check("porRevisar(): [id, cuántas] de cada instancia con correcciones esperando", j(ciclo.porRevisar()) === j([[4, 1], [5, 1]]),
   j(ciclo.porRevisar()));
 

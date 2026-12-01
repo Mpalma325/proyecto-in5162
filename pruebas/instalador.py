@@ -1458,7 +1458,7 @@ check("sin nota no se pregunta cómo se califica ni qué números dice el correo
 # Lo que el cuestionario nombra del sitio tiene que existir con ese nombre.
 js = "\n".join(f.read_text(encoding="utf-8") for f in (RAIZ / "web" / "public").glob("*.js"))
 nombres = ["Revisar", "Responder dudas", "Notas y correo", "Probar criterio", "Entregas", "Alumnos",
-           "Preguntas", "Prompts", "Parámetros", "Pendientes", "Originalidad", "Correlaciones",
+           "Preguntas", "Prompts", "Parámetros", "Originalidad", "Correlaciones",
            "Grupos", "Descargar datos", "Nuevo semestre", "el feedback se envía automáticamente", "Módulos activos", "Rúbricas",
            "Escribir manualmente", "Corrección"]
 perfiles_guia = [perfil_con(usos="tests,tareas,seguimiento,analisis,experimento", tutoria="diaria"),

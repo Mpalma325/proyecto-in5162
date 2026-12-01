@@ -713,11 +713,13 @@ class Perfil:
                              "también las de Tareas.")
             else:
                 pasos.append("Para responder las dudas de los alumnos: Tests › Responder dudas.")
+        # Resultados va por nivel: Alumnos, Grupos y Curso. Originalidad y
+        # Correlaciones van plegadas dentro de Curso (web/public/app.js).
         ver = []
         if self.usa("seguimiento") or self.sin_nota():
-            ver.append("Alumnos, Curso y Pendientes")
+            ver.append("Alumnos y Curso")
         if self.usa("analisis") or self.sin_nota():
-            ver.append("Originalidad, Correlaciones y Descargar datos")
+            ver.append("Originalidad y Correlaciones, dentro de Curso, y Descargar datos")
         if self.usa("experimento"):
             ver.append("Grupos")
         if ver:

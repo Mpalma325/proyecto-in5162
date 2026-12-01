@@ -124,17 +124,16 @@ probar("el aviso de una pestaña de la otra corrección dice por qué no está",
 probar("Parámetros y Alumnos se ven siempre",
   [soloTests, soloTareas].every((a) => m.pestanaVisible(a, "datos", "parametros") && m.pestanaVisible(a, "datos", "alumnos")));
 
-const resultados = (activos) => ["Alumnos", "Curso", "Originalidad", "Grupos", "Correlaciones", "Pendientes", "Ajustes",
-  "Descargar"].filter((id) => m.pestanaVisible(activos, "resultados", id)).join(",");
-probar("Resultados con todo: las ocho pestañas",
-  resultados(todos) === "Alumnos,Curso,Originalidad,Grupos,Correlaciones,Pendientes,Ajustes,Descargar");
-probar("Resultados solo con Tests: alumnos, pendientes, ajustes y la descarga",
-  resultados(soloTests) === "Alumnos,Pendientes,Ajustes,Descargar", resultados(soloTests));
-probar("Resultados con el análisis: Originalidad y Correlaciones",
-  resultados(m.leerModulos("tests,analisis")) === "Alumnos,Originalidad,Correlaciones,Pendientes,Ajustes,Descargar");
-probar("Resultados con el experimento: Grupos; con el seguimiento: Curso",
-  resultados(m.leerModulos("tests,experimento")).includes("Grupos")
-  && resultados(m.leerModulos("tests,seguimiento")).includes("Curso"));
+const resultados = (activos) => ["Alumnos", "Grupos", "Curso"]
+  .filter((id) => m.pestanaVisible(activos, "resultados", id)).join(",");
+probar("Resultados con todo: los tres niveles", resultados(todos) === "Alumnos,Grupos,Curso");
+probar("Resultados solo con Tests: solo Alumnos", resultados(soloTests) === "Alumnos", resultados(soloTests));
+probar("Curso se ve con el seguimiento o con el análisis, y Grupos con el experimento",
+  resultados(m.leerModulos("tests,seguimiento")) === "Alumnos,Curso"
+  && resultados(m.leerModulos("tests,analisis")) === "Alumnos,Curso"
+  && resultados(m.leerModulos("tests,experimento")) === "Alumnos,Grupos");
+probar("el aviso de Curso desactivado nombra el seguimiento",
+  m.moduloDePestana("resultados", "Curso") === "seguimiento" && m.moduloDePestana("resultados", "Alumnos") === undefined);
 probar("Tests: el paso Resumen es del seguimiento",
   !m.pestanaVisible(soloTests, "tests", "resumen") && m.pestanaVisible(soloTests, "tests", "revisar")
   && m.pestanaVisible(m.leerModulos("tests,seguimiento"), "tests", "resumen"));

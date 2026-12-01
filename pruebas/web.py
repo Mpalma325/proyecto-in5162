@@ -377,7 +377,10 @@ check("y con los mismos nombres en la página y en el instalador",
 # Cada pestaña que modulos.js oculta existe con ese id en su página: si alguien
 # la renombra, dejaría de ocultarse sin que nadie lo note.
 _bloque = re.search(r"export const PESTANAS = \{(.*?)\n\};", _modulos_js, re.S).group(1)
-_por_pagina = {pag: re.findall(r'(\w+): "([a-z]+)"', cuerpo)
+# Una pestaña puede depender de uno (Grupos: "experimento") o de alguno de varios
+# (Curso: ["seguimiento", "analisis"]).
+_por_pagina = {pag: [(pid, mod) for pid, uno, varios in re.findall(r'(\w+): (?:"([a-z]+)"|\[([^\]]*)\])', cuerpo)
+                     for mod in ([uno] if uno else re.findall(r'"([a-z]+)"', varios))]
                for pag, cuerpo in re.findall(r"^  (\w+): \{(.*?)\}", _bloque, re.S | re.M)}
 _ids_de = {
     "datos": set(re.findall(r'^\s+\["(\w+)", "', re.search(r"const SECCIONES = \[(.*?)\n\];", datos_js, re.S).group(1),
@@ -656,7 +659,7 @@ with _tempfile2.TemporaryDirectory() as tmp:
         _subir._pedir, _semestre_mod.raiz = _pedir_real, _raiz_real
         _semestre_mod.datos_del_curso = _datos_del_curso_real
 
-titulo("7c2. Resultados › Ajustes: las notas cambiadas a mano, con la anterior y cuánto cambió")
+titulo("7c2. Ajustes de nota (Resultados › Alumnos): las notas cambiadas a mano, con la anterior y cuánto cambió")
 if shutil.which("node"):
     r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-ajustes.mjs")],
                        capture_output=True, text=True, encoding="utf-8")

@@ -72,10 +72,12 @@ export async function leerCiclo(semestre) {
  */
 export function armarCiclo(notas, rutasResumen, preguntas, configuracion = null) {
   const porSemana = new Map();
+  // Quiénes respondieron cada instancia y no tienen nota (Tests › Evaluar los nombra).
+  const correosSinNota = new Map();
   if (notas.trim()) {
     const { columnas, filas } = leerCsv(notas);
-    const [iF, iI, iE, iR, iN, iC, iD] = ["Flujo", "Item", "Enviado", "Respondio", "Nota", "Corregido", "Descartada"]
-      .map((c) => columnas.indexOf(c));
+    const [iF, iI, iE, iR, iN, iC, iD, iCo] = ["Flujo", "Item", "Enviado", "Respondio", "Nota", "Corregido", "Descartada",
+      "Correo"].map((c) => columnas.indexOf(c));
     for (const f of filas) {
       const n = Number(f[iI]);
       if ((f[iF] || "").trim() !== "test" || !Number.isInteger(n) || n < 1) continue;
@@ -92,7 +94,10 @@ export function armarCiclo(notas, rutasResumen, preguntas, configuracion = null)
       if (nota) s.evaluadas++;
       else if (descartada) s.descartadas++;
       else if (corregido) s.porRevisar++;
-      else if ((f[iR] || "").trim()) s.sinNota++;
+      else if ((f[iR] || "").trim()) {
+        s.sinNota++;
+        if (iCo >= 0) correosSinNota.set(n, [...(correosSinNota.get(n) || []), (f[iCo] || "").trim().toLowerCase()]);
+      }
       if (nota || descartada || corregido) s.corregidas++;
       porSemana.set(n, s);
     }
@@ -167,6 +172,8 @@ export function armarCiclo(notas, rutasResumen, preguntas, configuracion = null)
   }
 
   const sinNota = () => [...porSemana.values()].reduce((s, x) => s + x.sinNota, 0);
+  /** Los correos que respondieron la instancia `n` y no tienen nota. */
+  const sinNotaDe = (n) => correosSinNota.get(Number(n)) || [];
   /** [[id, cuántas], …] de las instancias con correcciones esperando revisión, en orden de cierre. */
   const porRevisar = () => [...porSemana].filter(([, x]) => x.porRevisar)
     .sort(([a], [b]) => antes(entregaDe(a).fecha, entregaDe(b).fecha) || a - b)
@@ -177,7 +184,7 @@ export function armarCiclo(notas, rutasResumen, preguntas, configuracion = null)
   // Semestre recién creado: preguntas.csv sin instancias y nada enviado.
   const vacio = () => Boolean(tablaPreguntas) && !semanasDe(tablaPreguntas).length && !enviadas().length;
   return { porSemana, conResumen, preguntas: tablaPreguntas, estadoDe, enviadas, entregaDe, proximoPaso, sinNota,
-    porRevisar, legado, nombre, mencion, modoDe, configuracion: conf, vacio };
+    sinNotaDe, porRevisar, legado, nombre, mencion, modoDe, configuracion: conf, vacio };
 }
 
 /**

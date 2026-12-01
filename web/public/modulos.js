@@ -22,7 +22,7 @@ export const MODULOS = [
   { id: "seguimiento", nombre: "Seguir el avance", requiere: "tests",
     muestra: "Resultados › Curso y el paso Resumen de Tests." },
   { id: "analisis", nombre: "Analizar las respuestas", requiere: "tests",
-    muestra: "Resultados › Originalidad y Correlaciones." },
+    muestra: "Originalidad y Correlaciones, en Resultados › Curso." },
   { id: "experimento", nombre: "Experimento con grupos", requiere: "tests",
     muestra: "Resultados › Grupos y el filtro por grupo." },
   { id: "criterio", nombre: "Afinar la pauta", requiere: "tests", correccion: "pauta",
@@ -135,17 +135,22 @@ export const PESTANAS = {
     // Los criterios de las rúbricas van con ellas: solo con rúbrica.
     probar: "criterio", rubricas: "rubricas", criterios: "rubricas",
   },
-  // Resultados (app.js). Alumnos y Pendientes son de Tests: ahí se ve y se ajusta
-  // cada nota, y Descargar datos trae la sábana con las notas del semestre.
-  resultados: { Curso: "seguimiento", Originalidad: "analisis", Correlaciones: "analisis", Grupos: "experimento" },
+  // Resultados (app.js): las pestañas por nivel. Alumnos se ve siempre; Curso
+  // trae el avance del curso y, plegados, Originalidad y Correlaciones: se ve
+  // con cualquiera de los dos módulos (una lista dice «alguno de estos»).
+  resultados: { Grupos: "experimento", Curso: ["seguimiento", "analisis"] },
   // Tests (tests.js).
   tests: { resumen: "seguimiento" },
 };
 
-/** El módulo de una pestaña, o undefined si no depende de ninguno. */
-export const moduloDePestana = (pagina, id) => PESTANAS[pagina]?.[id];
+/** El módulo de una pestaña (el primero, si sirve más de uno), o undefined si no depende de ninguno. */
+export const moduloDePestana = (pagina, id) => [PESTANAS[pagina]?.[id]].flat()[0];
 
-export const pestanaVisible = (activos, pagina, id) => seMuestra(activos, moduloDePestana(pagina, id));
+/** Si la pestaña se ve: sin módulo, siempre; con una lista, si alguno se muestra. */
+export const pestanaVisible = (activos, pagina, id) => {
+  const m = PESTANAS[pagina]?.[id];
+  return Array.isArray(m) ? m.some((x) => seMuestra(activos, x)) : seMuestra(activos, m);
+};
 
 /**
  * Los grupos de Configuración sin las pestañas apagadas. `secciones` es

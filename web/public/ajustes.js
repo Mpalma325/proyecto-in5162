@@ -1,6 +1,6 @@
 // Las notas cambiadas a mano (modulos/datos/ajustar.py), leídas de
 // log_envios.csv: a quién, en qué test o tarea, de qué nota a cuál, cuánto
-// cambió y por qué. Resultados › Ajustes las muestra por alumno, en orden
+// cambió y por qué. Resultados › Alumnos («Ajustes de nota del semestre») las muestra por alumno, en orden
 // alfabético. Las dudas que respondió la tutoría, del mismo log, están en
 // dudas.js. La prueba es scripts/probar-ajustes.mjs.
 import { leerCsv } from "./csv.js";

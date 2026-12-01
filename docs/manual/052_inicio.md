@@ -37,7 +37,7 @@ Arriba de la lista van los avisos sobre los correos de los estudiantes:
 
 Si el semestre corrige con rúbrica, la lista dice también qué instancia no se corrige hasta aprobar sus rúbricas, con el enlace «Aprobarlas».
 
-Las dudas de los estudiantes aparecen un momento después que el resto. Si la IA dejó dudas sin responder en los últimos 7 días, la lista dice cuántas esperan a una persona, con el enlace «Ver». Debajo de la lista, una línea dice cuántas respondió la IA desde ayer. Ambas llevan a Resultados › Dudas.
+Las dudas de los estudiantes aparecen un momento después que el resto. Si la IA dejó dudas sin responder en los últimos 7 días, la lista dice cuántas esperan a una persona, con el enlace «Ver». Debajo de la lista, una línea dice cuántas respondió la IA desde ayer. Ambas llevan a la lista de dudas, en Tests › «Responder dudas» (en Tareas, si el curso no usa Tests).
 
 Revise esta zona cada vez que ingrese. Si no hay pendientes, la zona no aparece.
 

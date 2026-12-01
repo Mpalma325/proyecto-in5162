@@ -16,4 +16,4 @@ Por cada estudiante:
 
 El modo de revisión se cambia en la misma instancia, también desde esta pestaña y desde Evaluar, y vale para lo que se corrija desde ese momento. Pasar a automático no envía las correcciones que ya esperan: se aprueban aquí.
 
-Inicio y Resultados › Pendientes cuentan las correcciones que esperan revisión.
+Inicio cuenta las correcciones que esperan revisión en cada instancia, con el enlace a esta pestaña.

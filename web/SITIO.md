@@ -41,15 +41,15 @@ El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa
 |---|---|
 | `tests` | Tests en el menú; Configuración › Tests › Preguntas y Corrección, y Semestre › Notas y correo; en Inicio, la instancia en curso, sus avisos y el buscador de alumnos |
 | `tareas` | Tareas en el menú; el grupo Tareas de Configuración; la escala de Tareas en Parámetros |
-| `seguimiento` | Resultados › Curso; el paso Resumen de Tests |
-| `analisis` | Resultados › Originalidad y Correlaciones; el gráfico de originalidad de Curso |
+| `seguimiento` | El avance de Resultados › Curso; el paso Resumen de Tests |
+| `analisis` | Originalidad y Correlaciones, plegadas al final de Resultados › Curso (sin `seguimiento`, Curso muestra solo esas dos, abiertas) |
 | `experimento` | Resultados › Grupos, el filtro por grupo y la sección de grupos de Parámetros |
 | `criterio` | Configuración › IA › Probar criterio |
 | `rubricas` | Configuración › Tests › Rúbricas y Criterios |
 
 `criterio` y `rubricas` no se prenden a mano: van con la corrección del semestre (`correccion` en `configuracion.json`). Con pauta se ve Probar criterio y no Rúbricas; con rúbrica, al revés, diga lo que diga `MODULOS` (`conCorreccion` en `public/modulos.js`). Módulos activos no tiene casilla para ellos y, al guardar, los deja en la lista como estaban.
 
-Los cinco últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en la lista. Sin Tests, Alumnos queda en Configuración (la usan las tareas) bajo el rótulo «Semestre». Alumnos, Pendientes, Dudas, Ajustes de nota y Descargar datos de Resultados no dependen de ningún módulo: ahí se ve y se ajusta cada nota. Una dirección directa a algo apagado (`/tareas`, `/resultados#Grupos`) muestra un aviso con el enlace a Parámetros. En Parámetros, la tutoría automática y el reparto en grupos siguen a la vista mientras estén encendidos, aunque su módulo esté apagado, para que se puedan apagar.
+Los cinco últimos trabajan sobre Tests: sin `tests` no se ven aunque estén en la lista. Sin Tests, Alumnos queda en Configuración (la usan las tareas) bajo el rótulo «Semestre». Resultados › Alumnos, con los ajustes de nota, y Descargar datos no dependen de ningún módulo: ahí se ve y se ajusta cada nota. Resultados va por nivel (Alumnos, Grupos y Curso); lo que falta atender está en Tests: las respuestas sin nota en Evaluar respuestas, las correcciones por aprobar en Revisar y las dudas en Responder dudas. Las direcciones de antes (`#Pendientes`, `#Dudas`, `#Originalidad`, `#Correlaciones`, `#Ajustes`) llevan a su lugar nuevo (`irAOtraPagina` y `SECCIONES_DE_ANTES` en `public/app.js`). Una dirección directa a algo apagado (`/tareas`, `/resultados#Grupos`) muestra un aviso con el enlace a Parámetros. En Parámetros, la tutoría automática y el reparto en grupos siguen a la vista mientras estén encendidos, aunque su módulo esté apagado, para que se puedan apagar.
 
 La lógica está en `public/modulos.js`, sin pantalla; `scripts/probar-modulos.mjs` la prueba junto con la validación del Worker.
 
@@ -147,27 +147,28 @@ compara el editor de preguntas, esas reglas y la conversión con el Python
 
 ## Las dudas de los alumnos
 
-Resultados › Dudas lista lo que los alumnos preguntaron al contestar su
-corrección, de Tests y de Tareas, y lo que les respondió la tutoría: alumno,
-instancia o tarea, fecha, la duda, la respuesta de la IA (en un `vistaCorreo`,
-como la corrección) y el estado, «respondida por la IA» o «espera a una
-persona» con el motivo. Va de lo más reciente a lo más antiguo, sin los filtros
-de arriba, con botones por estado. `#Dudas/espera` abre las que esperan y
-`#Dudas/<correo>` las de un alumno. La ficha del alumno muestra, dentro de cada
-instancia, sus dudas sobre esa corrección, y arriba cuántas tiene, con el
-enlace a las suyas en Dudas.
+Tests › Responder dudas lista, debajo del botón, lo que los alumnos
+preguntaron al contestar su corrección, de Tests y de Tareas, y lo que les
+respondió la tutoría (`public/vista-dudas.js`; en un curso sin Tests va en
+Tareas › Responder dudas): alumno, instancia o tarea, fecha, la duda, la
+respuesta de la IA (en un `vistaCorreo`, como la corrección) y el estado,
+«respondida por la IA» o «espera a una persona» con el motivo. Va de lo más
+reciente a lo más antiguo, con botones por estado. `#tutoria/espera` abre las
+que esperan y `#tutoria/<correo>` las de un alumno. La ficha del alumno, en
+Resultados › Alumnos, muestra dentro de cada instancia sus dudas sobre esa
+corrección, y arriba cuántas tiene, con el enlace a las suyas.
 
-Todo sale de `log_envios.csv`, el mismo que baja Ajustes (`public/dudas.js`):
+Todo sale de `log_envios.csv`, el mismo de los ajustes de nota (`public/dudas.js`):
 cada `repregunta` con su `tutoria` de la misma Ronda es una respondida, y cada
 `espera` sin una `repregunta` posterior con su Message-ID, una que espera. El
 evento `espera` lo deja la tutoría cuando no responde (`modulos/datos/DATOS.md`).
 Nadie marca una duda como atendida: se responde desde el correo del curso.
 
 Inicio baja el log después de dibujar el resto: «La IA respondió N dudas desde
-ayer» (las últimas 24 horas) con el enlace a Dudas y, en «Requiere atención»,
+ayer» (las últimas 24 horas) con el enlace a la lista y, en «Requiere atención»,
 «N dudas de los últimos 7 días esperan a una persona». Más atrás no se avisa,
 porque sin la marca de atendida el aviso quedaría para siempre; siguen en
-Dudas. `scripts/probar-dudas.mjs` prueba `dudas.js`, y `pruebas/dudas.py` el
+la lista. `scripts/probar-dudas.mjs` prueba `dudas.js`, y `pruebas/dudas.py` el
 recorrido completo.
 
 ## El horario de los Tests

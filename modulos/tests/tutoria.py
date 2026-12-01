@@ -21,7 +21,7 @@ sería otra cosa y no es lo que hace.
 
 La duda que no responde (un correo sin texto, el tope de vueltas, una de Tareas
 sin su pregunta, un error del modelo o del envío) queda sin leer, como antes, y
-además en el log como 'espera': el sitio la muestra en Resultados › Dudas como
+además en el log como 'espera': el sitio la muestra en Tests › Responder dudas como
 «espera a una persona».
 
     python -m modulos.tests.tutoria            # Tests (todas las semanas) y Tareas
@@ -136,7 +136,7 @@ def _sin_angulos(mid) -> str:
 def _espera(corr: dict, flujo: str, item: str, correo: str, consulta: str, motivo: str) -> None:
     """Deja en el log una duda que la IA no respondió: espera a una persona.
 
-    Es lo que el sitio muestra en Resultados › Dudas y cuenta en Inicio. El
+    Es lo que el sitio muestra en Tests › Responder dudas y cuenta en Inicio. El
     correo queda sin leer y vuelve en la corrida siguiente: se anota una sola
     vez por correo (por su Message-ID o, sin él, por el texto). Si después se
     responde, queda su 'repregunta' con el mismo Message-ID y el sitio la da

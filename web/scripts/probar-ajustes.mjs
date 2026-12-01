@@ -1,4 +1,5 @@
-// Resultados › Ajustes (public/ajustes.js): los ajustes de nota que salen de
+// Resultados › Alumnos, «Ajustes de nota del semestre» (public/ajustes.js): los
+// ajustes de nota que salen de
 // log_envios.csv, con la nota anterior y cuánto cambió. Nombres y correos
 // inventados. La corre pruebas/web.py.
 const { ajustesDe, listaDeAjustes, leerDetalle, textoAjuste, textoCambio } = await import(

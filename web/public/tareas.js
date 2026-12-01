@@ -21,6 +21,7 @@ import { textoDosCorreos, textoRepetidos } from "./avisos.js";
 import { descargar, escribirCsv, leerCsv } from "./csv.js";
 import { leerModulos, seMuestra } from "./modulos.js";
 import { csvDePuntajes, ESTADOS, puntajesDeTarea } from "./puntajes.js";
+import { leerFiltroDudas, panelDudas, restoDeFiltro } from "./vista-dudas.js";
 
 document.getElementById("nav").replaceWith(navegacion());
 const app = document.getElementById("app");
@@ -85,7 +86,10 @@ const PESTANAS = [
   },
 ];
 
-let pestana = PESTANAS.find((p) => p.id === location.hash.slice(1)) || PESTANAS[0];
+const [idInicial, restoInicial] = location.hash.slice(1).split("/");
+let pestana = PESTANAS.find((p) => p.id === idInicial) || PESTANAS[0];
+// La lista de dudas de Responder dudas (sin Tests): todas, las que esperan, o las de un alumno.
+let filtroDudas = leerFiltroDudas(idInicial === "tutoria" ? restoInicial : "");
 
 function irA(id) {
   pestana = PESTANAS.find((p) => p.id === id) || pestana;
@@ -1381,7 +1385,7 @@ async function cargarRevision(nodo, destino, t) {
 // ---------------------------------------------------------------- pantalla
 
 function dibujar() {
-  history.replaceState(null, "", `#${pestana.id}`);
+  history.replaceState(null, "", `#${pestana.id}${pestana.id === "tutoria" ? restoDeFiltro(filtroDudas) : ""}`);
   const resultado = el("div", { id: "resultado" });
   const vista = pestana.vista ? pestana.vista(pestana, resultado)
     : pestana.id === "generar" ? vistaGenerar(resultado) : vistaPaso(pestana, resultado);
@@ -1390,7 +1394,13 @@ function dibujar() {
   // Primero qué tarea y en qué va; después los pasos.
   app.replaceChildren(
     el("div", { class: "cabeza-operacion" }, chipSemestre(semestre)),
-    selectorTarea(), zonaEstado, zonaPestanas, zonaFalta, ...vista.filter(Boolean), resultado, el("hr"), historial.nodo);
+    selectorTarea(), zonaEstado, zonaPestanas, zonaFalta, ...vista.filter(Boolean), resultado,
+    // Sin Tests, Responder dudas está aquí: la lista de dudas va debajo de lo que responde el trabajo.
+    ...(pestana.id === "tutoria" && !conTests ? [panelDudas({
+      semestre, ...filtroDudas,
+      alCambiar: (f) => { filtroDudas = f; history.replaceState(null, "", `#tutoria${restoDeFiltro(f)}`); },
+    })] : []),
+    el("hr"), historial.nodo);
   if (estadoTarea.tarea === tarea && estadoTarea.datos) pintarCabecera();
   else refrescarEstado();
   historial.dibujar(semestre);

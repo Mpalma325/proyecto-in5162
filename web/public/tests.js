@@ -24,11 +24,13 @@ import {
 } from "./comun.js";
 import { diaMes, leerCiclo, textoSinPaso } from "./ciclo.js";
 import { describirModo, REVISAR } from "./configuracion.js";
+import { leerCsv } from "./csv.js";
 import { panelFuera } from "./fuera.js";
 import { moduloDePestana, pestanaVisible, seMuestra } from "./modulos.js";
 import { interruptorDeInstancia, leerSemana, resumenSemana, semanasDe } from "./preguntas.js";
 import { pestanaRevisar } from "./revision.js";
 import { panelTardias } from "./tardias.js";
+import { leerFiltroDudas, panelDudas, restoDeFiltro } from "./vista-dudas.js";
 
 document.getElementById("nav").replaceWith(navegacion());
 const app = document.getElementById("app");
@@ -127,16 +129,23 @@ const PESTANAS = [
 // Probar criterio vivía acá; ahora está en Configuración › IA.
 if (location.hash === "#experimento") location.replace("/datos#datos/probar");
 
-/** «#revisar/12» → { id: "revisar", n: 12 }. El id de la instancia solo va en la URL de Revisar. */
+/**
+ * «#revisar/12» → { id: "revisar", n: 12 }. La instancia va en la URL de
+ * Revisar y en la de Evaluar (#evaluar/3, el enlace de Inicio a las respuestas
+ * sin nota); en Responder dudas va el filtro de la lista (#tutoria/espera).
+ */
 const leerHash = () => {
-  const [id, n] = location.hash.slice(1).split("/");
-  return { id, n: Number(n) >= 1 ? Number(n) : null };
+  const [id, resto] = location.hash.slice(1).split("/");
+  return { id, n: Number(resto) >= 1 ? Number(resto) : null, resto };
 };
 let pestana = PESTANAS.find((p) => p.id === leerHash().id) || PESTANAS[0];
 // La instancia abierta en Revisar; null: la primera con algo pendiente.
 let revisarId = leerHash().n;
+// La lista de dudas de Responder dudas: todas, las que esperan, o las de un alumno.
+let filtroDudas = leerFiltroDudas(leerHash().id === "tutoria" ? leerHash().resto : "");
 
-const hashDe = (id) => (id === "revisar" && revisarId ? `#revisar/${revisarId}` : `#${id}`);
+const hashDe = (id) => (id === "revisar" && revisarId ? `#revisar/${revisarId}`
+  : id === "tutoria" ? `#tutoria${restoDeFiltro(filtroDudas)}` : `#${id}`);
 
 /** Abre una pestaña: en esa semana o, sin decir cuál, en la que le corresponde. */
 function irA(id, semana) {
@@ -151,10 +160,13 @@ function irA(id, semana) {
 // pestaña. irA usa replaceState, que no dispara hashchange: no hay bucle.
 window.addEventListener("hashchange", () => {
   if (location.hash === "#experimento") { location.replace("/datos#datos/probar"); return; }
-  const { id, n } = leerHash();
+  const { id, n, resto } = leerHash();
   if (!semestre || !PESTANAS.some((p) => p.id === id)) return;
-  if (id !== pestana.id) irA(id, id === "revisar" ? n : undefined);
-  else if (id === "revisar" && n && n !== revisarId) irA(id, n);
+  if (id === "tutoria") {
+    filtroDudas = leerFiltroDudas(resto);
+    irA(id);
+  } else if (id !== pestana.id) irA(id, ["revisar", "evaluar"].includes(id) ? n : undefined);
+  else if (["revisar", "evaluar"].includes(id) && n && n !== (id === "revisar" ? revisarId : semanaElegida)) irA(id, n);
 });
 
 // ---------------------------------------------------------------- en qué va el curso
@@ -417,7 +429,7 @@ function formulario(p, destino) {
       semestre, instancia: n, nombre: mencion(n), cierre: info.cierre, revisar: enRevision(n),
       alPedir: (id) => seguir(id, destino), alRevisar: () => historial.dibujar(semestre),
     }) : null;
-    zonaFuera?.replaceChildren(...(n >= 1 ? [panelFuera({
+    zonaFuera?.replaceChildren(...(n >= 1 ? [panelSinNota(n), panelFuera({
       semestre, instancia: n, nombre: mencion(n), argumentos: { [legado() ? "semana" : "instancia"]: n },
       alRevisar: () => historial.dibujar(semestre),
     }), tardias].filter(Boolean) : []));
@@ -559,6 +571,32 @@ function bloqueModo(n) {
   }), mensaje];
 }
 
+/** «Ana, Beto y Carla». */
+const enLista = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs.at(-1)}`);
+
+/**
+ * En Evaluar: quienes respondieron la instancia `n` y no tienen nota (no
+ * corregidas, ni por revisar ni descartadas). Los nombres salen de alumnos.csv.
+ */
+function panelSinNota(n) {
+  const correos = estadoCurso?.sinNotaDe ? estadoCurso.sinNotaDe(n) : [];
+  if (!correos.length) return null;
+  const quienes = el("span", {}, enLista(correos));
+  fetch(`/api/archivo/${encodeURIComponent(semestre)}/alumnos.csv`, { cache: "no-store" })
+    .then((r) => (r.ok ? r.text() : ""))
+    .then((texto) => {
+      const { columnas, filas } = leerCsv(texto);
+      const [iN, iC] = ["Nombre", "Correo"].map((c) => columnas.indexOf(c));
+      const nombres = new Map(filas.map((f) => [String(f[iC] || "").trim().toLowerCase(), String(f[iN] || "").trim()]));
+      quienes.textContent = enLista(correos.map((c) => nombres.get(c) || c));
+    })
+    .catch(() => {});
+  const k = correos.length;
+  return caja("aviso", el("div", {},
+    el("strong", {}, `${k === 1 ? "Una respuesta" : `${k} respuestas`} de ${mencion(n)} sin nota: `), quienes, ". ",
+    "Pueden ser respuestas fuera de plazo. Se evalúan desde esta pestaña."));
+}
+
 /** La pestaña Revisar: las correcciones de una instancia (revision.js). */
 function vistaRevisar() {
   alCambiarDatos = () => {};
@@ -583,10 +621,15 @@ function dibujar() {
   const vista = !seVe(pestana.id) ? [avisoApagado(moduloDePestana("tests", pestana.id))]
     : pestana.revisar ? [vistaRevisar()] : formulario(pestana, resultado).filter(Boolean);
   if (!seVe(pestana.id)) { alCambiarDatos = () => {}; alRevisarBuzon = () => {}; }
-  app.replaceChildren(
+  // En Responder dudas, la lista de dudas va debajo de lo que responde el trabajo.
+  const dudas = pestana.id === "tutoria" && seVe("tutoria") ? panelDudas({
+    semestre, rotulo: (item) => nombre(Number(item)), ...filtroDudas,
+    alCambiar: (f) => { filtroDudas = f; history.replaceState(null, "", hashDe("tutoria")); },
+  }) : null;
+  app.replaceChildren(...[
     el("div", { class: "cabeza-operacion" }, chipSemestre(semestre)),
     zonaEstado, zonaPestanas, ...vista,
-    resultado, el("hr"), historial.nodo);
+    resultado, dudas, el("hr"), historial.nodo].filter(Boolean));
   historial.dibujar(semestre);
 }
 
@@ -606,7 +649,9 @@ async function iniciar() {
     }
     semestre = activo.id;
     await refrescarEstado();
-    semanaElegida = semanaPorDefecto(pestana.id);
+    // #evaluar/3 abre Evaluar en esa instancia; si no, en la que le corresponde.
+    const { n } = leerHash();
+    semanaElegida = pestana.id === "evaluar" && n ? n : semanaPorDefecto(pestana.id);
     dibujar();
   } catch (e) {
     app.replaceChildren(caja("aviso", `No se pudo cargar la página: ${e.message}`));

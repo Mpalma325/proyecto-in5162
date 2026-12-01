@@ -6,13 +6,14 @@
 // La excepción es la franja de la semana en curso, que es solo contar filas de
 // la última semana enviada y no existe en Streamlit (ver semanaActual()).
 //
-// Las pestañas de un módulo apagado en MODULOS (modulos.js) no aparecen: sin
-// «Analizar las respuestas», Originalidad y Correlaciones; sin el experimento,
-// Grupos y su filtro; sin «Seguir el avance», Curso.
+// Las pestañas van por nivel: Alumnos, Grupos y Curso. Las de un módulo
+// desactivado en MODULOS (modulos.js) no aparecen: sin el experimento, Grupos
+// y su filtro. Curso se ve con «Seguir el avance» (el avance del curso) o con
+// «Analizar las respuestas» (Originalidad y Correlaciones, plegadas abajo).
 //
-// Dudas (dudas.js) no depende de ningún módulo: lista lo que los alumnos
-// preguntaron sobre su corrección, de Tests y de Tareas, y lo que les respondió
-// la IA, o que espera a una persona. Sale de log_envios.csv, como Ajustes.
+// Las dudas de los alumnos están en Tests › Responder dudas (vista-dudas.js) y
+// la ficha muestra las de cada uno. Los ajustes de nota del semestre van
+// plegados arriba de Alumnos. Unas y otros salen de log_envios.csv.
 
 import {
   api, avisoApagado, barraPestanas, caja, confirmar, el, esOscuro, evaluacionDeTexto, modulosActivos, navegacion,
@@ -20,7 +21,7 @@ import {
 } from "./comun.js";
 import { ajustesDe, listaDeAjustes, textoAjuste } from "./ajustes.js";
 import { descargar, exportarCsv, leerCsv } from "./csv.js";
-import { dudasDe, ESPERA, listaDeDudas, RESPONDIDA, textoFicha } from "./dudas.js";
+import { dudasDe, listaDeDudas, textoFicha } from "./dudas.js";
 import { tardiasDelLog, textoTardia } from "./llegadas.js";
 import {
   ARCHIVO as ARCHIVO_ESCALA, dominioNotas as dominioEscala, leerEscala, limitesAjuste, POR_DEFECTO, problemaNota,
@@ -33,6 +34,7 @@ import { asuntoDe, conGrupos as preguntasConGrupos, esLegado, ladoDe, leerSemana
 import { cuerpoAviso } from "./revision.js";
 import { seccionSabana } from "./sabana.js";
 import { expressionInterpreter } from "./vega-interpreter.js";
+import { tarjetaDuda } from "./vista-dudas.js";
 
 document.getElementById("nav")?.replaceWith(navegacion());
 
@@ -48,21 +50,20 @@ const MEDIA_OSCURO = matchMedia("(prefers-color-scheme: dark)");
 const MEDIA_ANGOSTA = matchMedia("(max-width: 720px)");
 const rampa = () => (esOscuro() ? RAMPA_OSCURA : RAMPA_CLARA);
 
-// Las pestañas, agrupadas por nivel con un rótulo encima (barraPestanas, como
-// Configuración): el avance de cada alumno y del curso, el análisis de las
-// respuestas y lo que gestiona el equipo. Descargar datos es un botón de la
-// cabecera que abre el panel lateral; #Descargar sigue sirviendo de enlace.
-const GRUPOS_PESTANAS = [
-  { rotulo: "Avance", pestanas: [{ id: "Alumnos" }, { id: "Curso" }] },
-  { rotulo: "Análisis", pestanas: [{ id: "Originalidad" }, { id: "Correlaciones" }, { id: "Grupos" }] },
-  { rotulo: "Gestión", pestanas: [{ id: "Pendientes" }, { id: "Dudas" }, { id: "Ajustes", etiqueta: "Ajustes de nota" }] },
-];
-const PESTANAS = GRUPOS_PESTANAS.flatMap((g) => g.pestanas);
+// Las pestañas, por nivel: cada alumno, los grupos del experimento y el curso
+// entero, con el rótulo «Nivel» encima (barraPestanas, como Configuración).
+// Originalidad y Correlaciones son secciones plegables de Curso, y los ajustes
+// de nota, de Alumnos. Descargar datos es un botón de la cabecera que abre el
+// panel lateral. Las direcciones de antes siguen sirviendo (pestanaDeAntes).
+const PESTANAS = [{ id: "Alumnos" }, { id: "Grupos" }, { id: "Curso" }];
+const hashPestana = () => `#${estado.pestana}`;
 
 const app = document.getElementById("app");
 // Los módulos encendidos (modulos.js); hasta leerlos, todos.
 let activos = null;
+// Curso se ve con «Seguir el avance» o con «Analizar las respuestas» (modulos.js).
 const seVe = (id) => !activos || pestanaVisible(activos, "resultados", id);
+const conSeguimiento = () => !activos || seMuestra(activos, "seguimiento");
 const conGrupos = () => !activos || seMuestra(activos, "experimento");
 const conAnalisis = () => !activos || seMuestra(activos, "analisis");
 const estado = {
@@ -73,9 +74,9 @@ const estado = {
   listaGrupos: LEGADO,
   semanasAbiertas: new Map(), // correo -> semanas abiertas en su ficha
   pestana: "Alumnos", alumno: null,
-  // Resultados › Dudas: el estado elegido («todas», RESPONDIDA o ESPERA) y, al
-  // llegar desde una ficha, el alumno.
-  dudas: { filtro: "todas", alumno: null },
+  // Las secciones plegables abiertas (originalidad, correlaciones, ajustes):
+  // siguen abiertas al redibujar la pestaña.
+  abiertas: new Set(),
   // preguntas.csv del semestre, para mostrar en la ficha lo que se le preguntó a cada uno.
   preguntas: null,
   // correo_correccion.md, que envuelve la corrección del agente en el correo.
@@ -666,7 +667,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarDeta
 
 // ---------------------------------------------------------------- secciones
 
-function seccionCurso() {
+function avanceDelCurso() {
   const porItem = calc("por_item");
   if (!porItem.length) return [caja("info", "Todavía no hay datos para graficar.")];
 
@@ -690,18 +691,6 @@ function seccionCurso() {
   }, (d) => abrirDetalle(`Nota ${d.Etiqueta}`, { tramo: d.Tramo, estado: "evaluada" }))
     : el("p", { class: "tenue" }, "Sin notas para distribuir.");
 
-  const orig = conAnalisis() ? calc("distribucion_originalidad") : [];
-  const g4 = !conAnalisis() ? null : orig.length ? grafico({
-    height: ALTO, data: { values: orig }, mark: "bar",
-    encoding: {
-      x: campo("Originalidad", "ordinal", { title: "", sort: orig.map((d) => d.Originalidad) }),
-      y: campo("Evaluaciones", "quantitative", { axis: EJE_CONTEO }),
-      color: campo("Originalidad", "nominal", { scale: escalaOriginalidad(orig).escala, legend: null }),
-      tooltip: tooltips(["Originalidad", "Evaluaciones"]),
-    },
-  }, (d) => abrirDetalle(`Originalidad ${d.Originalidad}`, { originalidad: d.Originalidad }))
-    : el("p", { class: "tenue" }, "Sin datos de originalidad.");
-
   const pieNotas = sinNotas.length
     ? `${listaItems(sinNotas)} sin notas todavía.` : null;
   const pieTasa = enCurso ? `${rotuloItem(enCurso)} (punto hueco): aún sin evaluar.` : null;
@@ -712,12 +701,52 @@ function seccionCurso() {
         { pie: pieNotas }),
       tarjeta(`Tasa de respuesta por ${unidad(1)}`, g2 || el("p", { class: "tenue" }, "Sin envíos todavía."),
         { pie: pieTasa })),
-    el("div", { class: "grilla2" },
-      tarjeta("Distribución de notas", g3),
-      g4 ? tarjeta("Originalidad según el modelo", g4) : null),
+    tarjeta("Distribución de notas", g3),
     desplegable(`Ver la tabla por ${unidad(1)}`, tabla(porItem)),
   ];
 }
+
+/**
+ * Curso: el avance del curso («Seguir el avance») y, plegados abajo,
+ * Originalidad y Correlaciones («Analizar las respuestas»). Sin el
+ * seguimiento, las dos secciones quedan abiertas.
+ */
+function seccionCurso() {
+  const soloAnalisis = !conSeguimiento();
+  return [
+    conSeguimiento() ? avanceDelCurso() : null,
+    conAnalisis() ? [
+      plegable("originalidad", "Originalidad", seccionOriginalidad, soloAnalisis),
+      plegable("correlaciones", "Correlaciones", seccionCorrelaciones, soloAnalisis),
+    ] : null,
+  ];
+}
+
+/**
+ * Una sección que se abre al pedirla. Su contenido se dibuja recién entonces
+ * (los gráficos necesitan su ancho a la vista) y sigue abierta al redibujar.
+ * `contenido(cuerpo)` devuelve lo que va adentro.
+ */
+function plegable(id, titulo, contenido, abierta = false) {
+  const cuerpo = el("div", { class: "contenido" });
+  const nodo = el("details", { class: "seccion-plegable", id: `seccion-${id}`, open: abierta || estado.abiertas.has(id) },
+    el("summary", {}, titulo), cuerpo);
+  const llenar = () => {
+    if (!cuerpo.childElementCount) cuerpo.replaceChildren(...[contenido(cuerpo)].flat(Infinity).filter(Boolean));
+  };
+  nodo.addEventListener("toggle", () => {
+    if (nodo.open) {
+      estado.abiertas.add(id);
+      llenar();
+    } else estado.abiertas.delete(id);
+  });
+  if (nodo.open) llenar();
+  return nodo;
+}
+
+/** Lleva a una sección plegable recién abierta (al llegar por una dirección de antes). */
+const mostrarSeccion = (id) => requestAnimationFrame(() =>
+  document.getElementById(`seccion-${id}`)?.scrollIntoView({ block: "start" }));
 
 function seccionOriginalidad() {
   const acumulado = calc("distribucion_originalidad");
@@ -1141,6 +1170,7 @@ function seccionAlumnos() {
   }
 
   return [
+    plegable("ajustes", "Ajustes de nota del semestre", contenidoAjustes),
     el("div", { class: "barra-alumnos" }, buscador, cuenta),
     el("div", { class: "tabla-envoltura" },
       el("table", { class: "alumnos" }, el("thead", {}, cabeza), cuerpo)),
@@ -1349,40 +1379,6 @@ function formularioAjuste(c) {
       destino));
 }
 
-function seccionPendientes() {
-  // Las listas salen de casillas(), con el mismo criterio que usan los conteos
-  // sin_responder() y pendientes_de_evaluar(); la prueba web.py vigila que
-  // coincidan. Así se pueden desplegar y leer ahí mismo.
-  const enCurso = itemEnCurso();
-  const sinResp = llamar("_casillas", JSON.stringify({ estado: "sin_responder" }));
-  const pend = llamar("_casillas", JSON.stringify({ estado: "sin_nota" }));
-  // Corregidas que esperan la revisión docente: no son nota todavía (la nota
-  // cuenta cuando sale el correo), y tampoco hay que volver a corregirlas.
-  const porRevisar = llamar("_casillas", JSON.stringify({ estado: "por_revisar" }));
-  const cerradas = sinResp.filter((c) => c.Item !== enCurso);
-  const deEnCurso = sinResp.filter((c) => c.Item === enCurso);
-  return [
-    el("h4", {}, `Respondieron y nadie las ha corregido — ${pend.length}`),
-    pend.length ? [
-      el("p", { class: "nota-pie" }, "Pueden ser respuestas fuera de plazo. Se evalúan en ",
-        el("a", { href: "/tests#evaluar" }, "Tests › Evaluar respuestas"), "."),
-      pend.map(tarjetaCasilla),
-    ] : caja("exito", "No hay respuestas pendientes de evaluación."),
-    porRevisar.length ? [
-      el("hr"),
-      el("h4", {}, `Corregidas, esperando revisión — ${porRevisar.length}`),
-      el("p", { class: "nota-pie" }, "No son nota hasta que sale el feedback. Se revisan en ",
-        el("a", { href: "/tests#revisar" }, "Tests › Revisar"), "."),
-      porRevisar.map(tarjetaCasilla),
-    ] : null,
-    el("hr"),
-    el("h4", {}, `${deEnCurso.length ? `Sin responder en ${yaEvaluadas()}` : "Sin responder"} — ${cerradas.length}`),
-    cerradas.length ? listaPorAlumno(cerradas) : caja("exito", "Todos respondieron lo que se les envió."),
-    deEnCurso.length ? desplegable(`${rotuloItem(enCurso)}, aún sin evaluar: ${plural(deEnCurso.length, "alumno", "alumnos")} `
-      + "sin respuesta registrada (puede estar en el buzón)", listaPorAlumno(deEnCurso)) : null,
-  ];
-}
-
 // log_envios.csv del semestre, que pesa: se baja una vez por semestre, cuando
 // lo pide Ajustes o una ficha (las dudas respondidas). Si falla, se reintenta
 // la próxima vez.
@@ -1412,130 +1408,30 @@ function dudasDelSemestre(id) {
 const dondeFue = (flujo, item) => (flujo === "test" ? rotuloItem(item) : `Tarea ${item}`);
 
 /**
- * «Dudas: 2 respondidas por la IA en Tests · 1 espera a una persona. Verlas en Dudas».
- * Se llena al llegar el log; sin dudas, no dice nada.
+ * «Dudas: 2 respondidas por la IA en Tests · 1 espera a una persona. Verlas en
+ * Tests › Responder dudas». Se llena al llegar el log; sin dudas, no dice nada.
  */
 function lineaDudas(correo) {
   const nodo = el("p", { class: "nota-pie" });
   dudasDelSemestre(estado.semestre).then((lista) => {
     const suyas = dudasDe(lista, correo);
     if (!suyas.length) return;
-    nodo.replaceChildren(`Dudas: ${textoFicha(suyas)}. `, el("button", {
-      class: "enlace", type: "button", onclick: () => irADudas({ alumno: correo }),
-    }, "Verlas en Dudas"));
+    const enTests = !activos || seMuestra(activos, "tests");
+    nodo.replaceChildren(`Dudas: ${textoFicha(suyas)}. `, el("a", {
+      href: `/${enTests ? "tests" : "tareas"}#tutoria/${encodeURIComponent(correo)}`,
+    }, `Verlas en ${enTests ? "Tests" : "Tareas"} › Responder dudas`));
   }).catch(() => {});
   return nodo;
 }
 
-/**
- * Una duda plegada: quién (o, en la ficha, el comienzo de la duda), dónde,
- * cuándo y su estado. Abierta, lo que escribió el alumno y la respuesta de la
- * IA como le llegó (vistaCorreo: sin scripts ni nada que se pida afuera), o
- * por qué la IA no la respondió.
- */
-function tarjetaDuda(d, { enFicha = false } = {}) {
-  const espera = d.Estado === ESPERA;
-  const fecha = fechaValida(d.Cuando);
-  const texto = respuestaLegible(d.Duda);
-  // Su primera línea, para reconocerla con la duda plegada.
-  const linea = texto.split("\n")[0];
-  const comienzo = linea.length > 140 ? `${linea.slice(0, 140).trimEnd()}…` : linea;
-  const enRoster = estado.filas.some((f) => String(f.Correo).toLowerCase() === d.Correo);
-  return el("details", { class: "casilla duda" },
-    el("summary", {},
-      el("span", { class: "nombre" }, enFicha ? comienzo || "(sin texto)" : d.Nombre),
-      el("span", { class: "meta" }, [enFicha ? null : dondeFue(d.Flujo, d.Item), fecha ? fechaHora(fecha) : null,
-        d.Ronda ? `vuelta ${d.Ronda}` : null].filter(Boolean).join(" · ")),
-      enFicha || !texto ? null : el("span", { class: "extracto" }, comienzo),
-      el("span", { class: `estado ${espera ? "fallido" : "terminado"}` },
-        espera ? "espera a una persona" : "respondida por la IA")),
-    el("div", { class: "contenido" },
-      el("p", {}, el("strong", {}, "Lo que preguntó")),
-      texto ? el("div", { class: "respuesta" }, texto) : el("p", { class: "tenue" }, "El correo no traía texto."),
-      espera
-        ? caja("aviso", `La IA no la respondió: ${d.Motivo || "no quedó el motivo"}. Respóndala desde el correo del curso.`)
-        : [el("p", {}, el("strong", {}, "Lo que respondió la IA")),
-          d.Respuesta ? vistaCorreo({ para: d.Correo, nombre: d.Nombre === d.Correo ? "" : d.Nombre, html: true,
-            cuerpo: d.Respuesta }) : el("p", { class: "tenue" }, "La respuesta no quedó guardada.")],
-      d.Modelo ? el("p", { class: "tenue" }, `Modelo: ${d.Modelo}`) : null,
-      !enFicha && d.Flujo === "test" && enRoster
-        ? el("button", { class: "ir-ficha", type: "button", onclick: () => irAFicha(d.Correo) }, "Ver su ficha completa →")
-        : null));
-}
-
-/** #Dudas, #Dudas/espera o #Dudas/<correo>: lo elegido va en la dirección, para volver o mandar el enlace. */
-function hashDudas() {
-  const { filtro, alumno } = estado.dudas;
-  return alumno ? `#Dudas/${encodeURIComponent(alumno)}` : filtro !== "todas" ? `#Dudas/${filtro}` : "#Dudas";
-}
-
-/** La dirección de la pestaña que se ve: #Grupos, o #Dudas con su filtro. */
-const hashPestana = () => (estado.pestana === "Dudas" ? hashDudas() : `#${estado.pestana}`);
-
-/** Lo que viene después de #Dudas/: un correo elige al alumno; «espera» o «respondida», el estado. */
-function leerHashDudas(resto) {
-  const r = String(resto || "").trim().toLowerCase();
-  estado.dudas = r.includes("@") ? { filtro: "todas", alumno: r }
-    : { filtro: [ESPERA, RESPONDIDA].includes(r) ? r : "todas", alumno: null };
-}
-
-function irADudas({ alumno = null, filtro = "todas" } = {}) {
-  cerrarDetalle();
-  estado.pestana = "Dudas";
-  estado.dudas = { filtro, alumno };
-  history.replaceState(null, "", hashDudas());
-  dibujar();
-  requestAnimationFrame(() => contenedorPestana?.scrollIntoView({ block: "start" }));
-}
-
-// Todo el semestre, sin los filtros de arriba: una duda de Tareas no tiene instancia.
-let vistaDudas = { semestre: null, lista: null, error: null };
-
-function seccionDudas() {
-  const id = estado.semestre;
-  if (vistaDudas.semestre !== id) {
-    vistaDudas = { semestre: id, lista: null, error: null };
-    dudasDelSemestre(id)
-      .then((lista) => { if (vistaDudas.semestre === id) vistaDudas.lista = lista; })
-      .catch((e) => { if (vistaDudas.semestre === id) vistaDudas.error = e.message; })
-      .finally(() => { if (vistaDudas.semestre === id && estado.pestana === "Dudas") dibujarPestana(); });
-  }
-  const intro = el("p", { class: "nota-pie" }, "Lo que los alumnos preguntaron al contestar su corrección, de Tests y "
-    + "de Tareas, y lo que les respondió la IA. Todo el semestre, sin filtros; lo más reciente arriba.");
-  if (vistaDudas.error) return [intro, caja("aviso", `No se pudo leer el registro del semestre: ${vistaDudas.error}`)];
-  if (!vistaDudas.lista) return [intro, el("p", { class: "tenue" }, "Cargando las dudas…")];
-  if (!vistaDudas.lista.length) return [intro, caja("info", "Este semestre ningún alumno ha contestado su corrección con una duda.")];
-
-  const { filtro, alumno } = estado.dudas;
-  const elegir = (cambio) => {
-    estado.dudas = { ...estado.dudas, ...cambio };
-    history.replaceState(null, "", hashDudas());
-    dibujarPestana();
-  };
-  const base = alumno ? dudasDe(vistaDudas.lista, alumno) : vistaDudas.lista;
-  const cuantas = (e) => base.filter((d) => d.Estado === e).length;
-  const opciones = [["todas", `Todas (${base.length})`], [RESPONDIDA, `Respondidas por la IA (${cuantas(RESPONDIDA)})`],
-    [ESPERA, `Esperan a una persona (${cuantas(ESPERA)})`]];
-  const lista = filtro === "todas" ? base : base.filter((d) => d.Estado === filtro);
-  const nombre = alumno && (base[0]?.Nombre || alumno);
-  return [
-    intro,
-    alumno ? el("p", {}, `Solo las de ${nombre}. `,
-      el("button", { class: "enlace", type: "button", onclick: () => elegir({ alumno: null }) }, "Ver las de todos")) : null,
-    el("div", { class: "chips filtro-dudas", role: "group", "aria-label": "Estado de las dudas" },
-      opciones.map(([valor, texto]) => el("button", {
-        class: "chip", type: "button", "aria-pressed": String(filtro === valor), onclick: () => elegir({ filtro: valor }),
-      }, texto))),
-    lista.length ? lista.map((d) => tarjetaDuda(d))
-      : el("p", { class: "tenue" }, base.length ? "Ninguna con ese estado." : "No tiene dudas este semestre."),
-  ];
-}
-
 // Las notas cambiadas a mano, de todo el semestre (sin los filtros de arriba).
-// Salen de log_envios.csv: se baja una vez por semestre, al abrir la pestaña.
+// Salen de log_envios.csv: se baja una vez por semestre, al abrir la sección.
 let ajustes = { semestre: null, lista: null, error: null };
+// La sección abierta donde van: al llegar el log se llena la que esté a la vista.
+let cuerpoAjustes = null;
 
-function seccionAjustes() {
+function contenidoAjustes(cuerpo) {
+  cuerpoAjustes = cuerpo;
   const id = estado.semestre;
   if (ajustes.semestre !== id) {
     ajustes = { semestre: id, lista: null, error: null };
@@ -1543,7 +1439,11 @@ function seccionAjustes() {
     logDelSemestre(id)
       .then((texto) => { if (ajustes.semestre === id) ajustes.lista = listaDeAjustes(texto, nombres); })
       .catch((e) => { if (ajustes.semestre === id) ajustes.error = e.message; })
-      .finally(() => { if (ajustes.semestre === id && estado.pestana === "Ajustes") dibujarPestana(); });
+      .finally(() => {
+        if (ajustes.semestre === id && cuerpoAjustes?.isConnected) {
+          cuerpoAjustes.replaceChildren(...contenidoAjustes(cuerpoAjustes).flat(Infinity).filter(Boolean));
+        }
+      });
   }
   const intro = el("p", { class: "nota-pie" }, "Notas ajustadas manualmente. Todo el semestre, sin filtros.");
   if (ajustes.error) return [intro, caja("aviso", `No se pudo leer el registro del semestre: ${ajustes.error}`)];
@@ -1584,10 +1484,7 @@ function seccionDescargar() {
   ];
 }
 
-const SECCIONES = {
-  Curso: seccionCurso, Originalidad: seccionOriginalidad, Grupos: seccionGrupos, Correlaciones: seccionCorrelaciones,
-  Alumnos: seccionAlumnos, Pendientes: seccionPendientes, Dudas: seccionDudas, Ajustes: seccionAjustes,
-};
+const SECCIONES = { Alumnos: seccionAlumnos, Grupos: seccionGrupos, Curso: seccionCurso };
 
 // ---------------------------------------------------------------- pantalla
 
@@ -1741,10 +1638,6 @@ function dibujar() {
   const enviadosCerradas = r.Enviados - (filaEnCurso ? filaEnCurso.Enviados : 0);
   const tasaCerradas = filaEnCurso && enviadosCerradas
     ? ((r.Respondieron - filaEnCurso.Respondieron) / enviadosCerradas) * 100 : null;
-  // Lo pendiente es lo que el equipo puede resolver: respuestas que esperan nota.
-  // Quienes no respondieron se acumulan en el semestre; van en su indicador,
-  // no como alerta permanente.
-  const nPendientes = r.PendientesEvaluar;
 
   const nGrupos = estado.selGrupos.size || estado.grupos.length;
   const meta = el("p", { class: "meta-vista" }, [
@@ -1784,16 +1677,9 @@ function dibujar() {
       `${r.EnviosSinRegistro} casilla(s) sin registro de envío, enviadas desde otro equipo.`) : null,
   ];
 
-  // Un grupo sin pestañas visibles (sus módulos desactivados) no se muestra.
-  const grupos = GRUPOS_PESTANAS.map((g) => ({
-    rotulo: g.rotulo,
-    pestanas: g.pestanas.filter((p) => seVe(p.id)).map((p) => ({
-      id: p.id,
-      titulo: p.id === "Pendientes" && nPendientes ? `Pendientes (${entero(nPendientes)})` : (p.etiqueta || p.id),
-    })),
-  })).filter((g) => g.pestanas.length);
   const pestanas = barraPestanas({
-    grupos, actual: estado.pestana, etiqueta: "Secciones de resultados",
+    etiqueta: "Nivel de los resultados", actual: estado.pestana,
+    grupos: [{ rotulo: "Nivel", pestanas: PESTANAS.filter((p) => seVe(p.id)).map((p) => ({ id: p.id, titulo: p.id })) }],
     alElegir: (id) => {
       estado.pestana = id;
       history.replaceState(null, "", hashPestana());
@@ -1816,29 +1702,65 @@ MEDIA_ANGOSTA.addEventListener("change", redibujar);
 // Cambiar solo el # (un marcador, el buscador de Inicio con la página abierta)
 // también cambia de pestaña o de alumno. Las pestañas usan replaceState, que
 // no dispara hashchange.
+// Las pestañas de antes que pasaron a ser secciones plegables: [pestaña, sección].
+const SECCIONES_DE_ANTES = {
+  Originalidad: ["Curso", "originalidad"], Correlaciones: ["Curso", "correlaciones"], Ajustes: ["Alumnos", "ajustes"],
+};
+
+/**
+ * Pendientes y Dudas pasaron a Tests (o a Tareas, en un curso sin Tests): sus
+ * direcciones de antes, que pueden estar en marcadores o correos, llevan ahí.
+ */
+async function irAOtraPagina(pedida, resto) {
+  if (pedida === "Pendientes") {
+    location.replace("/tests#evaluar");
+    return;
+  }
+  const mods = activos || await modulosActivos().catch(() => null);
+  const pagina = !mods || seMuestra(mods, "tests") ? "tests" : "tareas";
+  location.replace(`/${pagina}#tutoria${resto ? `/${encodeURIComponent(resto)}` : ""}`);
+}
+
 window.addEventListener("hashchange", () => {
   const [pedida, correo] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (pedida === "Pendientes" || pedida === "Dudas") {
+    irAOtraPagina(pedida, correo);
+    return;
+  }
   if (pedida === "Descargar" && py && estado.filas.length) {
     // La dirección vuelve a la pestaña que se ve: así otro #Descargar lo abre de nuevo.
     history.replaceState(null, "", hashPestana());
     abrirDescargas();
     return;
   }
-  if (!py || !estado.semestre || !PESTANAS.some((p) => p.id === pedida)) return;
-  if (pedida === "Alumnos" && correo) { irAFicha(correo.toLowerCase()); return; }
-  if (pedida === "Dudas") leerHashDudas(correo);
-  else if (pedida === estado.pestana) return;
+  const antes = SECCIONES_DE_ANTES[pedida];
+  const destino = antes ? antes[0] : pedida;
+  if (!py || !estado.semestre || !PESTANAS.some((p) => p.id === destino)) return;
+  if (destino === "Alumnos" && correo) { irAFicha(correo.toLowerCase()); return; }
+  if (antes) estado.abiertas.add(antes[1]);
+  else if (destino === estado.pestana) return;
   cerrarDetalle();
-  estado.pestana = pedida;
+  estado.pestana = destino;
   dibujar();
+  if (antes) {
+    history.replaceState(null, "", hashPestana());
+    mostrarSeccion(antes[1]);
+  }
 });
 
 async function iniciar() {
   // La pestaña va en la dirección (#Grupos), para poder mandar un enlace directo.
   // #Alumnos/<correo> abre directo la ficha de ese alumno (el buscador de Inicio).
   const [pedida, correo] = decodeURIComponent(location.hash.slice(1)).split("/");
-  if (PESTANAS.some((p) => p.id === pedida)) estado.pestana = pedida;
-  if (pedida === "Dudas") leerHashDudas(correo);
+  if (pedida === "Pendientes" || pedida === "Dudas") {
+    await irAOtraPagina(pedida, correo);
+    return;
+  }
+  // #Originalidad, #Correlaciones y #Ajustes: la pestaña con esa sección abierta.
+  const antes = SECCIONES_DE_ANTES[pedida];
+  if (antes) estado.abiertas.add(antes[1]);
+  const destino = antes ? antes[0] : pedida;
+  if (PESTANAS.some((p) => p.id === destino)) estado.pestana = destino;
   const alumnoPedido = pedida === "Alumnos" && correo ? correo.toLowerCase() : null;
   try {
     app.replaceChildren(el("p", { class: "cargando" }, "Cargando…"));
@@ -1859,6 +1781,10 @@ async function iniciar() {
     if (pedida === "Descargar" && estado.filas.length) {
       history.replaceState(null, "", hashPestana());
       abrirDescargas();
+    }
+    if (antes) {
+      history.replaceState(null, "", hashPestana());
+      mostrarSeccion(antes[1]);
     }
   } catch (e) {
     app.replaceChildren(caja("aviso", `No se pudieron cargar los resultados: ${e.message}`));

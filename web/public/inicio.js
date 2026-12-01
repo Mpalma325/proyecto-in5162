@@ -105,10 +105,11 @@ function atencion(c, trabajos, consumo, precios, activos, deAlumnos = [], sinRub
   for (const [n, faltas] of sinRubricas) items.push(el("li", {}, avisoSinRubricas(c.nombre(n), faltas), " ",
     el("a", { href: `/datos#datos/rubricas/${n}` }, "Aprobarlas")));
   const bloqueadas = new Set(sinRubricas.map(([n]) => String(n)));
-  const sinNota = c ? c.sinNota() : 0;
-  if (sinNota) {
-    items.push(el("li", {}, `${sinNota} ${sinNota === 1 ? "respuesta" : "respuestas"} sin nota. `,
-      el("a", { href: "/resultados#Pendientes" }, "Ver")));
+  // Las respuestas sin nota, por instancia: Tests › Evaluar de esa instancia dice de quiénes son.
+  for (const n of c ? c.enviadas().filter((k) => c.estadoDe(k).sinNota) : []) {
+    const k = c.estadoDe(n).sinNota;
+    items.push(el("li", {}, `${k} ${k === 1 ? "respuesta" : "respuestas"} sin nota en ${c.mencion(n)}. `,
+      el("a", { href: `/tests#evaluar/${n}` }, "Ver")));
   }
   // Las correcciones que esperan al docente: no salen solas, aunque después
   // la instancia haya pasado a automático. Las descartadas ya están cerradas.
@@ -140,17 +141,17 @@ function atencion(c, trabajos, consumo, precios, activos, deAlumnos = [], sinRub
  * `linea` y, en la sección de atención, las de la última semana que esperan a
  * una persona. Sin dudas no aparece nada; si el log no llega, tampoco.
  */
-async function avisoDudas(semestre, seccion, linea) {
+async function avisoDudas(semestre, seccion, linea, pagina = "tests") {
   const r = await fetch(`/api/archivo/${encodeURIComponent(semestre)}/log_envios.csv`, { cache: "no-store" });
   if (!r.ok) return;
   const { respondidasDesdeAyer, esperan } = resumenDudas(listaDeDudas(await r.text()));
   if (respondidasDesdeAyer) {
-    linea.replaceChildren(textoDesdeAyer(respondidasDesdeAyer), " ", el("a", { href: "/resultados#Dudas" }, "Verlas"));
+    linea.replaceChildren(textoDesdeAyer(respondidasDesdeAyer), " ", el("a", { href: `/${pagina}#tutoria` }, "Verlas"));
     linea.hidden = false;
   }
   if (esperan && seccion) {
     seccion.querySelector("ul").append(el("li", {}, textoEsperan(esperan), " ",
-      el("a", { href: "/resultados#Dudas/espera" }, "Ver")));
+      el("a", { href: `/${pagina}#tutoria/espera` }, "Ver")));
     seccion.hidden = false;
   }
 }
@@ -340,7 +341,8 @@ async function iniciar() {
       detalleTrabajo,
     ].filter(Boolean));
     historial.dibujar(semestre);
-    avisoDudas(semestre, seccionAtencion, lineaDudas).catch(() => {});
+    // La lista de dudas está en Responder dudas: en Tests o, sin Tests, en Tareas.
+    avisoDudas(semestre, seccionAtencion, lineaDudas, conTests ? "tests" : "tareas").catch(() => {});
   } catch (e) {
     app.replaceChildren(caja("aviso", `No se pudo cargar la página: ${e.message}`));
   }
