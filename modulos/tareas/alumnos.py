@@ -116,7 +116,7 @@ def _enumerar(xs: list[str]) -> str:
 
 
 def aviso_repetidos(repetidos: list[str]) -> str:
-    """Lo que sigue a «Ojo:». Lo mismo que textoRepetidos (web/public/avisos.js)."""
+    """Lo que sigue a «Atención:». Lo mismo que textoRepetidos (web/public/avisos.js)."""
     if len(repetidos) == 1:
         return f"{repetidos[0]} está repetido en la lista de alumnos: cuenta una vez, con la última fila."
     return (f"{_enumerar(repetidos)} están repetidos en la lista de alumnos: "

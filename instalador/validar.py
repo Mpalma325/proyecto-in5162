@@ -31,9 +31,9 @@ PARECE_CLAVE = re.compile(r"^[A-Za-z0-9_-]{30,}$")
 
 CF_API = "https://api.cloudflare.com/client/v4"
 OPENAI_API = "https://api.openai.com/v1"
-# El modelo que usa config.py si nadie lo cambia en Configuración › La IA › Parámetros.
+# El modelo que usa config.py si nadie lo cambia en Configuración › IA › Parámetros.
 MODELO_POR_DEFECTO = "gpt-5.4-mini"
-PARAMETROS = "Configuración › La IA › Parámetros"
+PARAMETROS = "Configuración › IA › Parámetros"
 
 
 # ---------------------------------------------------------------- formato

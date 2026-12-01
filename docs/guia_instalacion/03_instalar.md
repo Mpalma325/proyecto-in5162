@@ -60,7 +60,7 @@ Ninguna pregunta pide texto libre. Las de alternativas se marcan con un clic, y 
 1. Qué quiere hacer. Se pueden marcar varias: Tests por correo, Tareas grupales, Seguir el avance, Analizar las respuestas y Experimento con grupos. Hay que marcar Tests o Tareas, porque lo demás trabaja sobre sus respuestas, y los tres últimos necesitan Tests. Lo que no marque no aparece en el sitio: si elige solo Tests, el menú no muestra Tareas.
 2. Con Tests, si llevan nota. «Sin nota» sirve para estudiar cómo responde un grupo: cada estudiante recibe solo comentarios, sin números, y usted ve el logro en porcentaje en Resultados. El correo de la pregunta no promete una nota, la encuesta del final del correo de corrección no pide un número del 1 al 7, y el sitio muestra también Seguir el avance y Analizar las respuestas. Sin nota no se pregunta cómo se califica, la escala ni qué números ve el correo.
 3. Con Tests, cómo se corrigen las respuestas: con pauta (la IA pone de 0 a 3 puntos a cada pregunta) o con rúbrica (la IA califica cada criterio en cinco niveles con la rúbrica de la pregunta, y una instancia con alguna rúbrica sin aprobar no se corrige). Es una u otra, nunca las dos, y se cambia después en Configuración › Tests › Corrección. Según lo que elija, el sitio trae «Afinar la pauta» o «Rúbricas por criterio»; ninguna de las dos tiene casilla.
-4. Con rúbrica, quién la escribe: la IA la genera y usted la revisa, o la escribe usted en Configuración › Tests › Rúbricas, con «Escribir a mano». Esta respuesta solo cambia lo que dice «Lo que sigue» al final.
+4. Con rúbrica, quién la escribe: la IA la genera y usted la revisa, o la escribe usted en Configuración › Tests › Rúbricas, con «Escribir manualmente». Esta respuesta solo cambia lo que dice «Lo que sigue» al final.
 5. Con rúbrica, cuántas veces pasa la IA por cada respuesta. «Una vez» es la corrección de siempre. «Revisada» agrega una revisión del sistema: comprueba que las citas de cada racional estén tal cual en la respuesta y que el nivel que nombra sea el que asigna; si algo falla, la IA corrige de nuevo con el problema a la vista y, si sigue, la corrección espera su revisión con un aviso, aunque la semana esté en automático. «Revisada, y además un comentario enfocado» suma una pasada que escribe para cada alumno un comentario corto con una fortaleza y una mejora, elegidas entre sus propios criterios más altos y más bajos, con citas de su respuesta que el sistema comprueba; va al final del correo. Cada pasada extra es una llamada más a la IA, y se cambia en Configuración › Tests › Corrección.
 6. Con Tests, quién decide cuándo le llega la corrección al alumno: usted aprueba cada una, las aprueba solo las primeras semanas, o salen solas.
 7. Si llevan nota, cómo se califica: con nota, con porcentaje (de 0 a 100) o con puntaje (de 0 al máximo que elija). El correo de corrección lo rotula «NOTA FINAL», «LOGRO» o «PUNTAJE».
@@ -77,7 +77,7 @@ Con las respuestas, el curso parte configurado. Qué partes del sitio se muestra
 
 Escriba el correo del curso y pegue la contraseña de aplicación. Para crearla, abra el enlace que muestra la página (`myaccount.google.com/apppasswords`) y siga la página 2, sección 2.1. Los espacios de la contraseña no importan. «Mostrar» deja ver lo que pegó, para revisar que llegó entera.
 
-«Comprobar» inicia sesión en los dos servidores de Gmail que usa el sistema, el de envío (SMTP) y el de lectura del buzón (IMAP), y sale sin mandar ni leer ningún correo. Si funciona, responde en verde que el correo inició sesión en los dos. Si Gmail rechaza los datos, dice en cuál de los dos falló; la página 6, «El correo», explica cada mensaje.
+«Comprobar» inicia sesión en los dos servidores de Gmail que usa el sistema, el de envío (SMTP) y el de lectura del buzón (IMAP), y sale sin enviar ni leer ningún correo. Si funciona, responde en verde que el correo inició sesión en los dos. Si Gmail rechaza los datos, dice en cuál de los dos falló; la página 6, «El correo», explica cada mensaje.
 
 Comprobar es opcional: la instalación vuelve a probar el correo al empezar y, si falla, le pide los datos de nuevo en el avance.
 
@@ -118,7 +118,7 @@ La región no se pregunta: queda `us-central1`, que entra en la capa gratuita.
 <!-- enlace: equipo -->
 ## 3.9 Quién puede entrar al sitio
 
-Escriba los correos del equipo docente separados por coma, incluido el suyo: `profesor@ejemplo.cl, ayudante@ejemplo.cl`. Entran con un código que les llega al correo, así que no necesitan crear cuentas. Todos tienen el mismo acceso, que incluye mandar correos a los alumnos. Para cambiar la lista más adelante, siga la página 5.
+Escriba los correos del equipo docente separados por coma, incluido el suyo: `profesor@ejemplo.cl, ayudante@ejemplo.cl`. Entran con un código que les llega al correo, así que no necesitan crear cuentas. Todos tienen el mismo acceso, que incluye enviar correos a los alumnos. Para cambiar la lista más adelante, siga la página 5.
 
 <!-- enlace: revisar -->
 ## 3.10 Revisar e instalar
@@ -159,7 +159,7 @@ La instalación corre en el servicio y sigue aunque se corte la conexión o cier
 
 Aun así, deje la pestaña abierta hasta el final. Google Cloud apaga el servicio cuando nadie lo consulta durante unos 15 minutos, y con él se pierde la instalación en curso. Lo creado hasta ese momento queda en sus cuentas: se termina instalando de nuevo con los mismos datos (página 6, «En el enlace»).
 
-**No verificado.** Cuánto mantiene Google Cloud el servicio encendido sin la página abierta.
+**No verificado.** Cuánto mantiene Google Cloud el servicio activo sin la página abierta.
 
 ### Detener y retomar
 
@@ -167,7 +167,7 @@ Aun así, deje la pestaña abierta hasta el final. Google Cloud apaga el servici
 
 Cuando la instalación se detiene, por usted o por un problema, la página muestra el último mensaje con `✗` y el botón «Retomar». Corrija lo que dice el mensaje y haga clic en «Retomar»: la instalación vuelve a empezar desde el principio, pero lo que ya existe no se vuelve a crear, así que en unos minutos llega a donde quedó. Si el problema era una clave o un dato, cámbielo antes en su paso de la lista y después vuelva al avance. Una clave que corrigió en una pregunta del avance se mantiene al retomar.
 
-«Borrar mis claves de este servicio» borra de inmediato las claves y la instalación detenida del servicio; lo creado en sus cuentas no se toca. Úselo si va a dejar la instalación a medias. Para seguir después, pegue de nuevo las tres claves en sus pasos y haga clic en «Instalar»: lo que ya existe no se vuelve a crear.
+«Borrar mis claves de este servicio» borra de inmediato las claves y la instalación detenida del servicio; lo creado en sus cuentas no se modifica. Úselo si va a dejar la instalación a medias. Para seguir después, pegue de nuevo las tres claves en sus pasos y haga clic en «Instalar»: lo que ya existe no se vuelve a crear.
 
 <!-- enlace: final -->
 ## 3.12 El final
@@ -191,7 +191,7 @@ Al terminar, el servicio borra las claves de su memoria. La página lo confirma 
 
 1. Abra la dirección del sitio.
 2. Aparece la página de inicio de sesión de Cloudflare Access, en la dirección del equipo (`abc123.cloudflareaccess.com`). Escriba su correo, que tiene que ser uno de la lista del equipo, y pida el código («Send me a code»).
-3. Cloudflare manda un código a ese correo. Si no llega en unos minutos, revise la carpeta de spam.
+3. Cloudflare envía un código a ese correo. Si no llega en unos minutos, revise la carpeta de spam.
 4. Escriba el código en la página. Se abre el sitio en la página Inicio, con el menú «Inicio», «Tests», «Tareas», «Resultados», «Configuración» y «Cerrar sesión».
 
 La sesión dura 24 horas; después Cloudflare vuelve a pedir el código. Con esto la instalación está completa. La página 4 sigue con el primer semestre.

@@ -110,7 +110,7 @@ export function panelTardias({ semestre, instancia, nombre, cierre, revisar: enR
         cargar();
       } });
     } catch (e) {
-      nodo.replaceChildren(titulo, caja("aviso", `No pude revisar el buzón: ${e.message}`));
+      nodo.replaceChildren(titulo, caja("aviso", `No se pudo revisar el buzón: ${e.message}`));
     }
   }
 
@@ -133,7 +133,7 @@ export function panelTardias({ semestre, instancia, nombre, cierre, revisar: enR
       decididas = leerDecisiones(d.texto, instancia);
       esperan = programadas(Array.isArray(t) ? t : [], instancia);
     } catch (e) {
-      nodo.replaceChildren(titulo, caja("aviso", `No pude leer las respuestas tardías: ${e.message}`));
+      nodo.replaceChildren(titulo, caja("aviso", `No se pudieron leer las respuestas tardías: ${e.message}`));
       return;
     }
     const hora = cierre || datos?.cierre;
@@ -151,7 +151,7 @@ export function panelTardias({ semestre, instancia, nombre, cierre, revisar: enR
       el("p", { class: "nota-pie" }, `Cierre: ${fecha(hora)}. La evaluación regular no las corrige. `
         + `Revisado el ${fecha(datos.revisado)} · `, boton("Volver a revisar", "enlace")),
       datos.leidas && datos.leidas !== "revisadas"
-        ? caja("aviso", `No pude revisar las respuestas leídas en Gmail (${datos.leidas}).`) : null];
+        ? caja("aviso", `No se pudieron revisar las respuestas leídas en Gmail (${datos.leidas}).`) : null];
     if (!lista.length) {
       partes.push(caja("info", "Ninguna respuesta tardía pendiente."), aviso);
       nodo.replaceChildren(...partes.filter(Boolean));
@@ -179,7 +179,7 @@ export function panelTardias({ semestre, instancia, nombre, cierre, revisar: enR
             aviso.replaceChildren(caja("exito", "Corrección cancelada: vuelven a quedar pendientes."));
             cargar();
           } catch (e) {
-            aviso.replaceChildren(caja("aviso", `No pude cancelarla: ${e.message}`));
+            aviso.replaceChildren(caja("aviso", `No se pudo cancelar: ${e.message}`));
             cancelar.disabled = false;
           }
         });
@@ -195,7 +195,7 @@ export function panelTardias({ semestre, instancia, nombre, cierre, revisar: enR
             aviso.replaceChildren(caja("exito", `La de ${f.nombre || f.alumno} vuelve a quedar pendiente.`));
             cargar();
           } catch (e) {
-            aviso.replaceChildren(caja("aviso", `No pude deshacerlo: ${e.message}`));
+            aviso.replaceChildren(caja("aviso", `No se pudo deshacer: ${e.message}`));
             deshacer.disabled = false;
           }
         });
@@ -230,15 +230,15 @@ export function panelTardias({ semestre, instancia, nombre, cierre, revisar: enR
 
     corregir.addEventListener("click", async () => {
       const fs = elegidas();
-      if (!fs.length || !await confirmar(`Vas a corregir las respuestas tardías de ${nombresDe(fs)}.\n\n${queSale} `
-        + "¿Confirmas?", "Corregir ahora", "real")) return;
+      if (!fs.length || !await confirmar(`Va a corregir las respuestas tardías de ${nombresDe(fs)}.\n\n${queSale} `
+        + "¿Confirma?", "Corregir ahora", "real")) return;
       corregir.disabled = true;
       try {
         const id = await pedir(fs);
         aviso.replaceChildren();
         await alPedir(id);
       } catch (e) {
-        aviso.replaceChildren(caja("aviso", `No pude pedir la corrección: ${e.message}`));
+        aviso.replaceChildren(caja("aviso", `No se pudo solicitar la corrección: ${e.message}`));
         corregir.disabled = false;
       }
     });
@@ -247,17 +247,17 @@ export function panelTardias({ semestre, instancia, nombre, cierre, revisar: enR
       const fs = elegidas();
       const d = new Date(aLas.value);
       if (!fs.length) return;
-      if (!aLas.value || Number.isNaN(d.getTime())) { aviso.replaceChildren(caja("aviso", "Elige la fecha y hora.")); return; }
-      if (d <= ahora()) { aviso.replaceChildren(caja("aviso", "Esa hora ya pasó: elige una futura.")); return; }
-      if (!await confirmar(`Vas a programar la corrección de las respuestas tardías de ${nombresDe(fs)} para `
-        + `${textoProgramado(d)}.\n\n${queSale} Hasta esa hora se puede cancelar aquí. ¿Confirmas?`, "Programar", "real")) return;
+      if (!aLas.value || Number.isNaN(d.getTime())) { aviso.replaceChildren(caja("aviso", "Elija la fecha y hora.")); return; }
+      if (d <= ahora()) { aviso.replaceChildren(caja("aviso", "Esa hora ya pasó: elija una futura.")); return; }
+      if (!await confirmar(`Va a programar la corrección de las respuestas tardías de ${nombresDe(fs)} para `
+        + `${textoProgramado(d)}.\n\n${queSale} Hasta esa hora se puede cancelar aquí. ¿Confirma?`, "Programar", "real")) return;
       programar.disabled = true;
       try {
         await pedir(fs, { a_las: d.toISOString() });
         aviso.replaceChildren(caja("exito", `Programada para ${textoProgramado(d)}.`));
         cargar();
       } catch (e) {
-        aviso.replaceChildren(caja("aviso", `No pude programarla: ${e.message}`));
+        aviso.replaceChildren(caja("aviso", `No se pudo programar: ${e.message}`));
         programar.disabled = false;
       }
     });
@@ -272,7 +272,7 @@ export function panelTardias({ semestre, instancia, nombre, cierre, revisar: enR
         aviso.replaceChildren(caja("exito", `${fs.length === 1 ? "Queda" : "Quedan"} sin corregir: ${nombresDe(fs)}.`));
         cargar();
       } catch (e) {
-        aviso.replaceChildren(caja("aviso", `No pude guardarlo: ${e.message}`));
+        aviso.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
         noCorregir.disabled = false;
       }
     });

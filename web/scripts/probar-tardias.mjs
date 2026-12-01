@@ -274,14 +274,14 @@ const fetchBueno = globalThis.fetch;
 globalThis.fetch = async (url, op = {}) => (op.method === "PUT"
   ? respuestaJson({ error: "El archivo cambió en la nube." }, 412) : fetchBueno(url, op));
 await clic(boton(panel, "No corregir"));
-check("si la nube rechaza el guardado, se avisa", texto(panel).includes("No pude guardarlo: El archivo cambió en la nube."),
+check("si la nube rechaza el guardado, se avisa", texto(panel).includes("No se pudo guardar: El archivo cambió en la nube."),
   texto(panel).slice(-200));
 globalThis.fetch = fetchBueno;
 
 poner(RUTA, j({ instancia: 7, cierre: cerrado, revisado: new Date().toISOString(),
   leidas: "no se pudieron revisar: TimeoutError: lento", tardias: [] }));
 panel = await abrir();
-check("si no se pudieron revisar las leídas, se avisa", texto(panel).includes("No pude revisar las respuestas leídas en Gmail"),
+check("si no se pudieron revisar las leídas, se avisa", texto(panel).includes("No se pudieron revisar las respuestas leídas en Gmail"),
   texto(panel));
 
 // ---------------------------------------------------------------- el cruce con Python

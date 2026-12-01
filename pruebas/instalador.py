@@ -314,7 +314,7 @@ red = Red([("POST", r"/v1/chat/completions$", 404,
             {"error": {"message": "The model `gpt-5.4-mini` does not exist", "code": "model_not_found"}})])
 ok, msg = validar.probar_openai("sk-x", Ejecutor(abrir=red))
 check("sin el modelo por defecto: sirve, con aviso de dónde cambiarlo y de que el saldo no se vio",
-      ok is True and "gpt-5.4-mini" in msg and "Configuración › La IA › Parámetros" in msg
+      ok is True and "gpt-5.4-mini" in msg and "Configuración › IA › Parámetros" in msg
       and "saldo" in msg, msg)
 
 # ---------------------------------------------------------------- 4. Cloudflare
@@ -795,7 +795,7 @@ with tempfile.TemporaryDirectory() as tmp:
           "cuenta de Cloudflare: Cuenta del curso" in texto)
     check("la región queda en us-central1 sin preguntarla", "Región: us-central1" in texto)
     check("la tutoría automática parte apagada",
-          re.search(r"POST .*/query", reg) and "tutoría automática apagada" in texto)
+          re.search(r"POST .*/query", reg) and "tutoría automática desactivada" in texto)
     check("el cuestionario va antes de las cuentas y queda en los parámetros",
           -1 < texto.find("=== Qué quiere hacer con la plataforma") < texto.find("=== El correo del curso")
           and "los alumnos se reparten al azar en los grupos del semestre" in texto
@@ -807,8 +807,8 @@ with tempfile.TemporaryDirectory() as tmp:
           and "Ponerles nombre a los 2 grupos" in " ".join(texto.split()))
     check("el sitio muestra solo lo marcado (Tests, Tareas y el experimento) y dice dónde se prende lo demás",
           "el sitio muestra: Tests por correo, Tareas grupales, Experimento con grupos, Afinar la pauta "
-          "(lo demás se prende en "
-          "Configuración › La IA › Parámetros)" in texto
+          "(lo demás se activa en "
+          "Configuración › IA › Parámetros)" in texto
           and "Parámetros › Módulos activos" in " ".join(texto.split()), texto[-2500:])
 
 # ---------------------------------------------------------------- 13. actualizar, estado, credenciales
@@ -1459,8 +1459,8 @@ check("sin nota no se pregunta cómo se califica ni qué números dice el correo
 js = "\n".join(f.read_text(encoding="utf-8") for f in (RAIZ / "web" / "public").glob("*.js"))
 nombres = ["Revisar", "Responder dudas", "Notas y correo", "Probar criterio", "Entregas", "Alumnos",
            "Preguntas", "Prompts", "Parámetros", "Pendientes", "Originalidad", "Correlaciones",
-           "Grupos", "Descargar datos", "Nuevo semestre", "el feedback sale solo", "Módulos activos", "Rúbricas",
-           "Escribir a mano", "Corrección"]
+           "Grupos", "Descargar datos", "Nuevo semestre", "el feedback se envía automáticamente", "Módulos activos", "Rúbricas",
+           "Escribir manualmente", "Corrección"]
 perfiles_guia = [perfil_con(usos="tests,tareas,seguimiento,analisis,experimento", tutoria="diaria"),
                  perfil_con(usos="tests", con_nota="no", correccion="rubrica", autor_rubrica="docente"),
                  perfil_con(usos="tests", correccion="rubrica"), perfil_con(usos="tareas")]
@@ -1471,7 +1471,7 @@ textos += " " + " ".join(paso for pf in perfiles_guia for paso in pf.guia())
 usados = [n for n in nombres if n in textos]
 faltan = [n for n in usados if n not in js]
 check("las pestañas y botones que nombra el cuestionario existen en el sitio",
-      len(usados) >= 15 and {"Módulos activos", "Rúbricas", "Escribir a mano", "Corrección"} <= set(usados)
+      len(usados) >= 15 and {"Módulos activos", "Rúbricas", "Escribir manualmente", "Corrección"} <= set(usados)
       and not faltan,
       (usados, faltan))
 # Al profesor se le habla de usted, como en el manual y la guía. Solo formas
@@ -1511,8 +1511,8 @@ check("con rúbrica, «Lo que sigue» dice dónde se generan, que sin aprobar no
       "Configuración › Tests › Rúbricas y aprobarlas" in guia_rubricas and "no se corrige" in guia_rubricas
       and "Configuración › Tests › Corrección" in guia_rubricas and "Probar criterio" not in guia_rubricas
       and "Rúbricas" not in guia_pauta and "Probar criterio" in guia_pauta, guia_rubricas)
-check("si la escribe el docente, «Lo que sigue» lo manda a «Escribir a mano»",
-      "«Escribir a mano»" in " ".join(perfil_con(usos="tests", correccion="rubrica", autor_rubrica="docente").guia()))
+check("si la escribe el docente, «Lo que sigue» lo manda a «Escribir manualmente»",
+      "«Escribir manualmente»" in " ".join(perfil_con(usos="tests", correccion="rubrica", autor_rubrica="docente").guia()))
 check("los semestres nuevos corrigen como se eligió: correccion en configuracion.json",
       json.loads(con_rubricas.archivos()["configuracion.json"]).get("correccion") == "rubrica"
       and json.loads(perfil_con(usos="tests").archivos()["configuracion.json"]).get("correccion") == "pauta")
@@ -1630,7 +1630,7 @@ check("«Lo que sigue» con la tutoría a mano: Tareas › Responder dudas sin T
 tareas_js = (RAIZ / "web" / "public" / "tareas.js").read_text(encoding="utf-8")
 check("la pestaña Responder dudas de Tareas existe y se ve solo sin Tests",
       'titulo: "Responder dudas", flujo: "tests.tutoria"' in tareas_js
-      and '...(conTests ? [] : [{ rotulo: "Cuando quieras", pestanas: [{ id: "tutoria", titulo: "Responder dudas" }] }])'
+      and '...(conTests ? [] : [{ rotulo: "En cualquier momento", pestanas: [{ id: "tutoria", titulo: "Responder dudas" }] }])'
       in tareas_js)
 
 # Los parámetros del sitio.

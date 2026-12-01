@@ -70,7 +70,7 @@ probar("menú solo con Tareas: sin Tests", menu(soloTareas) === "Inicio,Tareas,R
 const SECCIONES = [
   ["Tests", [["alumnos", "Alumnos"], ["preguntas", "Preguntas"], ["correccion", "Corrección"], ["rubricas", "Rúbricas"], ["criterios", "Criterios"]]],
   ["Tareas", [["entregas", "Entregas"], ["feedback", "Feedback"], ["contexto", "Contexto"], ["tolerancias", "Tolerancias"]]],
-  ["La IA", [["prompts", "Prompts"], ["probar", "Probar criterio"], ["parametros", "Parámetros"]]],
+  ["IA", [["prompts", "Prompts"], ["probar", "Probar criterio"], ["parametros", "Parámetros"]]],
   ["Semestre", [["semestre", "Notas y correo"]]],
   ["Registro", [["historial", "Historial"]]],
 ];
@@ -78,12 +78,12 @@ const config = (activos) => m.seccionesConfiguracion(SECCIONES, activos)
   .map(([rotulo, ps]) => `${rotulo}:${ps.map(([id]) => id).join("+")}`).join(" ");
 probar("Configuración con todo queda igual que antes",
   config(todos) === "Tests:alumnos+preguntas+correccion+rubricas+criterios Tareas:entregas+feedback+contexto+tolerancias "
-  + "La IA:prompts+probar+parametros Semestre:semestre Registro:historial", config(todos));
+  + "IA:prompts+probar+parametros Semestre:semestre Registro:historial", config(todos));
 probar("Configuración solo con Tests: sin el grupo Tareas, Probar criterio ni Rúbricas",
-  config(soloTests) === "Tests:alumnos+preguntas+correccion La IA:prompts+parametros Semestre:semestre Registro:historial",
+  config(soloTests) === "Tests:alumnos+preguntas+correccion IA:prompts+parametros Semestre:semestre Registro:historial",
   config(soloTests));
 probar("Configuración solo con Tareas: Alumnos queda (la usan las tareas) bajo «Semestre», sin Notas y correo",
-  config(soloTareas) === "Semestre:alumnos Tareas:entregas+feedback+contexto+tolerancias La IA:prompts+parametros Registro:historial",
+  config(soloTareas) === "Semestre:alumnos Tareas:entregas+feedback+contexto+tolerancias IA:prompts+parametros Registro:historial",
   config(soloTareas));
 probar("Configuración con Tests y rúbricas: Rúbricas junto a Preguntas y Corrección",
   config(m.leerModulos("tests,rubricas")).startsWith("Tests:alumnos+preguntas+correccion+rubricas+criterios "),
@@ -95,13 +95,13 @@ const conPauta = (activos) => config(m.conCorreccion(activos, "pauta"));
 const conRubrica = (activos) => config(m.conCorreccion(activos, "rubrica"));
 probar("con pauta: Probar criterio y no Rúbricas, aunque estén marcados los dos",
   conPauta(todos) === "Tests:alumnos+preguntas+correccion Tareas:entregas+feedback+contexto+tolerancias "
-  + "La IA:prompts+probar+parametros Semestre:semestre Registro:historial", conPauta(todos));
+  + "IA:prompts+probar+parametros Semestre:semestre Registro:historial", conPauta(todos));
 probar("con rúbrica: Rúbricas y no Probar criterio, aunque estén marcados los dos",
   conRubrica(todos) === "Tests:alumnos+preguntas+correccion+rubricas+criterios Tareas:entregas+feedback+contexto+tolerancias "
-  + "La IA:prompts+parametros Semestre:semestre Registro:historial", conRubrica(todos));
+  + "IA:prompts+parametros Semestre:semestre Registro:historial", conRubrica(todos));
 probar("la corrección prende su herramienta aunque no esté marcada (solo Tests)",
   conRubrica(soloTests).startsWith("Tests:alumnos+preguntas+correccion+rubricas+criterios ")
-  && conPauta(soloTests).includes("La IA:prompts+probar+parametros"), `${conRubrica(soloTests)} | ${conPauta(soloTests)}`);
+  && conPauta(soloTests).includes("IA:prompts+probar+parametros"), `${conRubrica(soloTests)} | ${conPauta(soloTests)}`);
 probar("sin Tests, ni Corrección ni las herramientas de corregir",
   !/correccion|rubricas|probar/.test(conRubrica(soloTareas)) && !/correccion|rubricas|probar/.test(conPauta(soloTareas)),
   conRubrica(soloTareas));

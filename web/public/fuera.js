@@ -151,7 +151,7 @@ export function panelFuera({ semestre, instancia, nombre, argumentos, alRevisar 
         cargar();
       } });
     } catch (e) {
-      nodo.replaceChildren(titulo, caja("aviso", `No pude revisar el buzón: ${e.message}`));
+      nodo.replaceChildren(titulo, caja("aviso", `No se pudo revisar el buzón: ${e.message}`));
     }
   }
 
@@ -181,7 +181,7 @@ export function panelFuera({ semestre, instancia, nombre, argumentos, alRevisar 
           + "Lo ya evaluado no cambia."));
         cargar();
       } catch (e) {
-        avisoAlias.replaceChildren(caja("aviso", `No pude deshacerlo: ${e.message}`));
+        avisoAlias.replaceChildren(caja("aviso", `No se pudo deshacer: ${e.message}`));
         boton.disabled = false;
       }
     };
@@ -204,7 +204,7 @@ export function panelFuera({ semestre, instancia, nombre, argumentos, alRevisar 
       alumnos = roster(r.texto);
       delCurso = direccionesDelCurso(r.texto);
     } catch (e) {
-      nodo.replaceChildren(titulo, caja("aviso", `No pude leer las respuestas fuera de la evaluación: ${e.message}`));
+      nodo.replaceChildren(titulo, caja("aviso", `No se pudieron leer las respuestas fuera de la evaluación: ${e.message}`));
       return;
     }
     const nombres = new Map(alumnos.map(([n, c]) => [c, n]));
@@ -213,7 +213,7 @@ export function panelFuera({ semestre, instancia, nombre, argumentos, alRevisar 
     const botonRevisar = (texto, clase) => el("button", { class: clase, type: "button", onclick: revisar }, texto);
     if (!datos) {
       nodo.replaceChildren(...[titulo,
-        el("p", { class: "nota-pie" }, `Respuestas a ${nombre} que no calzaron con un alumno, y leídas en Gmail que `
+        el("p", { class: "nota-pie" }, `Respuestas a ${nombre} que no coincidieron con ningún alumno, y leídas en Gmail que `
           + "no responden al hilo de su pregunta."),
         el("div", { class: "acciones" }, botonRevisar("Revisar el buzón", "secundario")), alias, avisoAlias]
         .filter(Boolean));
@@ -223,9 +223,9 @@ export function panelFuera({ semestre, instancia, nombre, argumentos, alRevisar 
     const partes = [titulo,
       el("p", { class: "nota-pie" }, `Revisado el ${fecha(datos.revisado)} · `, botonRevisar("Volver a revisar", "enlace")),
       datos.leidas && datos.leidas !== "revisadas"
-        ? caja("aviso", `No pude revisar las respuestas leídas en Gmail (${datos.leidas}).`) : null];
+        ? caja("aviso", `No se pudieron revisar las respuestas leídas en Gmail (${datos.leidas}).`) : null];
     if (!lista.length) {
-      partes.push(caja("info", `Nada fuera: todas las respuestas a ${nombre} calzaron con un alumno.`), alias, avisoAlias);
+      partes.push(caja("info", `No hay respuestas fuera de la evaluación: todas las respuestas a ${nombre} coinciden con un alumno.`), alias, avisoAlias);
       nodo.replaceChildren(...partes.filter(Boolean));
       return;
     }
@@ -258,7 +258,7 @@ export function panelFuera({ semestre, instancia, nombre, argumentos, alRevisar 
           el("span", { class: "estado fallido" }, motivo(f))),
         control,
         mid && desconocida(f) ? el("p", { class: "nota-pie" },
-          `Si la asignas a un alumno, ${f.remitente} cuenta como suya en todo el semestre.`) : null,
+          `Si se asigna a un alumno, ${f.remitente} cuenta como suya en todo el semestre.`) : null,
         f.respuesta ? el("details", {}, el("summary", {}, "Ver respuesta"),
           el("div", { class: "contenido respuesta" }, respuestaLegible(f.respuesta))) : null);
     });
@@ -278,7 +278,7 @@ export function panelFuera({ semestre, instancia, nombre, argumentos, alRevisar 
       try {
         // Se vuelve a leer: si alguien asignó otra cosa mientras tanto, no se pisa.
         await escribirAsignados((t) => asignacionesNuevas(t, instancia, cambios, nuevosAlias),
-          `Asignó a mano ${cambios.length} respuesta(s) de ${nombre}`);
+          `Asignó manualmente ${cambios.length} respuesta(s) de ${nombre}`);
         for (const s of selectores) s.guardado = s.sel.value;
         const entran = selectores.filter((s) => s.sel.value && s.sel.value !== NINGUNO).length;
         const fueraDeLista = selectores.filter((s) => s.sel.value === NINGUNO).length;
@@ -294,7 +294,7 @@ export function panelFuera({ semestre, instancia, nombre, argumentos, alRevisar 
           if (releido) zonaAlias.replaceChildren(bloqueAlias(leerAlias(releido.texto), nombres) || "");
         }
       } catch (e) {
-        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
       } finally {
         guardar.disabled = false;
       }

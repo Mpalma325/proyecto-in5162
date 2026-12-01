@@ -51,13 +51,13 @@ function tarjetaSemana(c) {
 
 /** El modo de la instancia en curso, para Inicio. */
 export function textoModoInicio(modo) {
-  return modo === AUTO ? "El feedback sale solo, sin revisión." : "Revisas las correcciones antes de que salgan.";
+  return modo === AUTO ? "El feedback se envía automáticamente, sin revisión." : "Las correcciones se revisan antes de enviarse.";
 }
 
 // ---------------------------------------------------------------- requiere atención
 
 const enlaceAlumnos = (texto = "Alumnos") => el("a", { href: "/datos#datos/alumnos" }, texto);
-const ojo = (...texto) => el("li", { class: "ojo" }, el("strong", {}, "Ojo:"), " ", ...texto);
+const ojo = (...texto) => el("li", { class: "ojo" }, el("strong", {}, "Atención:"), " ", ...texto);
 
 /**
  * Los avisos sobre los correos de los alumnos, como ítems de la lista: los que
@@ -81,7 +81,7 @@ async function avisosAlumnos(semestre, activos) {
   for (const r of rebotes) {
     const detalle = [r.asunto && `«${r.asunto}»`, r.fecha && fechaCorta(new Date(r.fecha)), r.motivo].filter(Boolean);
     items.push(el("li", { title: detalle.join(" · ") || null },
-      `El correo de ${r.nombre} (${r.correo}) rebota: corrígelo en `, enlaceAlumnos(), "."));
+      `El correo de ${r.nombre} (${r.correo}) rebota: corríjalo en `, enlaceAlumnos(), "."));
   }
   const repetidos = correosRepetidos(alumnos);
   if (repetidos.length) items.push(ojo(textoRepetidos(repetidos), " ", enlaceAlumnos("Ver")));
@@ -121,7 +121,7 @@ function atencion(c, trabajos, consumo, precios, activos, deAlumnos = [], sinRub
     const sobre = f.argumentos?.instancia ? ` de ${sobreQue(f.argumentos)}`
       : f.argumentos?.semana ? ` de la semana ${f.argumentos.semana}` : f.argumentos?.tarea ? ` de ${f.argumentos.tarea}` : "";
     const veces = f.intentos > 1 ? `, ${f.intentos} intentos` : "";
-    items.push(el("li", {}, `Falló ${nombreTrabajo(f)}${sobre} (${fechaCorta(new Date(f.creado))}${veces}) y no se volvió a correr. `,
+    items.push(el("li", {}, `Falló ${nombreTrabajo(f)}${sobre} (${fechaCorta(new Date(f.creado))}${veces}) y no se volvió a ejecutar. `,
       el("a", { href: "#resultado", onclick: (e) => { e.preventDefault(); verTrabajo(f); } }, "Ver")));
   }
   const sinPrecio = sumarConsumo(consumo.flatMap((t) => leerConsumo(t.lineas.join("\n"))), precios).sinPrecio;
@@ -195,8 +195,8 @@ const NOMBRES = {
   "tests.rubrica": "la generación de rúbricas", "tests.probar_rubrica": "la prueba de rúbrica",
   "tareas.generar": "la generación de preguntas", "tareas.enviar": "el envío", "tareas.recolectar": "la recolección",
   "tareas.corregir": "la corrección", "tareas.segunda": "la segunda oportunidad", "datos.ajustar": "el ajuste de nota",
-  "datos.sabana": "el armado de la sábana", "datos.panel": "la actualización de los resultados",
-  "tareas.chequeo": "la revisión de entregas", "tests.chequeo": "el chequeo",
+  "datos.sabana": "la generación de la sábana", "datos.panel": "la actualización de los resultados",
+  "tareas.chequeo": "la revisión de entregas", "tests.chequeo": "la revisión del buzón",
 };
 const nombreTrabajo = (t) => NOMBRES[t.flujo] || `«${nombreFlujo(t)}»`;
 
@@ -250,7 +250,7 @@ const SIGUE_EN = {
 function siguePaso(t) {
   if (t.flujo === "tests.experimento" && t.estado === "terminado") {
     return el("p", {}, el("a", { href: "/datos#datos/probar" },
-      "Ver la comparación y el CSV en Configuración › La IA › Probar criterio"));
+      "Ver la comparación y el CSV en Configuración › IA › Probar criterio"));
   }
   const sigue = SIGUE_EN[t.flujo];
   if (!sigue || !t.prueba || t.estado !== "terminado") return null;
@@ -296,7 +296,7 @@ function buscadorAlumno(semestre) {
       location.href = `/resultados#Alumnos/${encodeURIComponent(a.correo)}`;
       return;
     }
-    campo.setCustomValidity("No encontré a ese alumno.");
+    campo.setCustomValidity("No se encontró a ese alumno.");
     campo.reportValidity();
   };
   campo.addEventListener("input", () => campo.setCustomValidity(""));
@@ -311,7 +311,7 @@ async function iniciar() {
     const activo = semestres.find((s) => s.activo);
     if (!activo) {
       app.replaceChildren(caja("aviso", el("span", {}, "No hay un semestre activo. ",
-        el("a", { href: "/datos" }, "Elígelo o créalo en Configuración"), ".")));
+        el("a", { href: "/datos" }, "Selecciónelo o créelo en Configuración"), ".")));
       return;
     }
     const semestre = activo.id;
@@ -332,7 +332,7 @@ async function iniciar() {
       el("div", { class: "cabeza-operacion cabeza-inicio" }, chipSemestre(semestre),
         conTests ? buscadorAlumno(semestre) : null),
       c ? tarjetaSemana(c)
-        : c === false ? caja("aviso", "No pude leer en qué va el curso (notas.csv).") : null,
+        : c === false ? caja("aviso", "No se pudo leer en qué va el curso (notas.csv).") : null,
       seccionAtencion,
       lineaDudas,
       gasto(consumo, precios),
@@ -342,7 +342,7 @@ async function iniciar() {
     historial.dibujar(semestre);
     avisoDudas(semestre, seccionAtencion, lineaDudas).catch(() => {});
   } catch (e) {
-    app.replaceChildren(caja("aviso", `No pude cargar la página: ${e.message}`));
+    app.replaceChildren(caja("aviso", `No se pudo cargar la página: ${e.message}`));
   }
 }
 

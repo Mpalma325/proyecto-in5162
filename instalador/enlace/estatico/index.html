@@ -32,7 +32,7 @@
     <section data-paso="inicio" hidden>
       <h1>Instalar la plataforma para su curso</h1>
       <p id="sesion-perdida" class="nota" hidden>El servicio ya no tiene su instalación anterior: se reinició o pasaron más de dos horas sin uso. Entre de nuevo con Google si se lo pide, pegue otra vez las tres claves y haga clic en «Instalar» con los mismos datos: lo que ya se había creado no se vuelve a crear.</p>
-      <p>Esta página instala, en cuentas del curso, una copia propia del sistema de tests semanales y tareas: un sitio desde el que el equipo docente opera el curso, un motor en Google Cloud que manda las preguntas y corrige las respuestas, y el correo del curso por donde salen y llegan los mensajes.</p>
+      <p>Esta página instala, en cuentas del curso, una copia propia del sistema de tests semanales y tareas: un sitio desde el que el equipo docente opera el curso, un motor en Google Cloud que envía las preguntas y corrige las respuestas, y el correo del curso por donde salen y llegan los mensajes.</p>
       <p>Antes de empezar necesita cuatro cuentas, todas con el correo del curso: Gmail con verificación en dos pasos, OpenAI con saldo, Cloudflare, y la consola de Google Cloud con una cuenta de facturación. La página 2 de la guía dice cómo crearlas; abra la ayuda de abajo.</p>
       <p>Después esta página le pide los datos del curso, unas preguntas sobre qué quiere hacer con la plataforma y tres claves, con el enlace a la página donde se crea cada una. Con eso la instalación sigue sola y muestra cada paso. Tarda entre 20 y 40 minutos.</p>
       <h2>Qué pasa con sus claves</h2>
@@ -136,13 +136,13 @@
       </div>
       <div class="acciones"><button type="button" class="secundario" data-comprobar="correo">Comprobar</button></div>
       <p class="resultado" data-resultado="correo" aria-live="polite"></p>
-      <p class="explica">Comprobar inicia sesión en los dos servidores de Gmail que usa el sistema (envío y lectura) y sale, sin mandar ni leer ningún correo. La instalación lo vuelve a comprobar.</p>
+      <p class="explica">Comprobar inicia sesión en los dos servidores de Gmail que usa el sistema (envío y lectura) y sale, sin enviar ni leer ningún correo. La instalación lo vuelve a comprobar.</p>
       <div class="acciones"><button type="button" data-ir="cuestionario" class="secundario">Atrás</button><button type="button" data-siguiente="correo">Siguiente</button></div>
     </section>
 
     <section data-paso="openai" hidden>
       <h1>OpenAI</h1>
-      <p>OpenAI corrige las respuestas. La cuenta necesita saldo; deje apagada la recarga automática.</p>
+      <p>OpenAI corrige las respuestas. La cuenta necesita saldo; deje desactivada la recarga automática.</p>
       <ol>
         <li>Abra <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a> y haga clic en «Create new secret key».</li>
         <li>En «Name» escriba <code id="nombre-openai">ABC123 curso</code>; deje «Permissions» en «All».</li>
@@ -194,7 +194,7 @@
 
     <section data-paso="equipo" hidden>
       <h1>Quién puede entrar al sitio</h1>
-      <p>Entran con un código que les llega al correo, sin crear cuentas. Todos tienen el mismo acceso, que incluye mandar correos a los alumnos.</p>
+      <p>Entran con un código que les llega al correo, sin crear cuentas. Todos tienen el mismo acceso, que incluye enviar correos a los alumnos.</p>
       <div class="campo">
         <label for="ACCESO_CORREOS">Correos del equipo docente, incluido el suyo, separados por coma</label>
         <textarea id="ACCESO_CORREOS" data-valor="ACCESO_CORREOS" rows="3" autocomplete="off" placeholder="profesor@ejemplo.cl, ayudante@ejemplo.cl"></textarea>
@@ -267,8 +267,8 @@
         </details>
         <details class="operacion" data-op="actualizar">
           <summary>Actualizar a la versión de este enlace</summary>
-          <p id="actualizar-version">Publica de nuevo el sitio y el motor con el código de este enlace. No toca los datos del curso ni los prompts que el equipo editó. Tarda entre 5 y 15 minutos.</p>
-          <p class="explica">Antes de actualizar, revise en el sitio que no haya un trabajo corriendo. Si la tutoría automática está prendida, no actualice en la media hora antes ni después de su hora.</p>
+          <p id="actualizar-version">Publica de nuevo el sitio y el motor con el código de este enlace. No modifica los datos del curso ni los prompts que el equipo editó. Tarda entre 5 y 15 minutos.</p>
+          <p class="explica">Antes de actualizar, revise en el sitio que no haya un trabajo corriendo. Si la tutoría automática está activada, no actualice en la media hora antes ni después de su hora.</p>
           <div class="acciones"><button type="button" data-correr="actualizar">Actualizar</button></div>
           <div class="op-ayuda"></div>
         </details>
@@ -295,7 +295,7 @@
             <div class="campo">
               <label for="MANT_CORREO">Correo del curso</label>
               <input id="MANT_CORREO" type="email" autocomplete="off">
-              <p class="explica">Cámbielo por otro solo entre semestres: las respuestas a lo que se mandó desde el correo anterior llegan al buzón anterior.</p>
+              <p class="explica">Cámbielo por otro solo entre semestres: las respuestas a lo que se envió desde el correo anterior llegan al buzón anterior.</p>
               <p class="error" id="error-MANT_CORREO"></p>
             </div>
             <div class="campo">

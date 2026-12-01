@@ -35,7 +35,7 @@ Cuando alguien aprieta "Evaluar", el Worker anota el trabajo y le avisa al motor
 
 ## Lo que se muestra: MODULOS
 
-El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa el curso, separadas por coma. Sin el parámetro, o vacío, se ve todo, como en IN5162. El instalador lo llena con los usos del cuestionario, y se cambia en Configuración › La IA › Parámetros › Módulos activos. Ocultar nunca borra datos ni archivos y no cambia lo que hacen los trabajos: solo deja de mostrar.
+El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa el curso, separadas por coma. Sin el parámetro, o vacío, se ve todo, como en IN5162. El instalador lo llena con los usos del cuestionario, y se cambia en Configuración › IA › Parámetros › Módulos activos. Ocultar nunca borra datos ni archivos y no cambia lo que hacen los trabajos: solo deja de mostrar.
 
 | Módulo | Si está apagado, no se ve |
 |---|---|
@@ -44,7 +44,7 @@ El parámetro `MODULOS` (tabla `parametros`) guarda las partes del sitio que usa
 | `seguimiento` | Resultados › Curso; el paso Resumen de Tests |
 | `analisis` | Resultados › Originalidad y Correlaciones; el gráfico de originalidad de Curso |
 | `experimento` | Resultados › Grupos, el filtro por grupo y la sección de grupos de Parámetros |
-| `criterio` | Configuración › La IA › Probar criterio |
+| `criterio` | Configuración › IA › Probar criterio |
 | `rubricas` | Configuración › Tests › Rúbricas y Criterios |
 
 `criterio` y `rubricas` no se prenden a mano: van con la corrección del semestre (`correccion` en `configuracion.json`). Con pauta se ve Probar criterio y no Rúbricas; con rúbrica, al revés, diga lo que diga `MODULOS` (`conCorreccion` en `public/modulos.js`). Módulos activos no tiene casilla para ellos y, al guardar, los deja en la lista como estaban.
@@ -210,7 +210,7 @@ Cinco claves opcionales; sin ellas todo funciona como antes de existir:
 | Clave | Por defecto | Rango | Dónde se cambia |
 |---|---|---|---|
 | `preguntas_por_test` | 3 | 1 a 9 | Semestre › Notas y correo |
-| `limite_respuestas_tutoria` | 4 | 1 a 20 | La IA › Parámetros, junto a la tutoría |
+| `limite_respuestas_tutoria` | 4 | 1 a 20 | IA › Parámetros, junto a la tutoría |
 | `tareas_atraso_tolerado` | 5 (minutos) | 0 a 60 | Tareas › Tolerancias |
 | `tareas_minimo_caracteres` | 8000 | 0 a 100000 | Tareas › Tolerancias |
 | `correo_partes` | todas, con su rótulo | `{parte: {mostrar, rotulo}}` | Semestre › Notas y correo |

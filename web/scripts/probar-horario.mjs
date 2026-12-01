@@ -45,7 +45,7 @@ check(`horas que no existen no pasan (${malas.join(", ")})`,
 check("hora vacía: «Falta la hora de cierre»",
   H.leerHorario({ envio: VIE_LUN.envio, cierre: { dia: "lunes", hora: "" } }).error === "Falta la hora de cierre.");
 check("un día que no es de la semana no pasa",
-  H.leerHorario({ envio: { dia: "viernesito", hora: "12:00" }, cierre: VIE_LUN.cierre }).error === "Elige el día de envío.");
+  H.leerHorario({ envio: { dia: "viernesito", hora: "12:00" }, cierre: VIE_LUN.cierre }).error === "Elija el día de envío.");
 check("sin cierre, o algo que no es un objeto, no pasa",
   H.leerHorario({ envio: VIE_LUN.envio }).error !== "" && H.leerHorario("viernes").error !== ""
   && H.leerHorario([]).error !== "");

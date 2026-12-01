@@ -11,11 +11,11 @@ En cada instancia del semestre, la plataforma repite el mismo ciclo con los estu
 
 Además, la plataforma puede responder las dudas que los estudiantes envíen sobre su corrección.
 
-Con la instancia confirmada, el envío y la evaluación corren solos a su hora. Todo lo demás se hace desde Tests, en la barra superior, que también sirve para adelantar un paso o repetirlo. Esta sección explica cada paso en el orden en que se realiza.
+Con la instancia confirmada, el envío y la evaluación se ejecutan automáticamente a su hora. Todo lo demás se hace desde Tests, en la barra superior, que también sirve para adelantar un paso o repetirlo. Esta sección explica cada paso en el orden en que se realiza.
 
 | Etapa | Cuándo se hace | Qué hace la plataforma | ¿Se puede deshacer? |
 |---|---|---|---|
-| Enviar preguntas | A la hora de envío de la instancia, o cuando usted lo pida | Arma el correo de cada estudiante con la plantilla y lo envía | No |
+| Enviar preguntas | A la hora de envío de la instancia, o cuando usted lo pida | Genera el correo de cada estudiante con la plantilla y lo envía | No |
 | Plazo de entrega | Hasta el cierre fijado | Los estudiantes responden el correo | No aplica |
 | Evaluar respuestas | Al cierre, o cuando usted lo pida | La IA corrige cada respuesta con la pauta y envía la evaluación, o la deja para revisión | No, una vez enviada |
 | Revisar | Después de evaluar, si la instancia se revisa | Muestra las correcciones que esperan aprobación | Sí, hasta enviarlas |
@@ -27,7 +27,7 @@ Enviar las preguntas y enviar la evaluación son acciones irreversibles. Antes d
 
 ## Simular primero
 
-Enviar y evaluar tienen la casilla «Solo simular», marcada al abrir. Con ella, la plataforma muestra lo que haría y no manda correos ni guarda notas. Simular un envío no cuesta; simular una evaluación tampoco llama a la IA. Al desmarcar la casilla, el botón cambia de nombre y pide confirmación antes de mandar correos reales. Lo enviado no se puede retirar.
+Enviar y evaluar tienen la casilla «Solo simular», marcada al abrir. Con ella, la plataforma muestra lo que haría y no envía correos ni guarda notas. Simular un envío no cuesta; simular una evaluación tampoco llama a la IA. Al desmarcar la casilla, el botón cambia de nombre y pide confirmación antes de enviar correos reales. Lo enviado no se puede retirar.
 
 ## Antes de comenzar cada instancia
 
@@ -47,18 +47,18 @@ Haga clic en Tests, en la barra superior. La pantalla tiene cinco zonas:
 
 | Zona | Qué muestra |
 |---|---|
-| Encabezado | Una frase con el estado de la instancia abierta y lo que viene. Por ejemplo: «Control 2: enviada a 36 el 06/11. La entrega cierra el lun 09/11, 10:15 (en 3 días); después toca evaluar las respuestas.» |
+| Encabezado | Una frase con el estado de la instancia abierta y lo que viene. Por ejemplo: «Control 2: enviada a 36 el 06/11. La entrega cierra el lun 09/11, 10:15 (en 3 días); después corresponde evaluar las respuestas.» |
 | Cada instancia | Una barra con los pasos del ciclo: 1 Enviar preguntas, 2 Evaluar respuestas, 3 Revisar y, si el curso lo usa, 4 Resumen |
-| Cuando quieras | El botón Responder dudas, que no depende del paso en que va la instancia |
+| En cualquier momento | El botón Responder dudas, que no depende del paso en que está la instancia |
 | Controles | El selector Instancia, la casilla Solo simular y el botón del paso abierto, por ejemplo Simular envío. Debajo, un aviso con el estado de la instancia elegida |
-| Últimos trabajos | Al pie, los envíos y evaluaciones de Tests, programados y ya corridos |
+| Últimos trabajos | Al pie, los envíos y evaluaciones de Tests, programados y ya ejecutados |
 
-La barra muestra en qué punto va el ciclo. Cada paso lleva debajo un detalle, y su color indica el estado:
+La barra muestra en qué punto está el ciclo. Cada paso lleva debajo un detalle, y su color indica el estado:
 
 | Aspecto | Significado |
 |---|---|
 | Fondo verde, con ✓ en lugar del número | Paso hecho. Por ejemplo, «Enviar preguntas · Control 2 · a 36 el 06/11» indica que las preguntas se enviaron a 36 estudiantes ese día |
-| Fondo azul claro, con el detalle en azul | El paso que toca. Por ejemplo, «Evaluar respuestas · Control 2 · desde lun 09/11, 10:15» indica a partir de cuándo se evalúa |
+| Fondo azul claro, con el detalle en azul | El paso que corresponde. Por ejemplo, «Evaluar respuestas · Control 2 · desde lun 09/11, 10:15» indica a partir de cuándo se evalúa |
 | Fondo gris, con el número | Paso pendiente u opcional. Por ejemplo, «Resumen · Opcional · Control 2» |
 | Fondo azul oscuro, con letras blancas | El paso abierto en pantalla |
 

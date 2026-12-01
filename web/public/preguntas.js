@@ -46,9 +46,9 @@ import { cierreDelHorario, envioDelHorario, textoHorario } from "./horario.js";
 export function textoAlCierre(modo, cuando) {
   if (modo === AUTO) return `se evalúa ${cuando}, al cierre, con el feedback por correo.`;
   if (modo === REVISAR) {
-    return `se corrige ${cuando}, al cierre, y queda esperando tu revisión en Tests › Revisar.`;
+    return `se corrige ${cuando}, al cierre, y queda esperando su revisión en Tests › Revisar.`;
   }
-  return `se corrige ${cuando}, al cierre; el feedback sale solo o espera tu revisión, según el interruptor `
+  return `se corrige ${cuando}, al cierre; el feedback se envía automáticamente o espera su revisión, según el interruptor `
     + "de la instancia.";
 }
 
@@ -275,7 +275,7 @@ function conColumna(datos, columna) {
 }
 
 /** El modo de revisión, dicho para el registro de cambios y los mensajes. */
-export const textoRevision = (modo) => (modo === AUTO ? "el feedback sale solo" : "se revisa antes de enviar");
+export const textoRevision = (modo) => (modo === AUTO ? "el feedback se envía automáticamente" : "se revisa antes de enviar");
 
 /**
  * Qué cambió en una semana, en una frase para el registro: "Semana 11: cambió
@@ -545,7 +545,7 @@ export function avisosDe(semana, corto = false) {
       : "Falta la fecha de entrega: el correo diría «La fecha de entrega es:» y nada más.");
   }
   const dia = diaQueNoCalza(semana.fecha);
-  if (dia) avisos.push(corto ? "el día no calza" : dia);
+  if (dia) avisos.push(corto ? "el día no coincide" : dia);
   semana.preguntas.forEach((p, i) => avisos.push(...avisosDePregunta(p, i, corto)));
   return corto ? [...new Set(avisos)] : avisos;
 }
@@ -846,8 +846,8 @@ export function textoCambioRevision(nombre, modo, esperando = 0) {
   if (modo !== AUTO) return null;
   const quedan = esperando === 1 ? "Queda 1 corrección esperando" : `Quedan ${esperando} correcciones esperando`;
   return `Desde la próxima corrección de ${nombre}, el alumno recibe el feedback por correo apenas queda listo.`
-    + (esperando > 0 ? `\n\n${quedan} en Tests › Revisar. ${esperando === 1 ? "Esa no sale sola" : "Esas no salen solas"}: `
-      + "envíalas desde ahí («Aprobar todas»)." : "")
+    + (esperando > 0 ? `\n\n${quedan} en Tests › Revisar. ${esperando === 1 ? "Esa no se envía automáticamente" : "Esas no se envían automáticamente"}: `
+      + "envíelas desde ahí («Aprobar todas»)." : "")
     + "\n\n¿Dejar de revisar antes de enviar?";
 }
 
@@ -913,12 +913,12 @@ export function interruptorDeInstancia({ semestre, numero, nombre, modo, esperan
     try {
       await guardarRevision(semestre, numero, nuevo, nombre);
     } catch (e) {
-      mensaje?.replaceChildren(caja("aviso", `No pude guardarlo: ${e.message}`));
+      mensaje?.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
       return false;
     }
     mensaje?.replaceChildren(caja("exito", nuevo === AUTO
-      ? `Guardado: desde la próxima corrección de ${nombre}, el feedback sale solo.`
-      : `Guardado: desde la próxima corrección de ${nombre}, las correcciones esperan tu revisión.`));
+      ? `Guardado: desde la próxima corrección de ${nombre}, el feedback se envía automáticamente.`
+      : `Guardado: desde la próxima corrección de ${nombre}, las correcciones esperan su revisión.`));
     await alGuardar?.(nuevo);
     return true;
   } });
@@ -951,10 +951,10 @@ export function problemasAlConfirmar(s, { ahora = Date.now(), enviarAhora = fals
   const cierre = Date.parse(s.cierre);
   if (Number.isNaN(envio)) p.push("Falta la fecha y hora de envío.");
   if (Number.isNaN(cierre)) p.push("Falta la fecha y hora de cierre.");
-  if (!enviarAhora && envio <= ahora) p.push("La hora de envío ya pasó: elige una futura, o «Confirmar y enviar ahora».");
+  if (!enviarAhora && envio <= ahora) p.push("La hora de envío ya pasó: elija una futura, o «Confirmar y enviar ahora».");
   if (cierre <= envio) p.push("El cierre tiene que ser después del envío.");
   if (cierre > ahora + PROGRAMAR_HASTA_DIAS * DIA_MS) {
-    p.push(`El cierre está a más de ${PROGRAMAR_HASTA_DIAS} días: confírmala más cerca de la fecha.`);
+    p.push(`El cierre está a más de ${PROGRAMAR_HASTA_DIAS} días: confírmela más cerca de la fecha.`);
   }
   return p;
 }
@@ -1064,7 +1064,7 @@ export function nombresRepetidos(datos) {
     const s = leerSemana(datos, n);
     const clave = `${s.tipo.split(/\s+/).join(" ").toLowerCase()}\u0000${s.numeroTipo}`;
     if (vistos.has(clave)) {
-      problemas.push(`${s.tipo} ${s.numeroTipo} aparece dos veces (ids ${vistos.get(clave)} y ${n}): cambia el número `
+      problemas.push(`${s.tipo} ${s.numeroTipo} aparece dos veces (ids ${vistos.get(clave)} y ${n}): cambie el número `
         + "de una de las dos.");
     } else {
       vistos.set(clave, n);
@@ -1362,16 +1362,16 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
 
   /** Les pone Envío y Cierre del horario a los borradores sin fecha y guarda el archivo. */
   async function llenarFechas() {
-    if (hayCambios()) { mensaje.replaceChildren(caja("aviso", "Guarda o descarta los cambios antes.")); return; }
+    if (hayCambios()) { mensaje.replaceChildren(caja("aviso", "Guarde o descarte los cambios antes.")); return; }
     const [nuevos, llenadas] = llenarConHorario(datos, horario);
     if (!llenadas.length) { mensaje.replaceChildren(caja("info", "No hay borradores sin fecha.")); return; }
     try {
       await guardarArchivo(nuevos, `Fechas del horario: ${enLista(llenadas)}`);
     } catch (e) {
-      mensaje.replaceChildren(caja("aviso", `No pude guardar las fechas: ${e.message}`));
+      mensaje.replaceChildren(caja("aviso", `No se pudieron guardar las fechas: ${e.message}`));
       return;
     }
-    tras(`Fechas del horario en ${enLista(llenadas)}. Revísalas antes de confirmar.`);
+    tras(`Fechas del horario en ${enLista(llenadas)}. Revíselas antes de confirmar.`);
   }
 
   // ------------------------------------------------ una variante: enunciado y pauta
@@ -1549,7 +1549,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
           // {ESCALA} sale de escala_notas.json; sin el archivo, 4,0 a 7,0.
           escalaSemestre = leerEscala(await leerTexto(semestre, ARCHIVO_ESCALA).catch(() => null)).escala;
         } catch (e) {
-          contenido.replaceChildren(caja("aviso", `No pude leer correo_pregunta.md: ${e.message}`));
+          contenido.replaceChildren(caja("aviso", `No se pudo leer correo_pregunta.md: ${e.message}`));
           return;
         }
       }
@@ -1625,7 +1625,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       if (alGuardar) await alGuardar(mensaje);
     } catch (e) {
       botonGuardar.disabled = false;
-      mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message} Tus cambios siguen en pantalla.`));
+      mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message} Sus cambios siguen en pantalla.`));
       return;
     }
     if (cambiaCierre) {
@@ -1634,8 +1634,8 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
         mensaje.replaceChildren(caja("exito", `${nombreDe(borrador)} guardada. Se evalúa `
           + `${textoProgramado(new Date(borrador.cierre))}, el nuevo cierre.`));
       } catch (e) {
-        mensaje.replaceChildren(caja("aviso", `Se guardó el cierre nuevo, pero no pude reprogramar la evaluación: `
-          + `${e.message} Revisa «Últimos trabajos» en Tests.`));
+        mensaje.replaceChildren(caja("aviso", `Se guardó el cierre nuevo, pero no se pudo reprogramar la evaluación: `
+          + `${e.message} Revise «Últimos trabajos» en Tests.`));
       }
     }
   });
@@ -1650,10 +1650,10 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     // El modo no se fija al confirmar: lo lee la evaluación al correr. Se dice
     // el que tiene ahora el interruptor de la instancia.
     const modo = modoDe(s);
-    if (!await confirmar(`Vas a confirmar ${nombreDe(s)}: la pregunta ${sale} a los alumnos que no la tienen, y `
+    if (!await confirmar(`Va a confirmar ${nombreDe(s)}: la pregunta ${sale} a los alumnos que no la tienen, y `
       + `${textoAlCierre(modo, textoProgramado(new Date(s.cierre)))} Son correos reales.`
-      + `${avisosAntes.length ? `\n\nOjo: ${avisosAntes.join(" ")}` : ""}`
-      + `\n\n${enviarAhora ? "" : "Hasta el envío puedes volverla a borrador. "}¿Confirmas?`,
+      + `${avisosAntes.length ? `\n\nAtención: ${avisosAntes.join(" ")}` : ""}`
+      + `\n\n${enviarAhora ? "" : "Hasta el envío puede volverla a borrador. "}¿Confirma?`,
     enviarAhora ? "Confirmar y enviar ahora" : "Confirmar", "real")) return;
     // «Ahora» es al aceptar el diálogo: el Worker no programa nada que haya pasado hace más de un minuto.
     if (enviarAhora) s.envio = isoAhora();
@@ -1666,24 +1666,24 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
     } catch (e) {
       // Si alcanzó a guardar, el archivo la tiene en borrador con lo editado; si
       // no, lo editado sigue solo en pantalla, como al fallar «Guardar».
-      if (guardo) tras(`No pude confirmar: ${e.message} Sigue en borrador.`, "aviso");
-      else mensaje.replaceChildren(caja("aviso", `No pude confirmar: ${e.message} Sigue en borrador y tus cambios siguen en pantalla.`));
+      if (guardo) tras(`No se pudo confirmar: ${e.message} Sigue en borrador.`, "aviso");
+      else mensaje.replaceChildren(caja("aviso", `No se pudo confirmar: ${e.message} Sigue en borrador y sus cambios siguen en pantalla.`));
     }
   }
 
   async function volverElegida() {
-    if (hayCambios()) { mensaje.replaceChildren(caja("aviso", "Guarda o descarta los cambios antes.")); return; }
+    if (hayCambios()) { mensaje.replaceChildren(caja("aviso", "Guarde o descarte los cambios antes.")); return; }
     if (!await confirmar(`¿Volver ${nombreDe(borrador)} a borrador? Se anulan el envío y la evaluación programados.`,
       "Volver a borrador", "peligro")) return;
     try {
       const r = await volverABorrador(borrador, { ...sitio, enviados: enviadosDe(actual) });
       tras(r.fallaron.length
-        ? `Volvió a borrador, pero no pude anular ${r.fallaron.length} trabajo(s) programado(s). No mandan nada `
+        ? `Volvió a borrador, pero no se pudieron anular ${r.fallaron.length} trabajo(s) programado(s). No envían nada `
           + "mientras esté en borrador; anúlalos en «Últimos trabajos» de Tests."
         : `${nombreDe(borrador)} volvió a borrador${r.cancelados ? ` y se anularon ${r.cancelados} trabajo(s) programado(s)` : ""}.`,
       r.fallaron.length ? "aviso" : "exito");
     } catch (e) {
-      mensaje.replaceChildren(caja("aviso", `No pude volverla a borrador: ${e.message}`));
+      mensaje.replaceChildren(caja("aviso", `No se pudo devolver a borrador: ${e.message}`));
     }
   }
 
@@ -1701,7 +1701,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       mensaje.replaceChildren(caja("exito", `${nombre} se eliminó.`));
       avisarCambio();
     } catch (e) {
-      mensaje.replaceChildren(caja("aviso", `No pude eliminarla: ${e.message}`));
+      mensaje.replaceChildren(caja("aviso", `No se pudo eliminar: ${e.message}`));
     }
   }
 
@@ -1740,8 +1740,8 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       el("label", { class: "campo" }, "Envío (hora de Santiago)", envio,
         enBorrador
           ? (horario ? el("span", { class: "nota-campo" }, `Horario del semestre: ${textoHorario(horario)}. `
-            + "Lo que cambies aquí vale solo para esta instancia.") : null)
-          : el("span", { class: "nota-campo" }, enviados ? "Ya salió." : "Para cambiarlo, vuelve a borrador.")),
+            + "Lo que se cambie aquí vale solo para esta instancia.") : null)
+          : el("span", { class: "nota-campo" }, enviados ? "Ya salió." : "Para cambiarlo, vuelva la instancia a borrador.")),
       el("label", { class: "campo" }, "Cierre (hora de Santiago)", cierre, notaCierre),
     ];
   }
@@ -1784,8 +1784,8 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
 
   function panelSemana() {
     if (!borrador) {
-      return el("div", { class: "panel-semana" }, caja("info", legado ? "No hay semanas todavía. Agrega la primera."
-        : "Todavía no hay instancias. Crea la primera con «+ Nueva instancia»."));
+      return el("div", { class: "panel-semana" }, caja("info", legado ? "No hay semanas todavía. Agregue la primera."
+        : "Todavía no hay instancias. Cree la primera con «+ Nueva instancia»."));
     }
     const congelado = !legado && enviadosDe(borrador.numero) > 0;
     const tema = el("input", { type: "text", value: borrador.tema, placeholder: "Ej. Extensions of Discrete Choice",
@@ -1851,7 +1851,7 @@ export function editorPreguntas({ semestre, semana: inicial, usaGrupos = true,
       gruposSemestre = conf ? conf.grupos : null;
       preguntasSemestre = conf ? conf.opciones.preguntas_por_test : null;
     } catch (e) {
-      raiz.replaceChildren(caja("aviso", `No pude leer preguntas.csv: ${e.message}`));
+      raiz.replaceChildren(caja("aviso", `No se pudo leer preguntas.csv: ${e.message}`));
       return;
     }
     envios = enviosDeNotas(notas);
@@ -1928,7 +1928,7 @@ export function resumenSemana(semestre, { usaGrupos = true } = {}) {
       try {
         await pedido;
       } catch (e) {
-        nodo.replaceChildren(caja("aviso", `No pude leer preguntas.csv: ${e.message}`));
+        nodo.replaceChildren(caja("aviso", `No se pudo leer preguntas.csv: ${e.message}`));
         return;
       }
     }

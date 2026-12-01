@@ -20,8 +20,8 @@ Para crear un nuevo semestre siga los siguientes pasos:
 
 El semestre nuevo queda activo y parte con los prompts y la configuración de la plantilla del curso.
 
-Para cambiar entre semestres, abra el selector Semestre activo y elija el semestre. El semestre activo es uno solo para todo el equipo y para lo programado, como la tutoría diaria: cambiarlo lo cambia para todos, y la plataforma lo advierte antes. Un envío o una evaluación programados corren sobre el semestre en que se programaron. Para mirar un semestre anterior sin activarlo, use el selector de semestre de Resultados.
+Para cambiar entre semestres, abra el selector Semestre activo y elija el semestre. El semestre activo es uno solo para todo el equipo y para lo programado, como la tutoría diaria: cambiarlo lo cambia para todos, y la plataforma lo advierte antes. Un envío o una evaluación programados se ejecutan sobre el semestre en que se programaron. Para mirar un semestre anterior sin activarlo, use el selector de semestre de Resultados.
 
 La plataforma muestra y modifica solo los datos del semestre activo. Antes de cargar archivos o cambiar ajustes, confirme que el semestre activo sea el correcto.
 
-Antes de crear un semestre nuevo conviene terminar de corregir el anterior. Los datos de los semestres pasados no se borran solos.
+Antes de crear un semestre nuevo conviene terminar de corregir el anterior. Los datos de los semestres pasados no se borran automáticamente.

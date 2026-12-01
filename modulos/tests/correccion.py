@@ -153,7 +153,7 @@ def quitar_numeros(html: str, muestra: str) -> str:
 # --------------------------------------------------------------- formato nuevo
 
 JSON_ILEGIBLE = ("La IA devolvió un JSON incompleto o sin la lista de preguntas: no hay nota. "
-                 "Vuelve a corregirla o corrígela a mano.")
+                 "Vuelva a corregirla o corríjala manualmente.")
 
 
 def _sin_cerco(texto) -> str:

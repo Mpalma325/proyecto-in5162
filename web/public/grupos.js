@@ -139,7 +139,7 @@ export function problemasCambioGrupos(antes, nombres, alumnos = [], preguntas = 
     const n = alumnos.filter((a) => comparable(a.Grupo) === comparable(g.nombre) && comparable(a.Grupo) !== g.clave).length;
     if (n) {
       problemas.push(`${cuantos(n, "alumno tiene", "alumnos tienen")} «${g.nombre}» escrito en la columna Grupo: `
-        + `cámbialo por ${g.clave} en Alumnos antes de cambiarle el nombre al grupo.`);
+        + `cámbielo por ${g.clave} en Alumnos antes de cambiarle el nombre al grupo.`);
     }
   });
   return problemas;

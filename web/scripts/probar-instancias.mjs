@@ -98,11 +98,11 @@ check("pasar a automático pregunta, y sin nada esperando no habla de Revisar",
   && !/Tests › Revisar/.test(aAuto), aAuto);
 const conEspera = P.textoCambioRevision("Control 2", "auto", 3);
 check("con correcciones esperando dice cuántas, y que no salen solas",
-  /Quedan 3 correcciones esperando en Tests › Revisar/.test(conEspera) && /no salen solas/.test(conEspera)
+  /Quedan 3 correcciones esperando en Tests › Revisar/.test(conEspera) && /no se envían automáticamente/.test(conEspera)
   && /Aprobar todas/.test(conEspera), conEspera);
 check("en singular", /Queda 1 corrección esperando/.test(P.textoCambioRevision("Test 1", "auto", 1)));
 const registro = P.cambiosSemana(im, { ...P.leerSemana(m2, im), revision: "revisar" }, P.leerSemana(m2, im));
-check("el registro dice el cambio de modo", registro === "Control 1: cambió la revisión (ahora el feedback sale solo)",
+check("el registro dice el cambio de modo", registro === "Control 1: cambió la revisión (ahora el feedback se envía automáticamente)",
   registro);
 const esperan = P.enviosDeNotas(["Correo,Flujo,Item,Enviado,Nota,Corregido,Descartada",
   "a@x.cl,test,6,2026-11-23,,2026-11-30,", "b@x.cl,test,6,2026-11-23,\"6,0\",2026-11-30,",
@@ -324,10 +324,10 @@ check("con instancias no está vacío, ni con todo enviado y evaluado",
   const leer = (partes) => partes.map((x) => (typeof x === "string" ? x : x.hijos.map((h) => h.texto).join(""))).join("");
   const enlace = (partes) => partes.find((x) => typeof x !== "string")?.attrs.href;
   check("vacío: «Todavía no hay instancias», con el enlace a Configuración › Tests › Preguntas",
-    leer(textoSinPaso(recien)) === "Todavía no hay instancias. Créalas en Configuración › Tests › Preguntas."
+    leer(textoSinPaso(recien)) === "Todavía no hay instancias. Créelas en Configuración › Tests › Preguntas."
     && enlace(textoSinPaso(recien)) === "/datos#datos/preguntas", leer(textoSinPaso(recien)));
   check("en el formato antiguo dice semanas",
-    leer(textoSinPaso(recienAntiguo)) === "Todavía no hay semanas. Créalas en Configuración › Tests › Preguntas.",
+    leer(textoSinPaso(recienAntiguo)) === "Todavía no hay semanas. Créelas en Configuración › Tests › Preguntas.",
     leer(textoSinPaso(recienAntiguo)));
   check("con todo hecho sigue diciendo que ya se enviaron y evaluaron",
     leer(textoSinPaso(terminado)) === "Todas las instancias de preguntas.csv ya se enviaron y evaluaron.",

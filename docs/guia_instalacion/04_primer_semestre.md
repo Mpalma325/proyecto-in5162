@@ -1,14 +1,14 @@
 # 4. Primer semestre
 
-Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3, sección 3.13). La página «Configuración» tiene arriba el semestre activo y, debajo, pestañas agrupadas: «Tests» (Alumnos, Preguntas, Corrección y, si el semestre corrige con rúbrica, Rúbricas), «Tareas» (Entregas, Feedback, Contexto), «La IA» (Prompts, Probar criterio si el semestre corrige con pauta, Parámetros), «Semestre» (Notas y correo) y «Registro» (Historial). El instalador y esta guía nombran cada pestaña con esa ruta, por ejemplo Configuración › La IA › Parámetros. Las pestañas de lo que no marcó en el cuestionario no aparecen: sin Tareas no está el grupo «Tareas», y sin Tests el grupo de Alumnos se llama «Semestre» y no están Preguntas ni Notas y correo.
+Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3, sección 3.13). La página «Configuración» tiene arriba el semestre activo y, debajo, pestañas agrupadas: «Tests» (Alumnos, Preguntas, Corrección y, si el semestre corrige con rúbrica, Rúbricas), «Tareas» (Entregas, Feedback, Contexto), «IA» (Prompts, Probar criterio si el semestre corrige con pauta, Parámetros), «Semestre» (Notas y correo) y «Registro» (Historial). El instalador y esta guía nombran cada pestaña con esa ruta, por ejemplo Configuración › IA › Parámetros. Las pestañas de lo que no marcó en el cuestionario no aparecen: sin Tareas no está el grupo «Tareas», y sin Tests el grupo de Alumnos se llama «Semestre» y no están Preguntas ni Notas y correo.
 
 ## 4.1 Revisar los parámetros
 
 Los parámetros valen para todos los semestres. Conviene fijarlos antes del primer envío, incluso del primer envío simulado.
 
-1. Abra «Configuración» y la pestaña «Parámetros» (grupo «La IA»).
-2. **Grupos.** El interruptor «Repartir a los alumnos en grupos» viene prendido si en el cuestionario marcó el experimento. Con él, cada alumno queda al azar en uno de los grupos del semestre y recibe la versión de la pregunta de su grupo. Debajo, en «Grupos de» y el nombre del semestre, se elige cuántos grupos son (de 1 a 50) y cómo se llaman. Si el curso va a mandar la misma pregunta a todos, apague el interruptor y haga clic en «Guardar» de esa sección. Decídalo ahora: el primer envío real asigna los grupos, y el grupo de un alumno no cambia después. La simulación solo dice a cuántos alumnos les asignaría grupo.
-3. **Tutoría automática.** El interruptor «Responder dudas todos los días» viene apagado, salvo que en el cuestionario haya elegido que la tutoría responda sola. Prendido, cada día a la hora del campo «Hora» (hora de Santiago; 18:00 si no la cambió) el sistema responde por correo las dudas de los alumnos sobre su corrección, de Tests y, si el curso usa Tareas, también sobre el feedback de cada tarea. Déjelo apagado hasta terminar la sección 4.8.
+1. Abra «Configuración» y la pestaña «Parámetros» (grupo «IA»).
+2. **Grupos.** El interruptor «Repartir a los alumnos en grupos» viene activado si en el cuestionario marcó el experimento. Con él, cada alumno queda al azar en uno de los grupos del semestre y recibe la versión de la pregunta de su grupo. Debajo, en «Grupos de» y el nombre del semestre, se elige cuántos grupos son (de 1 a 50) y cómo se llaman. Si el curso va a mandar la misma pregunta a todos, apague el interruptor y haga clic en «Guardar» de esa sección. Decídalo ahora: el primer envío real asigna los grupos, y el grupo de un alumno no cambia después. La simulación solo dice a cuántos alumnos les asignaría grupo.
+3. **Tutoría automática.** El interruptor «Responder dudas todos los días» viene desactivado, salvo que en el cuestionario haya elegido que la tutoría responda automáticamente. Activado, cada día a la hora del campo «Hora» (hora de Santiago; 18:00 si no la cambió) el sistema responde por correo las dudas de los alumnos sobre su corrección, de Tests y, si el curso usa Tareas, también sobre el feedback de cada tarea. Déjelo desactivado hasta terminar la sección 4.8.
 4. **Modelo.** Por defecto, `gpt-5.4-mini`. El campo sugiere una lista de modelos conocidos. Si el instalador avisó que la cuenta no tiene ese modelo, elija o escriba otro que su cuenta de OpenAI tenga disponible y haga clic en «Guardar».
 5. **Precios de la API.** Sin precios, la página Inicio muestra el consumo en tokens. Para verlo en dólares, escriba los precios del modelo en US$ por millón de tokens, como los publica OpenAI, y haga clic en «Guardar».
 
@@ -34,7 +34,7 @@ Bruno Díaz Rojas,bruno.diaz@ejemplo.cl
 Carla Muñoz Vega,carla.munoz@ejemplo.cl
 ```
 
-Hay dos columnas opcionales. `Grupo` no hace falta: con los grupos prendidos, el sistema la llena con el número de su grupo (`g1`, `g2`…) en el primer envío real. `CorreosAlternativos` sirve para alumnos que responden desde otra cuenta; lleva esas otras direcciones separadas por punto y coma.
+Hay dos columnas opcionales. `Grupo` no hace falta: con los grupos activados, el sistema la llena con el número de su grupo (`g1`, `g2`…) en el primer envío real. `CorreosAlternativos` sirve para alumnos que responden desde otra cuenta; lleva esas otras direcciones separadas por punto y coma.
 
 Ármelo en Excel o en Google Sheets:
 
@@ -62,7 +62,7 @@ Las preguntas se organizan por instancias: cada test, control o evaluación es u
    - «Tema»: va en el asunto y en el correo.
    - «Envío» y «Cierre», en hora de Santiago. El cierre es la fecha de entrega que lee el alumno y la hora en que el sistema evalúa.
    - Cada pregunta, con su «Pauta (solo la ve la IA)», que dice qué se espera de la respuesta. El editor avisa si falta una pauta. Son de una a tres por instancia; si el curso usa más, suba «Preguntas por test» en Configuración › Semestre › Notas y correo (hasta 9). Con grupos, «Distinta por grupo» permite escribir la versión de cada grupo; el que no tiene la suya recibe la del primero.
-   - «Revisar las correcciones antes de enviarlas». Encendido, cada corrección espera en Tests › Revisar hasta que alguien del equipo la mande. La primera instancia del semestre parte con la revisión encendida; déjela así en el primer ciclo.
+   - «Revisar las correcciones antes de enviarlas». Activado, cada corrección espera en Tests › Revisar hasta que alguien del equipo la envíe. La primera instancia del semestre parte con la revisión activada; déjela así en el primer ciclo.
 3. «Vista previa del correo» muestra el correo tal como le llegará al alumno.
 4. Deje la instancia en borrador hasta terminar la sección 4.6. En borrador se puede simular el envío, pero no sale ningún correo.
 
@@ -92,16 +92,16 @@ En esa misma pestaña, con rúbrica, hay dos pasadas extra de la IA. «Revisar c
 4. Haga clic en «Simular envío». El trabajo corre en el motor y su salida aparece en la página: las preguntas de cada grupo, un correo de ejemplo por grupo con el destinatario, y al final `Se enviaría a N alumno(s).`
 5. Compruebe que N sea la cantidad de alumnos del curso y que el correo de ejemplo se vea como quiere.
 
-La simulación no manda ningún correo ni cambia la lista de alumnos. Con los grupos prendidos, la salida incluye `Asignaría grupo a N alumno(s) nuevo(s); la simulación no lo guarda.`: el envío real de la sección 4.7 los asigna.
+La simulación no envía ningún correo ni cambia la lista de alumnos. Con los grupos activados, la salida incluye `Asignaría grupo a N alumno(s) nuevo(s); la simulación no lo guarda.`: el envío real de la sección 4.7 los asigna.
 
 Si la salida dice `Nada por enviar.`, el motor no encontró alumnos pendientes: revise en Configuración › Tests › Alumnos que la tabla tenga las columnas Nombre y Correo y una fila por alumno (sección 4.3).
 
 ## 4.7 El primer envío real
 
-Una instancia confirmada sale sola a su hora de envío, y su evaluación corre sola al cierre.
+Una instancia confirmada se envía automáticamente a su hora de envío, y su evaluación se ejecuta automáticamente al cierre.
 
 1. En Configuración › Tests › Preguntas, abra la instancia y haga clic en «Confirmar». El sitio revisa que tenga preguntas, un envío futuro y un cierre posterior, y deja programados el envío y la evaluación. «Confirmar y enviar ahora» la manda de inmediato.
-2. Si quiere mandarla antes de su hora, en Tests › «1 · Enviar preguntas» elija la instancia y desmarque «Solo simular». El botón cambia a «Enviar preguntas» y aparece el aviso «Cada alumno pendiente recibe la pregunta por correo. No se puede deshacer.» Haga clic y confirme. Nadie la recibe dos veces: el envío programado omite a quien ya la tiene.
+2. Si quiere enviarla antes de su hora, en Tests › «1 · Enviar preguntas» elija la instancia y desmarque «Solo simular». El botón cambia a «Enviar preguntas» y aparece el aviso «Cada alumno pendiente recibe la pregunta por correo. No se puede deshacer.» Haga clic y confirme. Nadie la recibe dos veces: el envío programado omite a quien ya la tiene.
 3. La salida muestra una línea con `✓` por cada alumno y termina con `N enviado(s), M fallido(s)`.
 
 Si vuelve a pedir el envío de la misma instancia, solo les llega a quienes todavía no la tienen (por ejemplo, alumnos agregados después).
@@ -117,10 +117,10 @@ La evaluación de una instancia confirmada corre sola al cierre. Para ejecutarla
 
 1. Abra «Tests» y la pestaña «2 · Evaluar respuestas», y elija la instancia.
 2. Con «Solo simular» marcado, haga clic en «Simular evaluación». La salida empieza con `Módulo N — X respuesta(s) encontrada(s)` y muestra qué haría con cada una, sin llamar al modelo, sin mandar correos y sin marcar nada como leído. Al terminar, el sitio permite elegir qué respuestas evaluar de verdad.
-3. Para evaluar de verdad, desmarque «Solo simular». El botón cambia a «Evaluar y mandar feedback». Haga clic y confirme. El modelo corrige cada respuesta, la nota queda guardada y cada alumno recibe su corrección por correo.
+3. Para evaluar de verdad, desmarque «Solo simular». El botón cambia a «Evaluar y enviar feedback». Haga clic y confirme. El modelo corrige cada respuesta, la nota queda guardada y cada alumno recibe su corrección por correo.
 
 Lo que llega después del cierre no entra en esta evaluación: aparece en «Respuestas tardías», en la misma pestaña, donde se elige corregirlo ahora, programarlo o no corregirlo. El manual lo explica en «Evaluar las respuestas».
 
-Si la instancia se revisa antes de enviar, las correcciones esperan en la pestaña «3 · Revisar»: ahí se leen, se ajustan si hace falta y se mandan. La pestaña «4 · Resumen semana» genera, con el modelo, un resumen para el equipo docente; no manda correos. La pestaña «Responder dudas» responde, cuando usted lo indica, las dudas de los alumnos sobre su corrección, con el mismo modo de simulación. Cuando quede conforme con el ciclo, puede prender la tutoría automática en Configuración › La IA › Parámetros (sección 4.1).
+Si la instancia se revisa antes de enviar, las correcciones esperan en la pestaña «3 · Revisar»: ahí se leen, se ajustan si es necesario y se envían. La pestaña «4 · Resumen semana» genera, con el modelo, un resumen para el equipo docente; no manda correos. La pestaña «Responder dudas» responde, cuando usted lo indica, las dudas de los alumnos sobre su corrección, con el mismo modo de simulación. Cuando quede conforme con el ciclo, puede prender la tutoría automática en Configuración › IA › Parámetros (sección 4.1).
 
 La página «Resultados» muestra las notas, la tasa de respuesta y la comparación entre grupos del semestre. Las tareas grupales se operan desde la página «Tareas». Si el curso no usa Tests, ahí está también la pestaña «Responder dudas», que responde, cuando usted lo indica, las dudas de los alumnos sobre el feedback de sus tareas.

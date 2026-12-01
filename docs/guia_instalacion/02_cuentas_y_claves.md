@@ -20,7 +20,7 @@ Gmail solo entrega contraseñas de aplicación a cuentas con verificación en do
 
 1. Entre a `myaccount.google.com` con la cuenta del curso.
 2. Abra la sección de seguridad y luego «Verificación en dos pasos».
-3. Actívela y siga los pasos: Google manda un código al teléfono y pide escribirlo.
+3. Actívela y siga los pasos: Google envía un código al teléfono y pide escribirlo.
 4. Al terminar, la página indica que la verificación en dos pasos está activada.
 <!-- enlace: correo -->
 ### Durante la instalación: la contraseña de aplicación
@@ -43,7 +43,7 @@ Google anula todas las contraseñas de aplicación cuando se cambia la contrase�
 1. Entre a `platform.openai.com` y cree una cuenta con el correo del curso («Sign up»; sirve «Continue with Google»). OpenAI puede pedir un teléfono.
 2. Abra «Settings» (el engranaje, arriba a la derecha) y luego «Billing».
 3. Haga clic en «Add payment details», ingrese la tarjeta y elija el monto inicial del saldo.
-4. Deje apagada la recarga automática («auto recharge»). Con el saldo prepagado y sin recarga, el gasto nunca pasa de lo que cargó. Cuando el saldo se acaba, las correcciones fallan hasta que cargue más.
+4. Deje desactivada la recarga automática («auto recharge»). Con el saldo prepagado y sin recarga, el gasto nunca pasa de lo que cargó. Cuando el saldo se acaba, las correcciones fallan hasta que cargue más.
 
 El instalador prueba la clave con una respuesta corta del modelo, así que la cuenta necesita saldo antes de la página 3: si está en cero, la prueba falla y el instalador espera a que lo cargue.
 <!-- enlace: openai -->

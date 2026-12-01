@@ -18,10 +18,10 @@ CSV de alumnos y CSV de preguntas
    ▼
 3. Asignación        qué preguntas recibe cada uno
    ▼
-4. Armado            plantilla con nombre y preguntas
+4. Generación        plantilla con nombre y preguntas
    ▼
 5. Prueba            usted simula y revisa
-   ▼  (usted envía, o sale sola a su hora)
+   ▼  (usted envía, o se envía automáticamente a su hora)
 6. Envío             desde la cuenta del curso
    ▼
 7. Registro          enviado o fallido, por estudiante
@@ -37,24 +37,24 @@ CSV de alumnos y CSV de preguntas
 
 Entrada: usted prepara y carga el CSV de alumnos y el CSV de preguntas.
 
-1. Validación: el usuario debe revisar que los archivos tengan las columnas obligatorias, el formato correcto y datos coherentes. Si identifica errores puede corregirlos directamente en la plataforma, que también revisa algunas cosas al guardar.
+1. Validación: el usuario debe revisar que los archivos tengan las columnas obligatorias, el formato correcto y datos coherentes. Si identifica errores puede corregirlos directamente en la plataforma, que también revisa algunos datos al guardar.
 2. Confirmación: usted confirma la instancia en Configuración › Tests › Preguntas. Una instancia en borrador se puede simular, pero no se envía. Al confirmarla quedan programados el envío y la evaluación.
 3. Asignación: todos los estudiantes reciben las preguntas de la instancia. Si el curso usa grupos, cada estudiante recibe las de su grupo, o las del primer grupo si el suyo no tiene versión propia.
-4. Armado: la plataforma arma el correo de cada estudiante con la plantilla del semestre, su nombre y las preguntas de la instancia. Este paso no usa IA.
+4. Generación: la plataforma genera el correo de cada estudiante con la plantilla del semestre, su nombre y las preguntas de la instancia. Este paso no usa IA.
 5. Previsualización: usted realiza una simulación de envío.
 6. Envío: los correos salen desde la cuenta del curso, a la hora de envío o cuando usted lo pida.
 7. Registro: la plataforma guarda el estado de cada envío.
-8. Evaluación: al cierre, la IA corrige cada respuesta con la pauta o con la rúbrica de su pregunta, según cómo corrija el semestre. Antes puede simular la evaluación, que muestra qué respuestas encontró sin llamar a la IA. Lo que llega después del cierre no entra en esta corrida: queda aparte, como respuesta tardía.
+8. Evaluación: al cierre, la IA corrige cada respuesta con la pauta o con la rúbrica de su pregunta, según cómo corrija el semestre. Antes puede simular la evaluación, que muestra qué respuestas encontró sin llamar a la IA. Lo que llega después del cierre no entra en esta ejecución: queda aparte, como respuesta tardía.
 9. Retroalimentación: cada estudiante recibe su corrección por correo. Según la instancia, sale de inmediato o después de que alguien del equipo la apruebe.
 10. Registro: la plataforma guarda la nota de cada respuesta, que se ve en Resultados.
 
 El envío de las preguntas y el de la retroalimentación son irreversibles: nunca envíe sin simular antes.
 
-Con la instancia confirmada no hace falta apretar nada más: el envío y la evaluación corren solos. La página Tests sirve para adelantar un paso, repetirlo o revisar. Puede haber varias instancias abiertas a la vez.
+Con la instancia confirmada no hace falta pulsar nada más: el envío y la evaluación se ejecutan automáticamente. La página Tests sirve para adelantar un paso, repetirlo o revisar. Puede haber varias instancias abiertas a la vez.
 
 ## Estado de cada estudiante en una instancia
 
-La ficha de cada estudiante, en Resultados › Alumnos, dice en qué va en cada instancia:
+La ficha de cada estudiante, en Resultados › Alumnos, dice en qué estado está en cada instancia:
 
 | Estado | Significado |
 |---|---|

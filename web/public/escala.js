@@ -309,11 +309,11 @@ export function confirmacionEscala(r, semestre) {
   ];
   if (r.fijas) partes.push(`${r.fijas} ${s(r.fijas, "queda fija", "quedan fijas")} (fuera de la escala).`);
   if (r.media_antes && r.cambian) partes.push(`La media pasa de ${r.media_antes} a ${r.media_despues}.`);
-  partes.push("No se manda ningún correo.");
+  partes.push("No se envía ningún correo.");
   const pideId = Number(r.comunicadas) > 0;
   if (pideId) {
     partes.push(`${r.comunicadas} ${s(r.comunicadas, "nota que cambia ya le llegó", "notas que cambian ya les llegaron")} `
-      + `por correo al alumno, con número. Para seguir, escribe ${semestre} en el recuadro.`);
+      + `por correo al alumno, con número. Para seguir, escriba ${semestre} en el recuadro.`);
   }
   return { texto: partes.join("\n\n"), pideId };
 }

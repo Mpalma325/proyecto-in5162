@@ -271,5 +271,5 @@ export const describirModo = (modo) => (modo === AUTO
 export const ROTULO_REVISION = "Revisar las correcciones antes de enviarlas";
 
 /** Lo que pasa en cada posición del interruptor, en una línea. */
-export const AYUDA_REVISION = "Encendido: cada corrección espera tu aprobación en Tests › Revisar. "
-  + "Apagado: sale apenas queda lista.";
+export const AYUDA_REVISION = "Activado: cada corrección espera su aprobación en Tests › Revisar. "
+  + "Desactivado: se envía apenas queda lista.";

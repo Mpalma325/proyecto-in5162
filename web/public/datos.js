@@ -172,7 +172,7 @@ async function recalcularReporteria(destino) {
     }
     destino.replaceChildren(caja("info", "Guardado. Los resultados se siguen actualizando."));
   } catch (e) {
-    destino.replaceChildren(caja("aviso", `Guardado, pero no pude pedir el recálculo: ${e.message}`));
+    destino.replaceChildren(caja("aviso", `Guardado, pero no se pudo solicitar el recálculo: ${e.message}`));
   }
 }
 
@@ -264,13 +264,13 @@ function editorCsv(ruta, { alGuardar, revisar, bloqueo: pedirBloqueo } = {}) {
         if (alGuardar) await alGuardar(mensaje);
       } catch (e) {
         guardar.disabled = false;
-        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
       }
     });
 
     dibujarFilas();
     contenedor.replaceChildren(
-      desdeArchivo ? caja("info", "Cargado desde tu archivo. Revísalo y guarda para aplicarlo.") : "",
+      desdeArchivo ? caja("info", "Cargado desde su archivo. Revíselo y guarde para aplicarlo.") : "",
       avisoBloqueo,
       el("div", { class: "tabla-envoltura editor-envoltura" }, el("table", { class: "editor" },
         el("thead", {}, el("tr", {}, el("th", { class: "num" }, "#"),
@@ -308,7 +308,7 @@ function editorCsv(ruta, { alGuardar, revisar, bloqueo: pedirBloqueo } = {}) {
       return;
     }
     montar(leerCsv(await leerTexto(ruta)), false);
-  })().catch((e) => contenedor.replaceChildren(caja("aviso", `No pude leer ${nombre(ruta)}: ${e.message}`)));
+  })().catch((e) => contenedor.replaceChildren(caja("aviso", `No se pudo leer ${nombre(ruta)}: ${e.message}`)));
   return contenedor;
 }
 
@@ -361,7 +361,7 @@ function tablaCsv(ruta) {
           el("div", { class: "celda-lectura" }, v)))))))),
       el("div", { class: "acciones" },
         el("a", { class: "descarga", href: `${urlArchivo(ruta)}?descargar` }, "Descargar CSV")));
-  }).catch((e) => contenedor.replaceChildren(caja("aviso", `No pude leer ${nombre(ruta)}: ${e.message}`)));
+  }).catch((e) => contenedor.replaceChildren(caja("aviso", `No se pudo leer ${nombre(ruta)}: ${e.message}`)));
   return contenedor;
 }
 
@@ -379,7 +379,7 @@ function cargarJsZip() {
       integrity: "sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG", crossorigin: "anonymous",
     });
     s.onload = () => ok(window.JSZip);
-    s.onerror = () => { jszip = null; mal(new Error("no pude cargar el lector de .zip")); };
+    s.onerror = () => { jszip = null; mal(new Error("no se pudo cargar el lector de .zip")); };
     document.head.append(s);
   });
   return jszip;
@@ -539,7 +539,7 @@ function vistaEntregas() {
       return;
     }
     if (!ficheros.files.length) {
-      resultado.replaceChildren(caja("aviso", "Elige primero los archivos."));
+      resultado.replaceChildren(caja("aviso", "Elija primero los archivos."));
       return;
     }
     boton.disabled = true;
@@ -548,7 +548,7 @@ function vistaEntregas() {
       ficheros.value = "";
       dibujarListado();
     } catch (e) {
-      resultado.replaceChildren(caja("aviso", `No pude procesar las entregas: ${e.message}`));
+      resultado.replaceChildren(caja("aviso", `No se pudieron procesar las entregas: ${e.message}`));
     } finally {
       boton.disabled = false;
     }
@@ -662,7 +662,7 @@ function filaVersion(v, { uso, conUsos, esVigente, guardado, cargar }) {
           mensaje.replaceChildren(caja("exito", "Copiado."));
         } catch {
           // Sin permiso para el portapapeles (o una página sin https).
-          mensaje.replaceChildren(caja("aviso", "El navegador no dejó copiar: selecciona el texto y cópialo a mano."));
+          mensaje.replaceChildren(caja("aviso", "El navegador no dejó copiar: seleccione el texto y cópielo manualmente."));
         }
       });
       const usar = el("button", { class: "secundario", type: "button" }, "Cargar en el editor");
@@ -679,7 +679,7 @@ function filaVersion(v, { uso, conUsos, esVigente, guardado, cargar }) {
         diff].filter(Boolean));
     }).catch((e) => {
       cargada = null; // al volver a abrirla se intenta de nuevo
-      cuerpo.replaceChildren(caja("aviso", `No pude leer esta versión: ${e.message}`));
+      cuerpo.replaceChildren(caja("aviso", `No se pudo leer esta versión: ${e.message}`));
     });
   });
   return d;
@@ -696,7 +696,7 @@ function versionesAnteriores(ruta, versiones, { guardado, cargar }) {
   const nodo = el("details", { class: "versiones-prompt" },
     el("summary", {}, `Versiones anteriores (${versiones.length})`),
     el("div", { class: "contenido" },
-      el("p", { class: "nota-pie" }, "Para volver a una versión, cárgala en el editor y guarda."),
+      el("p", { class: "nota-pie" }, "Para volver a una versión, cárguela en el editor y guarde."),
       lista));
   let usos = null; // { huella: uso }, o null si el log no se pudo leer
   let leido = null;
@@ -706,7 +706,7 @@ function versionesAnteriores(ruta, versiones, { guardado, cargar }) {
     try { vigente = await huella(guardado()); } catch { /* sin crypto.subtle: ninguna se marca */ }
     const orden = ordenarVersiones(versiones, usos || {});
     lista.replaceChildren(...[
-      usos ? null : caja("aviso", "No pude leer el registro de envíos: las versiones aparecen sin fechas de uso."),
+      usos ? null : caja("aviso", "No se pudo leer el registro de envíos: las versiones aparecen sin fechas de uso."),
       vigente && !versiones.some((v) => v.huella === vigente) ? el("p", { class: "nota-pie" },
         "El texto guardado todavía no se usó para corregir.") : null,
       ...orden.map((v) => filaVersion(v, { uso: usos?.[v.huella], conUsos: Boolean(usos), esVigente: v.huella === vigente,
@@ -741,7 +741,7 @@ function editorPrompt(ruta) {
     });
     guardar.addEventListener("click", async () => {
       const problemas = problemasDePrompt(info, area.value);
-      if (problemas.length && !await confirmar(`${problemas.join("\n\n")}\n\n¿Guardar igual?`, "Guardar igual")) return;
+      if (problemas.length && !await confirmar(`${problemas.join("\n\n")}\n\n¿Guardar de todos modos?`, "Guardar de todos modos")) return;
       guardar.disabled = true;
       try {
         await guardarArchivo(ruta, area.value, "text/markdown; charset=utf-8",
@@ -754,7 +754,7 @@ function editorPrompt(ruta) {
         historial?.alGuardar();
       } catch (e) {
         guardar.disabled = false;
-        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
       }
     });
     // Las variables se insertan donde está el cursor.
@@ -774,7 +774,7 @@ function editorPrompt(ruta) {
         area.dispatchEvent(new Event("input"));
         // Puede coincidir con lo guardado si solo difiere en espacios al principio o al final (la huella los ignora).
         mensaje.replaceChildren(area.value !== texto
-          ? caja("info", `Cargaste la versión ${h}. Guarda para usarla.`)
+          ? caja("info", `Se cargó la versión ${h}. Guarde para usarla.`)
           : caja("info", "Es el mismo texto que está guardado ahora."));
         area.scrollIntoView({ behavior: "smooth", block: "center" });
       },
@@ -793,7 +793,7 @@ function editorPrompt(ruta) {
       el("div", { class: "barra-guardar" }, estadoTexto, el("span", { class: "espacio" }), guardar),
       mensaje,
       historial?.nodo].filter(Boolean));
-  }).catch((e) => contenedor.replaceChildren(caja("aviso", `No pude leer ${nombre(ruta)}: ${e.message}`)));
+  }).catch((e) => contenedor.replaceChildren(caja("aviso", `No se pudo leer ${nombre(ruta)}: ${e.message}`)));
   return contenedor;
 }
 
@@ -816,7 +816,7 @@ function vistaContexto() {
 
   subir.addEventListener("click", async () => {
     const elegidos = [...ficheros.files];
-    if (!elegidos.length) { mensaje.replaceChildren(caja("aviso", "Elige primero los archivos.")); return; }
+    if (!elegidos.length) { mensaje.replaceChildren(caja("aviso", "Elija primero los archivos.")); return; }
     const malos = elegidos.filter((f) => !EXT_CONTEXTO.test(f.name));
     if (malos.length) {
       mensaje.replaceChildren(caja("aviso", `Formato no admitido: ${malos.map((f) => f.name).join(", ")}. `
@@ -851,7 +851,7 @@ function vistaContexto() {
       archivos = await api(`/api/archivos/${encodeURIComponent(semestre)}`);
       dibujar();
     } catch (e) {
-      mensaje.replaceChildren(caja("aviso", `No pude borrarlo: ${e.message}`));
+      mensaje.replaceChildren(caja("aviso", `No se pudo eliminar: ${e.message}`));
     }
   };
 
@@ -906,7 +906,7 @@ function vistaHistorial() {
     filtro.append(...rutas.map((r) => el("option", { value: r }, r)));
     filtro.addEventListener("change", () => dibujarTabla(ediciones));
     dibujarTabla(ediciones);
-  }).catch((e) => destino.replaceChildren(caja("aviso", `No pude leer el historial: ${e.message}`)));
+  }).catch((e) => destino.replaceChildren(caja("aviso", `No se pudo leer el historial: ${e.message}`)));
   return [
     el("label", { class: "campo" }, "Archivo", filtro),
     destino,
@@ -1000,7 +1000,7 @@ function formulario(titulo, texto, campos, leer, exito, alGuardar) {
       pie.replaceChildren(quienCambio(claves));
       alGuardar?.();
     } catch (e) {
-      mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+      mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
     } finally {
       revisar();
     }
@@ -1042,7 +1042,7 @@ function camposPrecios() {
       const medias = (entrada.value === "") !== (salida.value === "")
         || (cache.value !== "" && (entrada.value === "" || salida.value === ""));
       for (const x of [entrada, salida]) {
-        x.setCustomValidity(medias && x.value === "" ? `Completa Entrada y Salida de ${m}, o deja la fila vacía.` : "");
+        x.setCustomValidity(medias && x.value === "" ? `Complete Entrada y Salida de ${m}, o deje la fila vacía.` : "");
       }
     };
     for (const x of [entrada, salida, cache]) x.addEventListener("input", revisarFila);
@@ -1106,7 +1106,7 @@ function escribir(input, texto) {
  * las celdas vacías (public/precios.js decide fila por fila). No guarda nada.
  */
 function botonTraerPrecios(filas) {
-  const boton = el("button", { class: "secundario", type: "button" }, "Traer precios");
+  const boton = el("button", { class: "secundario", type: "button" }, "Obtener precios");
   const mensaje = el("div");
   boton.addEventListener("click", async () => {
     boton.disabled = true;
@@ -1123,16 +1123,16 @@ function botonTraerPrecios(filas) {
       mensaje.replaceChildren(el("div", { class: "info" }, origenDeLosPrecios(r), " ", resumenDecisiones(decisiones)),
         ...(r.avisos || []).map((a) => caja("aviso", a)));
     } catch (e) {
-      mensaje.replaceChildren(caja("aviso", `No pude traer los precios: ${e.message} La tabla quedó como estaba.`));
+      mensaje.replaceChildren(caja("aviso", `No se pudieron obtener los precios: ${e.message} La tabla quedó como estaba.`));
     } finally {
       boton.disabled = false;
-      boton.textContent = "Traer precios";
+      boton.textContent = "Obtener precios";
       // Al deshabilitarlo el foco se fue al body: vuelve para quien usa el teclado.
       boton.focus();
     }
   });
   return el("div", {}, el("div", { class: "acciones" }, boton,
-    el("span", { class: "nota-pie" }, "Los busca en listas públicas; revísalos antes de guardar.")), mensaje);
+    el("span", { class: "nota-pie" }, "Los busca en listas públicas; revíselos antes de guardar.")), mensaje);
 }
 
 /** "Según genai-prices, consultado el 02-11-2026." con el enlace a cada fuente. */
@@ -1235,7 +1235,7 @@ function vistaParametros() {
       GRUPO_SEED: String(Math.round(entre(semilla, 0, 99999))),
     }), "Guardado.", () => avisarGrupos()),
     tutoria: formulario("Tutoría automática", "Cada día, a la hora elegida (Santiago), responde por correo las dudas "
-      + "de los alumnos sobre su corrección. Manda correos reales.", [
+      + "de los alumnos sobre su corrección. Envía correos reales.", [
       el("label", { class: "campo interruptor" }, tutoria, "Responder dudas todos los días"),
       el("label", { class: "campo" }, "Hora", horaTutoria),
     ], () => ({ TUTORIA_AUTOMATICA: tutoria.checked ? "true" : "false", TUTORIA_HORA: horaTutoria.value }), "Guardado."),
@@ -1243,7 +1243,7 @@ function vistaParametros() {
   // Un interruptor encendido se ve aunque su módulo esté apagado, para poder
   // apagarlo. Al apagarlo la sección sigue a la vista hasta volver a la pestaña.
   const avisoGrupos = el("p", { class: "nota-pie" },
-    "El experimento con grupos está apagado, pero el reparto en grupos sigue encendido.");
+    "El experimento con grupos está desactivado, pero el reparto en grupos sigue activo.");
   secciones.grupos.insertBefore(avisoGrupos, secciones.grupos.querySelector(".fila-campos"));
   const avisarGrupos = () => {
     avisoGrupos.hidden = seMuestra(activosAhora(), "experimento") || valor("GRUPO_CONTROL_TRATAMIENTO") === "false";
@@ -1262,7 +1262,7 @@ function vistaParametros() {
   ajustarSecciones();
   return [
     el("p", { class: "nota-pie" }, "Valen para todos los semestres, desde el próximo trabajo."),
-    formulario("Módulos activos", "Lo que apagues se oculta del menú y las pestañas. No se borra nada.",
+    formulario("Módulos activos", "Los módulos desactivados se ocultan del menú y de las pestañas. No se elimina ningún dato.",
       [modulos], leerModulos_,
     "Guardado. El menú y las pestañas ya muestran solo lo activo.", () => {
       mostrarSegunModulos(activosAhora());
@@ -1277,7 +1277,7 @@ function vistaParametros() {
       campoExplicado(el("span", {}, "Temperatura: ", tempTexto), temperatura,
         `Más baja, más pareja. Por defecto, ${DEFECTO.TEMPERATURA}.`),
       campoExplicado("Máximo de tokens por respuesta", maxTokens,
-        `Súbelo si el feedback llega cortado. Por defecto, ${DEFECTO.MAX_TOKENS}.`),
+        `Auméntelo si el feedback llega cortado. Por defecto, ${DEFECTO.MAX_TOKENS}.`),
     ], () => ({
       MODELO: modelo.value.trim(),
       TEMPERATURA: String(Number(temperatura.value)),
@@ -1301,7 +1301,7 @@ function vistaParametros() {
         el("p", {}, "La clave de OpenAI y la contraseña del correo están en el motor (Secret Manager de Google "
           + "Cloud), fuera de esta página."),
         el("p", { class: "nota-pie" }, "Para cambiarlas, en Cloud Shell, en la carpeta del proyecto: "
-          + "python3 instalar.py credenciales. Sin instalar.py: actualiza el .env y corre motor/desplegar.ps1."))),
+          + "python3 instalar.py credenciales. Sin instalar.py: actualice el .env y ejecute motor/desplegar.ps1."))),
   ];
 }
 
@@ -1319,7 +1319,7 @@ function seccionGruposSemestre() {
   const seccion = el("fieldset", { class: "seccion" },
     el("legend", {}, semestre ? `Grupos de ${semestre}` : "Grupos del semestre"), cuerpo);
   if (!semestre) {
-    cuerpo.replaceChildren(el("p", { class: "nota-pie" }, "Elige un semestre arriba para ver sus grupos."));
+    cuerpo.replaceChildren(el("p", { class: "nota-pie" }, "Elija un semestre arriba para ver sus grupos."));
     return seccion;
   }
   const textoSiExiste = (ruta) => (existe(ruta) ? leerTexto(ruta) : Promise.resolve(""));
@@ -1394,24 +1394,24 @@ function seccionGruposSemestre() {
           dibujarLista();
           mensaje.replaceChildren(caja("exito", "Guardado."));
         } catch (e) {
-          mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+          mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
         }
         revisar();
       });
       dibujarLista();
       cuerpo.replaceChildren(
         el("p", { class: "nota-pie" }, "Un grupo sin versión propia de una pregunta recibe la del primero. El nombre "
-          + "se puede cambiar cuando quieras: los alumnos y las preguntas van por el número del grupo (g1, g2…)."),
+          + "se puede cambiar en cualquier momento: los alumnos y las preguntas van por el número del grupo (g1, g2…)."),
         el("div", { class: "fila-campos" }, campoExplicado("Número de grupos", cuantos,
           `De 1 a ${MAX_GRUPOS}. Se agregan y se quitan al final.`)),
         lista,
         el("p", { class: "nota-pie" }, "El primer envío real reparte a los alumnos sin grupo, parejo y al azar. "
-          + "Si agregas un grupo después, los que lleguen irán primero a él, hasta emparejar. No se quita un grupo "
+          + "Si se agrega un grupo después, los que lleguen irán primero a él, hasta emparejar. No se quita un grupo "
           + "que ya tiene alumnos o su versión de alguna pregunta."),
         avisos,
         el("div", { class: "acciones" }, guardar, estado), mensaje);
     })
-    .catch((e) => cuerpo.replaceChildren(caja("aviso", `No pude leer los grupos del semestre: ${e.message}`)));
+    .catch((e) => cuerpo.replaceChildren(caja("aviso", `No se pudieron leer los grupos del semestre: ${e.message}`)));
   return seccion;
 }
 
@@ -1492,7 +1492,7 @@ function cabecera() {
   crear.addEventListener("click", async () => {
     const id = nuevo.value.trim();
     if (!/^[A-Za-z0-9._-]{1,32}$/.test(id) || id.startsWith("_")) {
-      mensaje.replaceChildren(caja("aviso", "Usa un identificador como 2027-1: letras, números, punto o guion."));
+      mensaje.replaceChildren(caja("aviso", "Use un identificador como 2027-1: letras, números, punto o guion."));
       return;
     }
     if (!await descartarCambios()) return;
@@ -1514,7 +1514,7 @@ function cabecera() {
   return [
     el("div", { class: "barra-semestre" },
       semestres.length ? el("label", { class: "campo-en-linea" }, "Semestre activo", sel)
-        : caja("aviso", "Todavía no hay ningún semestre: crea el primero."),
+        : caja("aviso", "Todavía no hay ningún semestre: cree el primero."),
       estadoDelSemestre(),
       nuevoSemestre),
     mensaje,
@@ -1614,7 +1614,7 @@ function seccionOpciones(titulo, texto, campos, { alGuardar } = {}) {
   const cuerpo = el("div", {}, el("p", { class: "cargando" }, "Leyendo configuracion.json…"));
   const seccion = el("fieldset", { class: "seccion" }, el("legend", {}, titulo), cuerpo);
   if (!semestre) {
-    cuerpo.replaceChildren(el("p", { class: "nota-pie" }, "Elige un semestre arriba."));
+    cuerpo.replaceChildren(el("p", { class: "nota-pie" }, "Elija un semestre arriba."));
     return seccion;
   }
   Promise.all([confDelSemestre(), typeof campos === "function" ? campos() : campos]).then(([conf, lista]) => {
@@ -1661,7 +1661,7 @@ function seccionOpciones(titulo, texto, campos, { alGuardar } = {}) {
         mensaje.replaceChildren(caja("exito", "Guardado."));
         alGuardar?.(conf);
       } catch (e) {
-        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
       }
       revisar();
     });
@@ -1677,7 +1677,7 @@ function seccionOpciones(titulo, texto, campos, { alGuardar } = {}) {
       el("div", { class: "acciones" }, guardar, estado), mensaje].filter(Boolean));
     cuerpo.addEventListener("input", () => { mensaje.replaceChildren(); revisar(); });
     revisar();
-  }).catch((e) => cuerpo.replaceChildren(caja("aviso", `No pude leer configuracion.json: ${e.message}`)));
+  }).catch((e) => cuerpo.replaceChildren(caja("aviso", `No se pudo leer configuracion.json: ${e.message}`)));
   return seccion;
 }
 
@@ -1773,9 +1773,9 @@ function seccionPartesCorreo() {
         actualizarConf(conf, nuevo);
         arreglar = false;
         avisos.replaceChildren();
-        mensaje.replaceChildren(caja("exito", "Guardado. Vale para los correos que se armen desde ahora."));
+        mensaje.replaceChildren(caja("exito", "Guardado. Vale para los correos que se generen desde ahora."));
       } catch (e) {
-        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
       }
       revisar();
     });
@@ -1807,7 +1807,7 @@ function seccionPartesCorreo() {
     cuerpo.addEventListener("input", () => { mensaje.replaceChildren(); revisar(); });
     cuerpo.addEventListener("change", () => { mensaje.replaceChildren(); revisar(); });
     revisar();
-  }).catch((e) => cuerpo.replaceChildren(caja("aviso", `No pude leer configuracion.json: ${e.message}`)));
+  }).catch((e) => cuerpo.replaceChildren(caja("aviso", `No se pudo leer configuracion.json: ${e.message}`)));
   return seccion;
 }
 
@@ -1844,7 +1844,7 @@ function vistaTolerancias() {
       },
       {
         clave: "tareas_minimo_caracteres", etiqueta: "Mínimo de caracteres de una entrega",
-        explicacion: (d) => `Sumando las cuatro preguntas. Una entrega más corta cuenta como casi vacía: el chequeo la `
+        explicacion: (d) => `Sumando las cuatro preguntas. Una entrega más corta cuenta como casi vacía: la revisión de entregas la `
           + `marca y no se le hacen preguntas. Con 0 no se mira el largo. Por defecto, ${d.toLocaleString("es-CL")}.`,
         detalle: (v) => `mínimo ${v.toLocaleString("es-CL")} caracteres`,
       },
@@ -1861,7 +1861,7 @@ const MUESTRAS = [["nota", "Puntajes y nota"], ["puntajes", "Solo puntajes"], ["
 // Con qué se corrigen los Tests (correccion): una u otra, nunca las dos.
 const CORRECCIONES = [
   ["pauta", "Con pauta", "La IA puntúa cada respuesta de 0 a 3 según la pauta de la pregunta. "
-    + "Probar criterio queda en La IA."],
+    + "Probar criterio queda en IA."],
   ["rubrica", "Con rúbrica", "La IA califica cada criterio en cinco niveles con la rúbrica de la pregunta. Cada "
     + "pregunta necesita su rúbrica aprobada: mientras falte una, esa instancia no se corrige ni se envía."],
 ];
@@ -1871,7 +1871,7 @@ const PASADAS_RUBRICA = [
   ["verificar_correccion", "Revisar cada corrección",
     "El sistema comprueba que las citas de cada racional estén tal cual en la respuesta y que el nivel que "
     + "nombra sea el que asigna. Si algo falla, pide otra corrección con el problema; si sigue, la corrección "
-    + "espera tu revisión con un aviso, aunque la instancia esté en automático. Una llamada más solo cuando "
+    + "espera su revisión con un aviso, aunque la instancia esté en automático. Una llamada más solo cuando "
     + "hay un problema."],
   ["comentario_enfocado", "Comentario enfocado",
     "Otra pasada escribe un comentario corto para cada alumno, con una fortaleza y una mejora elegidas entre "
@@ -1931,7 +1931,7 @@ function seccionEscala() {
     const ver = el("button", { class: "secundario", type: "button" }, "Ver qué cambia");
     const guardar = el("button", { class: "primario real", type: "button", disabled: true }, "Guardar y recalcular");
     const idSemestre = el("input", { type: "text", size: 10, "aria-label": "Id del semestre", autocomplete: "off" });
-    const pideId = el("label", { class: "campo", hidden: true }, `Escribe ${semestre} para confirmar`, idSemestre);
+    const pideId = el("label", { class: "campo", hidden: true }, `Escriba ${semestre} para confirmar`, idSemestre);
     const salida = el("div");
     // El resumen de la última simulación, mientras lo escrito sea la escala que se simuló.
     let simulada = null;
@@ -1983,8 +1983,8 @@ function seccionEscala() {
             error = "";
             ahora.textContent = `Ahora: ${textoEscala(actual)}.`;
             archivos = await api(`/api/archivos/${encodeURIComponent(semestre)}`).catch(() => archivos);
-            salida.append(caja("exito", "Escala guardada y notas recalculadas. Si tienes Resultados abierto, "
-              + "recárgalo."));
+            salida.append(caja("exito", "Escala guardada y notas recalculadas. Si tiene Resultados abierto, "
+              + "recárguelo."));
           }
         }
         pintar();
@@ -1994,7 +1994,7 @@ function seccionEscala() {
         await seguirTrabajo(id, salida, { alTerminar: terminar });
       } catch (e) {
         corriendo = false;
-        salida.replaceChildren(caja("aviso", `No pude pedir el trabajo: ${e.message}`));
+        salida.replaceChildren(caja("aviso", `No se pudo pedir el trabajo: ${e.message}`));
         pintar();
       }
     };
@@ -2022,7 +2022,7 @@ function seccionEscala() {
       el("div", { class: "acciones" }, ver, pideId, guardar),
       salida].filter(Boolean));
     pintar();
-  }).catch((e) => nodo.replaceChildren(caja("aviso", `No pude leer ${ARCHIVO_ESCALA}: ${e.message}`)));
+  }).catch((e) => nodo.replaceChildren(caja("aviso", `No se pudo leer ${ARCHIVO_ESCALA}: ${e.message}`)));
   return nodo;
 }
 
@@ -2061,7 +2061,7 @@ function camposHorario(actual, alCambiar) {
     } else {
       const { envio, cierre } = fechasDelHorario(horario);
       nota.replaceChildren(el("p", { class: "nota-pie" }, `Cada instancia nueva toma el envío y cierre siguientes. `
-        + `Si hoy creas la primera: sale el ${textoFecha(envio)} y cierra el ${textoFecha(cierre)}. Nada se programa `
+        + `Si hoy se crea la primera: sale el ${textoFecha(envio)} y cierra el ${textoFecha(cierre)}. Nada se programa `
         + "hasta confirmarla."));
     }
     if (avisar) alCambiar();
@@ -2139,7 +2139,7 @@ function vistaSemestre() {
         actualizarConf(conf, nuevo);
         mensaje.replaceChildren(caja("exito", "Guardado."));
       } catch (e) {
-        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
         guardar.disabled = false;
       }
     });
@@ -2155,13 +2155,13 @@ function vistaSemestre() {
       horario.nodo,
       el("h4", {}, "En el correo de corrección, mostrar"),
       el("label", { class: "campo" }, muestra),
-      el("p", { class: "nota-pie" }, "La nota se guarda igual. «Solo puntajes»: puntaje por pregunta, sin nota. "
+      el("p", { class: "nota-pie" }, "La nota se guarda de todos modos. «Solo puntajes»: puntaje por pregunta, sin nota. "
         + "«Ningún número»: solo comentarios."),
       el("div", { class: "acciones" }, guardar), mensaje,
       el("h4", {}, "Escala de notas de Tests"),
       seccionEscala(),
       ...opciones()].filter(Boolean));
-  }).catch((e) => nodo.replaceChildren(caja("aviso", `No pude leer configuracion.json: ${e.message}`)));
+  }).catch((e) => nodo.replaceChildren(caja("aviso", `No se pudo leer configuracion.json: ${e.message}`)));
   return [nodo];
 }
 
@@ -2220,11 +2220,11 @@ function vistaCorreccion() {
         barraDatos?.replaceWith(barra);
         barraDatos = barra;
         mensaje.replaceChildren(caja("exito", valor === "rubrica"
-          ? el("span", {}, "Guardado. Revisa que cada instancia tenga sus rúbricas aprobadas en ",
+          ? el("span", {}, "Guardado. Revise que cada instancia tenga sus rúbricas aprobadas en ",
             el("a", { href: "#datos/rubricas" }, "Rúbricas"), ".")
           : "Guardado."));
       } catch (e) {
-        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
         guardar.disabled = false;
       }
     });
@@ -2239,7 +2239,7 @@ function vistaCorreccion() {
       cajaPasadas,
       el("p", { class: "nota-pie" }, "Vale para lo que se corrija desde ahora. Lo ya corregido no cambia."),
       el("div", { class: "acciones" }, guardar), mensaje].filter(Boolean));
-  }).catch((e) => nodo.replaceChildren(caja("aviso", `No pude leer configuracion.json: ${e.message}`)));
+  }).catch((e) => nodo.replaceChildren(caja("aviso", `No se pudo leer configuracion.json: ${e.message}`)));
   return [nodo];
 }
 
@@ -2266,7 +2266,7 @@ const SECCIONES = [
     ["contexto", "Contexto", vistaContexto],
     ["tolerancias", "Tolerancias", vistaTolerancias],
   ]],
-  ["La IA", [
+  ["IA", [
     ["prompts", "Prompts", vistaPrompts],
     ["probar", "Probar criterio", () => vistaProbarCriterio({ semestre, archivos, alCambiar: (hay) => { sinGuardar = hay; } })],
     ["parametros", "Parámetros", vistaParametros],
@@ -2326,7 +2326,7 @@ function dibujar() {
     ...cabecera(),
     barraDatos,
     ...(apagada ? [avisoOculta(sub)]
-      : sinSemestre ? [caja("info", "Crea o elige un semestre arriba para cargar sus datos.")]
+      : sinSemestre ? [caja("info", "Cree o elija un semestre arriba para cargar sus datos.")]
         : vista().filter(Boolean)));
 }
 
@@ -2342,7 +2342,7 @@ async function cargar() {
     sinGuardar = false;
     dibujar();
   } catch (e) {
-    app.replaceChildren(caja("aviso", `No pude cargar la página: ${e.message}`));
+    app.replaceChildren(caja("aviso", `No se pudo cargar la página: ${e.message}`));
   }
 }
 

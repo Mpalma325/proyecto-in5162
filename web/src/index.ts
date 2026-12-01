@@ -338,7 +338,7 @@ async function subirArchivo(req: Request, env: Env, semestre: string, ruta: stri
   // tanto, no se pisa: 409, y quien escribía se entera.
   const siCoincide = (req.headers.get("If-Match") || "").replace(/"/g, "");
   if (siCoincide && (!actual || actual.etag !== siCoincide)) {
-    return error(409, "El archivo cambió en la nube desde que se leyó. Vuelve a cargarlo.");
+    return error(409, "El archivo cambió en la nube desde que se leyó. Vuelva a cargarlo.");
   }
   if (req.headers.get("If-None-Match") === "*" && actual) {
     return error(409, "El archivo ya existe en la nube.");
@@ -353,7 +353,7 @@ async function subirArchivo(req: Request, env: Env, semestre: string, ruta: stri
   // escribió entre el get de arriba y este put.
   const escrito = await env.ARCHIVOS.put(clave(semestre, ruta), cuerpo,
     actual ? { onlyIf: { etagMatches: actual.etag } } : undefined);
-  if (!escrito) return error(409, "El archivo cambió en la nube mientras se guardaba. Vuelve a intentarlo.");
+  if (!escrito) return error(409, "El archivo cambió en la nube mientras se guardaba. Vuelva a intentarlo.");
   await env.DB.prepare(
     `INSERT INTO ediciones (semestre, ruta, quien, cuando, bytes_antes, bytes_despues, version_anterior, detalle)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -429,7 +429,7 @@ async function versionAnterior(env: Env, id: number): Promise<Response> {
     .bind(id).first<{ ruta: string; cuando: string; version_anterior: string | null }>();
   if (!e?.version_anterior) return error(404, "Esa edición no tiene versión anterior.");
   const objeto = await env.ARCHIVOS.get(e.version_anterior);
-  if (!objeto) return error(404, "No encontré la versión anterior.");
+  if (!objeto) return error(404, "No se encontró la versión anterior.");
   const [base, ext] = (e.ruta.split("/").pop() || "archivo").split(/\.(?=[^.]+$)/);
   const nombre = `${base}_antes_de_${e.cuando.slice(0, 16).replace(/[:T]/g, "-")}${ext ? `.${ext}` : ""}`;
   return new Response(objeto.body, { headers: {
@@ -544,7 +544,7 @@ async function avisarOFallar(env: Env, id: string, avisar = avisarAlMotor): Prom
   if (motivo) {
     await env.DB.prepare(
       "UPDATE trabajos SET estado = 'fallido', salida = ?, actualizado = ? WHERE id = ?",
-    ).bind(`No pude avisarle al motor: ${motivo}\n`, ahora(), id).run();
+    ).bind(`No se pudo avisar al motor: ${motivo}\n`, ahora(), id).run();
   }
 }
 
@@ -826,7 +826,7 @@ async function cambiarSemestre(req: Request, env: Env, quien: string): Promise<R
     const ya = await env.ARCHIVOS.list({ prefix: `semestres/${id}/`, limit: 1 });
     if (ya.objects.length) {
       return error(409, `Quedaron archivos de un semestre ${id} anterior que no está en la lista. `
-        + "Usa otro nombre, o pide que se limpien esos archivos.");
+        + "Use otro nombre, o solicite que se eliminen esos archivos.");
     }
     // Igual que en el PC: se copia siempre desde la plantilla, nunca desde el
     // semestre activo, para no arrastrar datos de otro curso.
@@ -849,7 +849,7 @@ async function cambiarSemestre(req: Request, env: Env, quien: string): Promise<R
       copiados += hechos.reduce((a, b) => a + b, 0);
       cursor = pagina.truncated ? pagina.cursor : undefined;
     } while (cursor);
-    if (!copiados) return error(500, "No encontré la plantilla de semestre en R2.");
+    if (!copiados) return error(500, "No se encontró la plantilla de semestre en R2.");
     await env.DB.prepare(
       "INSERT OR IGNORE INTO semestres (id, activo, filas, actualizado) VALUES (?, 0, 0, ?)",
     ).bind(id, ahora()).run();

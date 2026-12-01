@@ -22,7 +22,7 @@ Para partir de la lista ya cargada, use «Descargar CSV» en Configuración, pes
 ## Reglas específicas
 
 - El correo debe ser único por estudiante. Si un correo aparece dos veces, «Guardar cambios» no guarda la lista y dice qué filas revisar.
-- Revise que cada correo esté bien escrito: la plataforma no revisa su formato. Los espacios al inicio y al final se quitan solos.
+- Revise que cada correo esté bien escrito: la plataforma no revisa su formato. Los espacios al inicio y al final se quitan automáticamente.
 - Los nombres deben estar bien escritos: el saludo usa la primera palabra tal como está.
 - Sin datos innecesarios: incluya solo lo que la plataforma le solicita. Las demás columnas se conservan, pero no se usan.
 - Una fila sin correo no se puede guardar.
@@ -32,7 +32,7 @@ Para partir de la lista ya cargada, use «Descargar CSV» en Configuración, pes
 | Error | Ejemplo | Consecuencia | Cómo corregirlo |
 |---|---|---|---|
 | Correo mal escrito | mgonzalez@ejemplo,cl | El correo falla o rebota | Revisar la dirección; usar un filtro por @ y . en la hoja |
-| Espacio dentro del correo | mgonzalez @ejemplo.cl | El correo falla | Quitar el espacio. Los de los extremos se quitan solos |
+| Espacio dentro del correo | mgonzalez @ejemplo.cl | El correo falla | Quitar el espacio. Los de los extremos se quitan automáticamente |
 | Alumno duplicado | El mismo correo en dos filas | «Guardar cambios» no guarda la lista | Quitar duplicados (Datos › Quitar duplicados) |
 | Celda de correo vacía | (vacío) | «Guardar cambios» no guarda la lista | Completar o eliminar la fila |
 | Tildes o ñ mal vistas | GonzÃ¡lez | Nombres ilegibles en el correo | Guardar como CSV UTF-8 (ver «Cómo guardar y exportar correctamente») |

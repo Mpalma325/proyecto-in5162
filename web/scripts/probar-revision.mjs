@@ -204,9 +204,9 @@ check("cambiar un racional lo guarda y queda en los cambios",
 check("Confirmar en automático dice que el feedback sale solo al cierre",
   /se evalúa vie 30\/11 10:15, al cierre, con el feedback por correo/.test(P.textoAlCierre("auto", "vie 30/11 10:15")));
 check("Confirmar en revisión dice que las correcciones esperan y el feedback no sale",
-  /esperando tu revisión en Tests › Revisar/.test(P.textoAlCierre("revisar", "x"))
+  /esperando su revisión en Tests › Revisar/.test(P.textoAlCierre("revisar", "x"))
   && !/con el feedback por correo/.test(P.textoAlCierre("revisar", "x")));
-check("Confirmar sin saber el modo no promete ninguno de los dos", /sale solo o espera tu revisión/.test(P.textoAlCierre(null, "x")));
+check("Confirmar sin saber el modo no promete ninguno de los dos", /se envía automáticamente o espera su revisión/.test(P.textoAlCierre(null, "x")));
 
 const preguntas = leerCsv("Instancia,Tipo,Numero,Estado,Envio,Cierre,Tema,Fecha de Entrega\n"
   + "4,Control,2,confirmada,,,A,\n5,control ,2,confirmada,,,B,\n6,Control,3,borrador,,,C,\n");

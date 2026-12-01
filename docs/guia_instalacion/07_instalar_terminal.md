@@ -127,7 +127,7 @@ Con las respuestas, el curso parte configurado. Qué partes del sitio se muestra
 ### El correo del curso
 
 ```
-=== El correo del curso (manda las preguntas y recibe las respuestas)
+=== El correo del curso (envía las preguntas y recibe las respuestas)
   La contraseña de aplicación se crea en https://myaccount.google.com/apppasswords
   con la sesión del correo del curso (pide la verificación en dos pasos activada).
   Póngale de nombre «Curso ABC123» y copie las 16 letras.
@@ -135,7 +135,7 @@ Correo del curso (Gmail o Google Workspace):
 Contraseña de aplicación de ese correo (las 16 letras; los espacios no importan):
 ```
 
-Escriba el correo. Abra el enlace, cree la contraseña de aplicación (página 2, sección 2.1) y péguela. El instalador inicia sesión en los dos servidores de Gmail que usa el sistema, el de envío (SMTP) y el de lectura del buzón (IMAP), y sale sin mandar ni leer ningún correo. Si funciona, responde:
+Escriba el correo. Abra el enlace, cree la contraseña de aplicación (página 2, sección 2.1) y péguela. El instalador inicia sesión en los dos servidores de Gmail que usa el sistema, el de envío (SMTP) y el de lectura del buzón (IMAP), y sale sin enviar ni leer ningún correo. Si funciona, responde:
 
 ```
   ✓ curso.abc123@gmail.com inició sesión en smtp.gmail.com (envío) y en imap.gmail.com (lectura).
@@ -236,7 +236,7 @@ Google tarda a veces un minuto en dar por vigentes los permisos de un proyecto r
 ```
 === Quién puede entrar al sitio
   Entran con un código que les llega al correo. Todos tienen el mismo acceso,
-  que incluye mandar correos a los alumnos.
+  que incluye enviar correos a los alumnos.
 Correos del equipo docente, separados por coma:
 ```
 
@@ -283,14 +283,14 @@ Según la documentación de Cloudflare, el permiso Workers Scripts del token alc
 Crea las tablas del sitio y guarda los parámetros que salen del cuestionario, uno por línea. Por ejemplo:
 
 ```
-  ✓ el sitio muestra: Tests por correo, Afinar la pauta (lo demás se prende en Configuración › La IA › Parámetros)
-  ✓ tutoría automática apagada (se prende en Configuración › La IA › Parámetros)
+  ✓ el sitio muestra: Tests por correo, Afinar la pauta (lo demás se activa en Configuración › IA › Parámetros)
+  ✓ tutoría automática desactivada (se activa en Configuración › IA › Parámetros)
   ✓ un solo grupo: todos reciben la misma pregunta
   ✓ los correos automáticos llegan a nombre de «Coordinación ABC123»
-  (si ya los había cambiado en Configuración › La IA › Parámetros, quedan como los dejó)
+  (si ya los había cambiado en Configuración › IA › Parámetros, quedan como los dejó)
 ```
 
-La primera línea dice qué partes del sitio quedan a la vista; con rúbrica dice «Rúbricas por criterio» en lugar de «Afinar la pauta». Si eligió Tareas, aparecen también la nota mínima y la máxima. La tutoría automática queda apagada salvo que haya elegido que responda sola; en ese caso aparece también la hora. Si vuelve a correr el instalador, estos parámetros no cambian lo que haya cambiado en el sitio. Su lugar en el sitio es Configuración › La IA › Parámetros (la página 4 lo explica).
+La primera línea dice qué partes del sitio quedan a la vista; con rúbrica dice «Rúbricas por criterio» en lugar de «Afinar la pauta». Si eligió Tareas, aparecen también la nota mínima y la máxima. La tutoría automática queda apagada salvo que haya elegido que responda sola; en ese caso aparece también la hora. Si vuelve a correr el instalador, estos parámetros no cambian lo que haya cambiado en el sitio. Su lugar en el sitio es Configuración › IA › Parámetros (la página 4 lo explica).
 
 ### El motor en Google Cloud
 
@@ -345,7 +345,7 @@ Publica el sitio y sube la plantilla con la que se crea cada semestre: los promp
 Es normal. Termina con:
 
 ```
-  ✓ 22 archivos nuevos, 0 ya estaban (esos no se tocan)
+  ✓ 22 archivos nuevos, 0 ya estaban (esos no se modifican)
 ```
 
 Si no eligió Tests en el cuestionario, son 21: falta la escala de Tests.
@@ -413,7 +413,7 @@ Si alguna línea tiene `✗`, corra de nuevo `python3 instalar.py`: crea lo que 
 
 1. Abra la dirección del sitio (`https://abc123.abc123-cursos.workers.dev`).
 2. Aparece la página de inicio de sesión de Cloudflare Access, en la dirección del equipo (`abc123.cloudflareaccess.com`). Escriba su correo, que tiene que ser uno de la lista del equipo, y pida el código («Send me a code»).
-3. Cloudflare manda un código a ese correo. Si no llega en unos minutos, revise la carpeta de spam.
+3. Cloudflare envía un código a ese correo. Si no llega en unos minutos, revise la carpeta de spam.
 4. Escriba el código en la página. Se abre el sitio en la página Inicio, con el menú «Inicio», «Tests», «Tareas», «Resultados», «Configuración» y «Cerrar sesión».
 
 La sesión dura 24 horas; después Cloudflare vuelve a pedir el código.

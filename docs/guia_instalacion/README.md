@@ -1,6 +1,6 @@
 # Guía de instalación
 
-Esta guía instala, para un curso, una copia propia del sistema de tests semanales y tareas: un sitio web desde el que el equipo docente opera el curso, un motor en Google Cloud que manda las preguntas y corrige las respuestas, y un correo del curso por donde salen y llegan los mensajes. Se sigue en orden, una página después de otra.
+Esta guía instala, para un curso, una copia propia del sistema de tests semanales y tareas: un sitio web desde el que el equipo docente opera el curso, un motor en Google Cloud que envía las preguntas y corrige las respuestas, y un correo del curso por donde salen y llegan los mensajes. Se sigue en orden, una página después de otra.
 
 | Página | Qué se hace | Tiempo |
 |---|---|---|

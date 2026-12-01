@@ -47,7 +47,7 @@ from modulos.semestre import configuracion as _configuracion
 from .plantilla import PLANTILLA
 
 PREFIJO = "CUESTIONARIO_"
-PARAMETROS = "Configuración › La IA › Parámetros"
+PARAMETROS = "Configuración › IA › Parámetros"
 
 # Los tipos de pregunta.
 UNA = "una"
@@ -132,7 +132,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
         "usos", VARIAS, "¿Qué quiere hacer con la plataforma? Puede marcar varias.", "Qué va a usar",
         opciones=(
             Opcion("tests", "Tests por correo",
-                   "Usted manda preguntas al correo de cada alumno y la IA corrige las respuestas. Después "
+                   "Usted envía preguntas al correo de cada alumno y la IA corrige las respuestas. Después "
                    "elige si llevan nota y cómo se corrigen."),
             Opcion("tareas", "Tareas grupales",
                    "Cada integrante recibe una pregunta sobre la entrega de su grupo y la IA corrige su respuesta."),
@@ -144,7 +144,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
                    "El curso se divide al azar en grupos, que pueden recibir versiones distintas de la pregunta."),
         ),
         nota="No lee archivos adjuntos ni se conecta con otras plataformas: la lista de alumnos y las "
-             f"entregas se suben desde la página. Lo que no marque queda oculto y se prende en {PARAMETROS}.",
+             f"entregas se suben desde la página. Lo que no marque queda oculto y se activa en {PARAMETROS}.",
     ),
     Pregunta(
         "con_nota", UNA, "En Tests, ¿llevan nota?", "Nota",
@@ -171,7 +171,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
         "autor_rubrica", UNA, "¿Quién escribe la rúbrica de cada pregunta?", "Rúbricas",
         opciones=(
             Opcion("ia", "La genera la IA y usted la revisa", "Usted la aprueba tal cual o la cambia antes."),
-            Opcion("docente", "La escribe usted", "En Configuración › Tests › Rúbricas, con «Escribir a mano»."),
+            Opcion("docente", "La escribe usted", "En Configuración › Tests › Rúbricas, con «Escribir manualmente»."),
         ),
         defecto="ia", cuando=((es("correccion", "rubrica"),),),
     ),
@@ -201,7 +201,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
                    "visto bueno."),
             Opcion("primero", "Apruebo las primeras semanas y después las suelto",
                    "Parte igual que la anterior. Cuando confíe en la pauta, en Configuración › "
-                   "Tests › Preguntas cambia las semanas que siguen a «el feedback sale solo»."),
+                   "Tests › Preguntas cambia las semanas que siguen a «el feedback se envía automáticamente»."),
             Opcion("auto", "Salen solas",
                    "El alumno recibe su corrección apenas la IA termina. Usted las ve después en "
                    "Resultados, y puede corregir una nota manualmente, con aviso al alumno."),
@@ -266,7 +266,7 @@ PREGUNTAS: tuple[Pregunta, ...] = (
 POR_CLAVE = {p.clave: p for p in PREGUNTAS}
 
 # Las partes del sitio que se ocultan si no se usan (parámetro MODULOS), con el
-# nombre de Configuración › La IA › Parámetros › Módulos activos
+# nombre de Configuración › IA › Parámetros › Módulos activos
 # (web/public/modulos.js), en el orden del sitio. Sin el parámetro el sitio
 # muestra todo, como IN5162.
 MODULOS = {"tests": "Tests por correo", "tareas": "Tareas grupales", "seguimiento": "Seguir el avance",
@@ -683,7 +683,7 @@ class Perfil:
                  f"Subir la lista de alumnos (columnas Nombre y Correo) en Configuración › {grupo} › Alumnos."]
         if tests:
             pasos.append("Escribir las preguntas en Configuración › Tests › Preguntas y revisar la pauta y los "
-                         "correos en Configuración › La IA › Prompts.")
+                         "correos en Configuración › IA › Prompts.")
         if self.sin_nota():
             pasos.append("Cada respuesta queda con su porcentaje de logro en Resultados. La persona no lo ve: "
                          "recibe solo comentarios.")
@@ -723,17 +723,17 @@ class Perfil:
         if ver:
             pasos.append(f"Lo que quiere seguir está en Resultados: {'; '.join(ver)}.")
         if tests and self.correccion() == "pauta":
-            pasos.append("Para probar una pauta nueva sobre respuestas ya corregidas: Configuración › La IA › "
+            pasos.append("Para probar una pauta nueva sobre respuestas ya corregidas: Configuración › IA › "
                          "Probar criterio.")
         elif tests:
             pasos.append("Escribir la rúbrica de cada pregunta en Configuración › Tests › Rúbricas, con «Escribir "
-                         "a mano»." if self.una("autor_rubrica") == "docente" else
+                         "manualmente»." if self.una("autor_rubrica") == "docente" else
                          "Generar las rúbricas de cada instancia en Configuración › Tests › Rúbricas y aprobarlas.")
             pasos.append("Una instancia con alguna rúbrica sin aprobar no se corrige, y Inicio dice cuál falta. "
                          "Para corregir con pauta: Configuración › Tests › Corrección.")
         # Probar criterio y Rúbricas no tienen casilla: van con la corrección.
         if any(m not in self.modulos() for m in MODULOS if m not in MODULOS_DE_CORRECCION.values()):
-            pasos.append("Lo que no marcó no aparece en el sitio. Se prende en Configuración › La IA › "
+            pasos.append("Lo que no marcó no aparece en el sitio. Se activa en Configuración › IA › "
                          "Parámetros › Módulos activos.")
         return pasos
 

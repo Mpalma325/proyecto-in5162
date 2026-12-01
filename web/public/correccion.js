@@ -65,7 +65,7 @@ export function originalidadDeHtml(html) {
 // ---------------------------------------------------------------- formato nuevo
 
 export const JSON_ILEGIBLE = "La IA devolvió un JSON incompleto o sin la lista de preguntas: no hay nota. "
-  + "Vuelve a corregirla o corrígela a mano.";
+  + "Vuelva a corregirla o corríjala manualmente.";
 
 function sinCerco(texto) {
   const t = String(texto ?? "").trim();

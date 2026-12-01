@@ -125,14 +125,14 @@ check("sin revisar todavía: lo explica y ofrece «Revisar el buzón»",
 poner("tests_semanales/cache/fuera_7.json", j({ instancia: 7, revisado: "2026-11-30T10:00:00-03:00", leidas: "revisadas",
   fuera: [] }));
 panel = await abrir();
-check("revisado y sin nada fuera: lo dice", texto(panel).includes("Nada fuera: todas las respuestas a Control 2 calzaron"),
+check("revisado y sin nada fuera: lo dice", texto(panel).includes("No hay respuestas fuera de la evaluación: todas las respuestas a Control 2 coinciden"),
   texto(panel));
 check("y se puede volver a revisar", Boolean(boton(panel, "Volver a revisar")));
 
 poner("tests_semanales/cache/fuera_7.json", j({ instancia: 7, revisado: "2026-11-30T10:00:00-03:00",
   leidas: "no se pudieron revisar: TimeoutError: lento", fuera: [] }));
 panel = await abrir();
-check("si no se pudieron revisar las leídas, se avisa", texto(panel).includes("No pude revisar las respuestas leídas en Gmail"),
+check("si no se pudieron revisar las leídas, se avisa", texto(panel).includes("No se pudieron revisar las respuestas leídas en Gmail"),
   texto(panel));
 
 const fuera = [
@@ -171,7 +171,7 @@ check("todos los alumnos, por nombre", j(de(de(selFab, "optgroup")[0], "option")
 check("la respuesta se puede leer", texto(filas[0]).includes("Mi respuesta.") && de(filas[2], "details").length === 0);
 const avisoSemestre = (f) => texto(f).includes("cuenta como suya en todo el semestre");
 check("una dirección que no es de ningún alumno avisa que asignarla vale para todo el semestre",
-  avisoSemestre(filas[1]) && texto(filas[2]).includes("Si la asignas a un alumno, fabian.casa@otro.test cuenta como suya"),
+  avisoSemestre(filas[1]) && texto(filas[2]).includes("Si se asigna a un alumno, fabian.casa@otro.test cuenta como suya"),
   texto(filas[2]));
 check("la de un alumno, no", !avisoSemestre(filas[0]));
 check("sin direcciones del semestre, no hay lista de ellas", !texto(panel).includes("para todo el semestre:"));
@@ -191,7 +191,7 @@ check("queda lo nuevo, lo de antes y lo que asignó otro mientras tanto",
     ["otro-1@x", "carla@alumnos.test"], ["pepe-1@otro.test", "gabriel@alumnos.test"]]), j([...asignado]));
 check("y lo de otra instancia", F.leerAsignados(archivos.get(F.RUTA_ASIGNADOS).texto, 9).get("otra@x") === "carla@alumnos.test");
 check("el registro dice qué se hizo", decodeURIComponent(guardado.cabeceras["x-in5162-detalle"] || "")
-  === "Asignó a mano 2 respuesta(s) de Control 2", j(guardado.cabeceras));
+  === "Asignó manualmente 2 respuesta(s) de Control 2", j(guardado.cabeceras));
 check("el aviso cuenta las que entran", texto(panel).includes("3 respuestas entran en la próxima evaluación de Control 2."),
   texto(panel).slice(-200));
 check("asignar la dirección desconocida la deja para todo el semestre, en el mismo guardado",
@@ -224,7 +224,7 @@ globalThis.fetch = async (url, op = {}) => (op.method === "PUT"
   ? new Response(JSON.stringify({ error: "El archivo cambió en la nube." }), { status: 412 }) : fetchBueno(url, op));
 selFab.value = "carla@alumnos.test";
 await clic(boton(panel, "Guardar lo asignado"));
-check("un rechazo se avisa", texto(panel).includes("No pude guardar: El archivo cambió en la nube."), texto(panel).slice(-200));
+check("un rechazo se avisa", texto(panel).includes("No se pudo guardar: El archivo cambió en la nube."), texto(panel).slice(-200));
 globalThis.fetch = fetchBueno;
 await clic(boton(panel, "Guardar lo asignado"));
 check("y al reintentar se guarda", F.leerAsignados(archivos.get(F.RUTA_ASIGNADOS).texto, 7).get("fab-1@otro.test")

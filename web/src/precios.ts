@@ -234,8 +234,8 @@ function elegir(ofertas: Oferta[], nombre: string, pedido: string): Busqueda {
   const distintos = new Map(ofertas.map((o) => [`${o.entrada}/${o.salida}`, o]));
   if (distintos.size > 1) {
     const cuales = [...distintos.values()].slice(0, 4).map((o) => `${o.nombreProveedor} ${o.entrada}/${o.salida}`);
-    return { aviso: `${pedido}: la fuente lo trae con precios distintos según el proveedor (${cuales.join(", ")}). `
-      + "Cárgalo a mano con el de quien te cobra." };
+    return { aviso: `${pedido}: la fuente lo informa con precios distintos según el proveedor (${cuales.join(", ")}). `
+      + "Ingréselo manualmente con el precio de su proveedor." };
   }
   const o = ofertas[0];
   // La caché no decide la ambigüedad: si no coincide entre ellos, se sugiere sin caché y se cobra como entrada.
@@ -319,7 +319,7 @@ export async function sugerirPrecios(modelos: string[], traer: Traer, fuentes: F
       tabla = f.leer(datos, hoy);
       consultadas.push({ nombre: f.nombre, enlace: f.enlace, consultado });
     } catch (e) {
-      avisos.push(`No pude consultar ${f.nombre}: ${(e as Error).message}.`);
+      avisos.push(`No se pudo consultar ${f.nombre}: ${(e as Error).message}.`);
       continue;
     }
     const proveedores = proveedoresDe(tabla);

@@ -214,9 +214,9 @@ def imprimir(informe: dict) -> int:
 
     # Lo que puede mandarle dos correos a un alumno, o contarlo mal: va primero.
     if informe.get("repetidos_en_lista"):
-        print(f"⚠ Ojo: {aviso_repetidos(informe['repetidos_en_lista'])}\n")
+        print(f"⚠ Atención: {aviso_repetidos(informe['repetidos_en_lista'])}\n")
     for d in informe.get("dos_correos", []):
-        print(f"⚠ Ojo: {aviso_dos_correos(informe['tarea'], d)}\n")
+        print(f"⚠ Atención: {aviso_dos_correos(informe['tarea'], d)}\n")
     if informe.get("desempacados"):
         print(f"Abrí los .rar: {', '.join(informe['desempacados'])}\n")
     for o in informe.get("rar_omitidos", []):

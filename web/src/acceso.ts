@@ -42,7 +42,7 @@ export const clavesDeCloudflare: ObtenerClaves = async (equipo, renovar) => {
     return guardadas.claves;
   }
   const r = await fetch(`https://${equipo}/cdn-cgi/access/certs`);
-  if (!r.ok) throw new Error(`No pude leer las claves de Access: ${r.status}`);
+  if (!r.ok) throw new Error(`No se pudieron leer las claves de Access: ${r.status}`);
   const { keys } = await r.json<{ keys: (JsonWebKey & { kid: string })[] }>();
   const claves: Claves = new Map();
   for (const k of keys) {

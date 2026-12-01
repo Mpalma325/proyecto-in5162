@@ -188,7 +188,7 @@ check("lo que falta se busca en la de respaldo", ver(pedidas) === '["genai-price
   && r.modelos["deepseek-chat"]?.fuente === "llm-prices" && es(r.modelos["deepseek-chat"], 0.27, 1.1));
 check("un modelo que ninguna trae queda en null", r.modelos["mi-modelo-local"] === null && r.fuentes.length === 2);
 r = await W.sugerirPrecios(["gpt-5.4-mini", "gpt-oss-120b"], traerCon({ "genai-prices": new Error("respondió 503"), "llm-prices": LLM }), fuentes, HOY);
-check("fuente principal caída: aviso y se usa la de respaldo", r.avisos[0] === "No pude consultar genai-prices: respondió 503."
+check("fuente principal caída: aviso y se usa la de respaldo", r.avisos[0] === "No se pudo consultar genai-prices: respondió 503."
   && r.fuente === "llm-prices" && r.modelos["gpt-5.4-mini"]?.fuente === "llm-prices" && r.modelos["gpt-oss-120b"] === null, ver(r));
 r = await W.sugerirPrecios(["gpt-4o"], traerCon({ "genai-prices": new Error("no respondió"), "llm-prices": new Error("respondió 500") }), fuentes, HOY);
 check("las dos caídas: dos avisos, nada sugerido", r.avisos.length === 2 && r.modelos["gpt-4o"] === null && r.fuente === null && !r.fuentes.length);
@@ -246,7 +246,7 @@ check("justo 10 veces todavía no se marca", P.decidirFila({ entrada: "7.5", sal
 check("dentro de 10 veces no se marca", P.decidirFila({ entrada: "0.5", salida: "4" }, [0.5, 4], sug).revisar === null);
 check("guardado en 0 y sugerido distinto: para revisar", P.decidirFila({ entrada: "0", salida: "0" }, [0, 0], sug).revisar !== null);
 check("el resumen cuenta cada caso", P.resumenDecisiones([{ accion: "llenar" }, { accion: "llenar", revisar: "x" }, { accion: "distinta" },
-  { accion: "sin-dato" }]) === "Se llenaron 2 modelos; 1 tiene otro precio (pulsa «Usar» si corresponde); 1 sin dato en la fuente; 1 para revisar.",
+  { accion: "sin-dato" }]) === "Se llenaron 2 modelos; 1 tiene otro precio (pulse «Usar» si corresponde); 1 sin dato en la fuente; 1 para revisar.",
   P.resumenDecisiones([{ accion: "llenar" }, { accion: "llenar", revisar: "x" }, { accion: "distinta" }, { accion: "sin-dato" }]));
 check("el resumen en singular", P.resumenDecisiones([{ accion: "llenar" }, { accion: "ambiguo" }])
   === "Se llenó 1 modelo; 1 con varios precios en la fuente.", P.resumenDecisiones([{ accion: "llenar" }, { accion: "ambiguo" }]));

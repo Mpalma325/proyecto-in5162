@@ -78,7 +78,7 @@ con los correos de ese grupo a recolectar y a corregir (este último con
 ## Parámetros
 
 Modelo, temperatura, tokens, escala de notas de Tareas, tarea por defecto y
-grupos se editan en la página (Configuración › La IA › Parámetros) y quedan en
+grupos se editan en la página (Configuración › IA › Parámetros) y quedan en
 D1. La escala de Tests no es un parámetro: vive en `escala_notas.json` del
 semestre y la cambia el trabajo `datos.escala`. Antes
 de cada trabajo el motor los lee y se los pasa al script como variables de

@@ -300,10 +300,10 @@ with semestre_desechable(base="_template", sid="_tmp_chequeo_correos") as (sid, 
     with patch.object(generar, "generar_preguntas", side_effect=_preguntas), redirect_stdout(salida):
         generar.main("T9", [carpeta / "T9-Pedro.html"], interactivo=False)
     check("generar también lo avisa, y cuenta los alumnos sin repetir",
-          "⚠ Ojo: nina@x.cl está repetido" in salida.getvalue() and "| 2 alumnos en CSV |" in salida.getvalue(),
+          "⚠ Atención: nina@x.cl está repetido" in salida.getvalue() and "| 2 alumnos en CSV |" in salida.getvalue(),
           salida.getvalue()[:400])
     check("el correo repetido sale como «Ojo» en el chequeo",
-          "⚠ Ojo: nina@x.cl está repetido" in impreso.getvalue(), impreso.getvalue()[:400])
+          "⚠ Atención: nina@x.cl está repetido" in impreso.getvalue(), impreso.getvalue()[:400])
 
     titulo("9. un alumno con dos correos en una tarea: se avisa, no se bloquea")
     # Pedro tiene su entrega, que calza con la lista (pedro@x.cl), y en
@@ -324,7 +324,7 @@ with semestre_desechable(base="_template", sid="_tmp_chequeo_correos") as (sid, 
     with redirect_stdout(impreso):
         chequeo.imprimir(informe)
     check("en la pantalla, como «Ojo»",
-          "⚠ Ojo: En T9, Pedro Ulloa Vera tiene dos correos: pedro.ulloa@otro.cl y pedro@x.cl "
+          "⚠ Atención: En T9, Pedro Ulloa Vera tiene dos correos: pedro.ulloa@otro.cl y pedro@x.cl "
           "(T9-Pedro.html y T9-Viejo.html)." in impreso.getvalue(), impreso.getvalue()[:600])
     storage.escribir_csv("T9", [])
     check("sin la fila vieja no hay aviso", chequeo.revisar("T9")["dos_correos"] == [])

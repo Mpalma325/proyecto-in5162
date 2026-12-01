@@ -155,7 +155,7 @@ El instalador prueba la clave pidiéndole al modelo una respuesta corta. Así sa
 
 **`OpenAI no deja usar esta clave (403: ...). Revise en platform.openai.com que la cuenta y el proyecto de la clave estén activos.`** Después de «403:» viene el motivo que dio OpenAI. Entre a `platform.openai.com` con la cuenta del curso y resuelva el aviso que muestre sobre la cuenta. Si el proyecto de la clave fue archivado, cree una clave nueva en el proyecto por defecto (página 2, sección 2.2) y péguela.
 
-**`La clave sirve, pero la cuenta no tiene el modelo gpt-5.4-mini, que es el que se usa por defecto, así que no se pudo comprobar el saldo. ...`** No detiene la instalación. Después de instalar, en el sitio, abra Configuración › La IA › Parámetros y cambie el modelo por uno que su cuenta de OpenAI tenga disponible (página 4, sección 4.1). Revise también el saldo en `platform.openai.com/settings/organization/billing`: esta prueba no alcanzó a comprobarlo.
+**`La clave sirve, pero la cuenta no tiene el modelo gpt-5.4-mini, que es el que se usa por defecto, así que no se pudo comprobar el saldo. ...`** No detiene la instalación. Después de instalar, en el sitio, abra Configuración › IA › Parámetros y cambie el modelo por uno que su cuenta de OpenAI tenga disponible (página 4, sección 4.1). Revise también el saldo en `platform.openai.com/settings/organization/billing`: esta prueba no alcanzó a comprobarlo.
 
 **`No se pudo conectar a OpenAI (...)`** o **`OpenAI respondió ...: ...`** OpenAI no respondió bien. Presione Enter para reintentar; si después del número viene un mensaje de OpenAI, ese mensaje dice la causa.
 
@@ -325,15 +325,15 @@ Las operaciones del enlace corren los mismos comandos que la terminal, así que 
 
 **No llega el código para entrar.** Revise la carpeta de spam. El correo tiene que estar escrito igual que en la lista del equipo. Para ver la lista, corra `python3 instalar.py acceso` en Cloud Shell: la muestra en la línea `Hoy entran:`. Si el correo falta o está mal escrito, escriba la lista corregida (página 5, sección 5.5); si está bien, presione Ctrl+C para salir sin cambiar nada.
 
-**La página carga pero no muestra datos, o dice `No pude cargar la página: ...`.** Corra `python3 instalar.py estado`. Si `Access configurado` o `sitio publicado` tienen `✗`, corra `python3 instalar.py`.
+**La página carga pero no muestra datos, o dice `No se pudo cargar la página: ...`.** Corra `python3 instalar.py estado`. Si `Access configurado` o `sitio publicado` tienen `✗`, corra `python3 instalar.py`.
 
-**Al crear un semestre: `No encontré la plantilla de semestre en R2.`** La plantilla no se subió. Corra `python3 instalar.py` en Cloud Shell y vuelva a crear el semestre.
+**Al crear un semestre: `No se encontró la plantilla de semestre en R2.`** La plantilla no se subió. Corra `python3 instalar.py` en Cloud Shell y vuelva a crear el semestre.
 
 **Al crear un semestre: `Usa un identificador como 2027-1: letras, números, punto o guion.`** El identificador tiene espacios u otros caracteres. Escríbalo de nuevo.
 
 **Al crear un semestre: `El semestre ... ya existe: elígelo en la lista de arriba.`** Ya está creado. Elíjalo en «Semestre activo».
 
-**La simulación del envío dice `Nada por enviar.`** El motor no encontró alumnos pendientes para esa instancia. Si todavía no la mandó, la lista de alumnos no se leyó: revise en Configuración › Tests › Alumnos que la tabla tenga las columnas `Nombre` y `Correo`, escritas así, y una fila por alumno (página 4, sección 4.3). Si no las tiene, corrija el archivo y súbalo de nuevo con «Reemplazar con un CSV…».
+**La simulación del envío dice `Nada por enviar.`** El motor no encontró alumnos pendientes para esa instancia. Si todavía no la envió, la lista de alumnos no se leyó: revise en Configuración › Tests › Alumnos que la tabla tenga las columnas `Nombre` y `Correo`, escritas así, y una fila por alumno (página 4, sección 4.3). Si no las tiene, corrija el archivo y súbalo de nuevo con «Reemplazar con un CSV…».
 
 **La evaluación encuentra 0 respuestas.** El sistema toma los correos de la bandeja de entrada del correo del curso: los sin leer y, si ya se abrieron en Gmail, solo los que responden el correo de la pregunta de su alumno. Revise si las respuestas están archivadas o en spam y devuélvalas a la bandeja de entrada. Las que se abrieron sin responder ese correo aparecen en «Respuestas fuera de la evaluación», debajo del formulario de evaluar, y se asignan ahí. Lo que llegó después del cierre tampoco cuenta: queda en «Respuestas tardías». Revise también que los alumnos hayan respondido al correo de la pregunta.
 

@@ -243,7 +243,7 @@ export function vistaCriterios({ semestre, alCambiar = () => {}, alGuardar = () 
     try {
       mostrarQueCambia(await calcularQueCambia());
     } catch (e) {
-      queCambia.replaceChildren(caja("aviso", `No pude revisar las rúbricas: ${e.message}`));
+      queCambia.replaceChildren(caja("aviso", `No se pudieron revisar las rúbricas: ${e.message}`));
     } finally {
       ver.disabled = !hayCambios();
     }
@@ -257,7 +257,7 @@ export function vistaCriterios({ semestre, alCambiar = () => {}, alGuardar = () 
     try {
       cambio = await calcularQueCambia();
     } catch (e) {
-      mensaje.replaceChildren(caja("aviso", `No pude revisar las rúbricas: ${e.message}`));
+      mensaje.replaceChildren(caja("aviso", `No se pudieron revisar las rúbricas: ${e.message}`));
       guardar.disabled = false;
       return;
     }
@@ -284,12 +284,12 @@ export function vistaCriterios({ semestre, alCambiar = () => {}, alGuardar = () 
       trabajo = copia(cambio.nuevos);
       dibujarTodo();
       mensaje.replaceChildren(caja("exito", cambio.quedanViejas.length
-        ? el("span", {}, "Guardado. Genera de nuevo las rúbricas desactualizadas en ",
+        ? el("span", {}, "Guardado. Genere de nuevo las rúbricas desactualizadas en ",
           el("a", { href: "#datos/rubricas" }, "Rúbricas"), ".")
         : "Guardado."));
       alGuardar();
     } catch (e) {
-      mensaje.replaceChildren(caja("aviso", el("span", {}, `No pude guardar: ${e.message} `,
+      mensaje.replaceChildren(caja("aviso", el("span", {}, `No se pudo guardar: ${e.message} `,
         el("button", { class: "secundario", type: "button", onclick: cargar }, "Recargar"))));
       revisar();
     }
@@ -301,7 +301,7 @@ export function vistaCriterios({ semestre, alCambiar = () => {}, alGuardar = () 
   volver.addEventListener("click", async () => {
     if (!base) return;
     if (hayCambios() && !await confirmar("Se reemplaza lo que hay en pantalla por los criterios de la plataforma. "
-      + "No se guarda hasta que pulses Guardar.", "Reemplazar")) return;
+      + "No se guarda hasta pulsar Guardar.", "Reemplazar")) return;
     trabajo = copia(base);
     provisorios.clear();
     dibujarTodo(false);
@@ -355,10 +355,10 @@ export function vistaCriterios({ semestre, alCambiar = () => {}, alGuardar = () 
       }
       if (!datos || !Array.isArray(datos.criterios)) {
         cuerpo.replaceChildren(caja("aviso", leido
-          ? el("span", {}, "criterios.json del semestre no se entiende. ", base ? "Puedes partir de los de la plataforma y "
+          ? el("span", {}, "criterios.json del semestre no se entiende. ", base ? "Puede partir de los de la plataforma y "
             + "guardarlos encima." : "", base ? el("button", { class: "secundario", type: "button", onclick: () => {
             vigentes = { criterios: [] }; trabajo = copia(base); dibujarTodo(); } }, "Partir de los de la plataforma") : null)
-          : "No pude leer los criterios de la plataforma."));
+          : "No se pudieron leer los criterios de la plataforma."));
         return;
       }
       vigentes = copia(datos);
@@ -370,7 +370,7 @@ export function vistaCriterios({ semestre, alCambiar = () => {}, alGuardar = () 
           + "mientras no se arreglen, no se generan rúbricas."));
       }
     } catch (e) {
-      cuerpo.replaceChildren(caja("aviso", `No pude leer los criterios: ${e.message}`));
+      cuerpo.replaceChildren(caja("aviso", `No se pudieron leer los criterios: ${e.message}`));
     }
   }
 

@@ -21,12 +21,12 @@ Para cargar a los estudiantes siga los siguientes pasos:
 ## Editar la lista
 
 - Cada celda se edita con un clic. «+ Agregar fila» suma un estudiante y la «×» al final de la fila lo quita.
-- «Guardar cambios» aplica lo editado. «Descargar CSV» baja la lista tal como está.
+- «Guardar cambios» aplica lo editado. «Descargar CSV» descarga la lista tal como está.
 - Si sale de Configuración con cambios sin guardar, el navegador pregunta antes.
 
 «Guardar cambios» no guarda si falta la columna Correo, si una fila no tiene correo o si un correo se repite (sin distinguir mayúsculas). El aviso dice qué filas revisar.
 
-Si el curso usa grupos, la plataforma reparte a los estudiantes entre ellos de manera aleatoria en el primer envío real. Cada grupo recibe sus preguntas. Este reparto lo realiza la plataforma; no necesita asignarlo a mano.
+Si el curso usa grupos, la plataforma reparte a los estudiantes entre ellos de manera aleatoria en el primer envío real. Cada grupo recibe sus preguntas. Este reparto lo realiza la plataforma; no necesita asignarlo manualmente.
 
 El grupo de quien ya recibió un test queda fijo: su celda de Grupo no se puede editar, y un aviso sobre la tabla dice cuántos estudiantes están en ese caso. Si un archivo cargado con «Reemplazar con un CSV…» les cambia el grupo, «Guardar cambios» no guarda y dice a quiénes.
 

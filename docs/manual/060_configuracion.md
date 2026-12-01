@@ -2,7 +2,7 @@
 titulo: Configuración inicial
 modulos: siempre
 ---
-Antes de enviar las primeras preguntas, la plataforma necesita conocer tres cosas:
+Antes de enviar las primeras preguntas, la plataforma necesita conocer tres aspectos:
 
 - De qué semestre se trata.
 - Quiénes son los estudiantes y qué preguntas se usarán.

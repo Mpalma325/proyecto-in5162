@@ -54,7 +54,7 @@ export function leerHorario(valor) {
     const p = valor[parte];
     if (!p || typeof p !== "object") return { horario: null, error: `Falta el día y la hora de ${QUE[parte]}.` };
     const dia = DIAS.find((d) => sinTildes(d) === sinTildes(p.dia));
-    if (!dia) return { horario: null, error: `Elige el día de ${QUE[parte]}.` };
+    if (!dia) return { horario: null, error: `Elija el día de ${QUE[parte]}.` };
     if (!String(p.hora ?? "").trim()) return { horario: null, error: `Falta la hora de ${QUE[parte]}.` };
     const hora = horaValida(p.hora);
     if (!hora) return { horario: null, error: `La hora de ${QUE[parte]} («${String(p.hora).trim()}») no es válida.` };

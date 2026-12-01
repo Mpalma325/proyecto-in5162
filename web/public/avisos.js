@@ -58,14 +58,14 @@ export function correosRepetidos(alumnos) {
   return repetidos;
 }
 
-/** Lo que sigue a «Ojo:» cuando hay correos repetidos en la lista de alumnos. */
+/** Lo que sigue a «Atención:» cuando hay correos repetidos en la lista de alumnos. */
 export function textoRepetidos(correos) {
   return correos.length === 1
     ? `${correos[0]} está repetido en la lista de alumnos: cuenta una vez, con la última fila.`
     : `${enumerar(correos)} están repetidos en la lista de alumnos: cada uno cuenta una vez, con la última fila.`;
 }
 
-/** Lo que sigue a «Ojo:» cuando un alumno tiene dos correos en una tarea (dos_correos del chequeo). */
+/** Lo que sigue a «Atención:» cuando un alumno tiene dos correos en una tarea (dos_correos del chequeo). */
 export function textoDosCorreos(tarea, d) {
   const n = d.correos.length;
   const archivos = d.archivos?.length ? ` (${enumerar(d.archivos)})` : "";

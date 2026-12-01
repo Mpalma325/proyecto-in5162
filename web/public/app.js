@@ -572,7 +572,7 @@ function botonCopiar(correos) {
       await navigator.clipboard.writeText(lista);
     } catch {
       // Sin permiso para el portapapeles: se muestran para copiarlos a mano.
-      window.prompt("Copia los correos:", lista);
+      window.prompt("Copie los correos:", lista);
       return;
     }
     boton.textContent = correos.length === 1 ? "Correo copiado" : `${correos.length} correos copiados`;
@@ -795,7 +795,7 @@ function seccionGrupos() {
   if (!pg.length || distintos.size < 2) {
     return [
       caja("info", estado.grupos.length >= 2
-        ? `Los filtros dejan un solo grupo: marca ${estado.grupos.length === 2 ? "los dos" : "al menos dos"} en Grupos `
+        ? `Los filtros dejan un solo grupo: marque ${estado.grupos.length === 2 ? "los dos" : "al menos dos"} en Grupos `
           + "para compararlos."
         : "Este semestre no tiene dos grupos."),
       pg.length ? tablaResumen : null,
@@ -1283,8 +1283,8 @@ function formularioAjuste(c) {
     }
     const conAviso = avisar.checked;
     if (!await confirmar(`Cambiar la nota de ${c.Nombre}, ${mencionItem(c.Item)}: ${c.NotaTexto || "sin nota"} → ${n}.\n\n`
-      + (conAviso ? "Le llega un correo real con la nota nueva. ¿Confirmas?"
-        : "No se le envía correo. ¿Confirmas?"),
+      + (conAviso ? "Le llega un correo real con la nota nueva. ¿Confirma?"
+        : "No se le envía correo. ¿Confirma?"),
     conAviso ? "Cambiar y avisar" : "Cambiar la nota", conAviso ? "real" : "")) return;
     boton.disabled = true;
     try {
@@ -1303,10 +1303,10 @@ function formularioAjuste(c) {
       });
     } catch (e) {
       boton.disabled = false;
-      destino.replaceChildren(caja("aviso", `No pude pedir el ajuste: ${e.message}`));
+      destino.replaceChildren(caja("aviso", `No se pudo solicitar el ajuste: ${e.message}`));
     }
   });
-  return el("details", { class: "ajuste" }, el("summary", {}, "Ajustar nota a mano"),
+  return el("details", { class: "ajuste" }, el("summary", {}, "Ajustar nota manualmente"),
     el("div", { class: "contenido" },
       el("p", { class: "nota-pie" }, "Queda registrado con el motivo. Sin la casilla, el alumno no recibe correo."),
       el("div", { class: "fila-campos" }, el("label", { class: "campo" }, "Nota nueva", nota),
@@ -1466,7 +1466,7 @@ function seccionDudas() {
   }
   const intro = el("p", { class: "nota-pie" }, "Lo que los alumnos preguntaron al contestar su corrección, de Tests y "
     + "de Tareas, y lo que les respondió la IA. Todo el semestre, sin filtros; lo más reciente arriba.");
-  if (vistaDudas.error) return [intro, caja("aviso", `No pude leer el registro del semestre: ${vistaDudas.error}`)];
+  if (vistaDudas.error) return [intro, caja("aviso", `No se pudo leer el registro del semestre: ${vistaDudas.error}`)];
   if (!vistaDudas.lista) return [intro, el("p", { class: "tenue" }, "Cargando las dudas…")];
   if (!vistaDudas.lista.length) return [intro, caja("info", "Este semestre ningún alumno ha contestado su corrección con una duda.")];
 
@@ -1509,10 +1509,10 @@ function seccionAjustes() {
       .catch((e) => { if (ajustes.semestre === id) ajustes.error = e.message; })
       .finally(() => { if (ajustes.semestre === id && estado.pestana === "Ajustes") dibujarPestana(); });
   }
-  const intro = el("p", { class: "nota-pie" }, "Notas cambiadas a mano. Todo el semestre, sin filtros.");
-  if (ajustes.error) return [intro, caja("aviso", `No pude leer el registro del semestre: ${ajustes.error}`)];
+  const intro = el("p", { class: "nota-pie" }, "Notas ajustadas manualmente. Todo el semestre, sin filtros.");
+  if (ajustes.error) return [intro, caja("aviso", `No se pudo leer el registro del semestre: ${ajustes.error}`)];
   if (!ajustes.lista) return [intro, el("p", { class: "tenue" }, "Cargando los ajustes…")];
-  if (!ajustes.lista.length) return [intro, caja("info", "Este semestre no tiene notas ajustadas a mano.")];
+  if (!ajustes.lista.length) return [intro, caja("info", "Este semestre no tiene notas ajustadas manualmente.")];
 
   const enRoster = new Set(estado.filas.map((f) => String(f.Correo).toLowerCase()));
   const fecha = (a) => { const d = fechaValida(a.Cuando); return d ? fechaHora(d) : a.Cuando; };
@@ -1795,7 +1795,7 @@ async function iniciar() {
     activos = modulos;
     estado.semestres = semestres;
     if (!semestres.length) {
-      app.replaceChildren(caja("aviso", "Todavía no hay datos. Súbelos desde el equipo que opera el curso con: "
+      app.replaceChildren(caja("aviso", "Todavía no hay datos. Súbalos desde el equipo que opera el curso con: "
         + "python -m modulos.web.subir"));
       return;
     }
@@ -1805,7 +1805,7 @@ async function iniciar() {
     if (alumnoPedido) { estado.alumno = alumnoPedido; estado.irAFicha = true; }
     dibujar();
   } catch (e) {
-    app.replaceChildren(caja("aviso", `No pude cargar los resultados: ${e.message}`));
+    app.replaceChildren(caja("aviso", `No se pudieron cargar los resultados: ${e.message}`));
   }
 }
 

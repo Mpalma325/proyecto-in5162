@@ -14,14 +14,14 @@ export const PROMPTS = {
     variables: ["{NOMBRE}", "{TEMA}", "{FECHA_ENTREGA}", "{BLOQUE_PREGUNTAS}", "{SEMANA}", "{TITULO}", "{ESCALA}"] },
   "tests_semanales/prompts/evaluar_respuesta.md": {
     titulo: "Cómo corrige la IA cada respuesta",
-    uso: "Pruébalo antes en Configuración › La IA › Probar criterio. Salida en JSON («puntaje» por pregunta y "
+    uso: "Pruébelo antes en Configuración › IA › Probar criterio. Salida en JSON («puntaje» por pregunta y "
       + "«originalidad») o en HTML con NOTA FINAL y ORIGINALIDAD.",
     variables: ["{{PREGUNTAS}}", "{{PAUTAS}}"],
     // El formato lo decide el texto (correccion.pide_json): cada uno busca sus etiquetas.
     obligatorias: (texto) => (pideJson(texto) ? ['"puntaje"', '"originalidad"'] : ["NOTA FINAL:", "ORIGINALIDAD:"]) },
   "tests_semanales/prompts/correo_correccion.md": {
     titulo: "Correo con la corrección",
-    uso: "{EVALUACION} es lo que escribe la IA; lo demás sale igual para todos.",
+    uso: "{EVALUACION} es lo que escribe la IA; lo demás es igual para todos.",
     variables: ["{NOMBRE}", "{EVALUACION}"] },
   "tests_semanales/prompts/tutoria.md": {
     titulo: "Cómo responde la IA las dudas de los alumnos",

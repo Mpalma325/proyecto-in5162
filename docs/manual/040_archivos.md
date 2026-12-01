@@ -41,7 +41,7 @@ Desde una planilla, guarde una copia en formato CSV:
 
 Los nombres de los menús pueden variar un poco según la versión del programa.
 
-Para cargar el archivo, use «Reemplazar con un CSV…» en la pestaña correspondiente de Configuración (en Preguntas, en la vista «Tabla completa») y después «Guardar cambios». También puede no exportar nada: la lista de estudiantes y las preguntas se editan directo en Configuración, con «+ Agregar fila» y «+ Nueva instancia».
+Para cargar el archivo, use «Reemplazar con un CSV…» en la pestaña correspondiente de Configuración (en Preguntas, en la vista «Tabla completa») y después «Guardar cambios». También puede no exportar nada: la lista de estudiantes y las preguntas se editan directamente en Configuración, con «+ Agregar fila» y «+ Nueva instancia».
 
 ## Copias de seguridad
 

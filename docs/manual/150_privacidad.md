@@ -11,7 +11,7 @@ Esta sección describe dónde quedan los datos y quién los recibe. Las garantí
 ## Dónde quedan los datos
 
 - Los archivos de cada semestre (estudiantes, preguntas, notas y el registro con las respuestas) están en Cloudflare R2, y el estado del sitio (semestres, trabajos, parámetros y el registro de cambios) en Cloudflare D1, en la cuenta de Cloudflare donde se instaló el curso.
-- El motor que corre los envíos y las correcciones está en Google Cloud Run, en la región elegida al instalar (`us-central1` si no se cambió). La clave de la IA y la contraseña del correo están en Google Secret Manager y nunca pasan por la plataforma.
+- El motor que ejecuta los envíos y las correcciones está en Google Cloud Run, en la región elegida al instalar (`us-central1` si no se cambió). La clave de la IA y la contraseña del correo están en Google Secret Manager y nunca pasan por la plataforma.
 - Los correos pasan por la cuenta de Gmail del curso. Las preguntas, la retroalimentación y las respuestas de los estudiantes quedan también en ese buzón.
 
 ## Cuánto se conservan

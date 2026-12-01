@@ -2,7 +2,7 @@
 titulo: CSV de preguntas
 modulos: tests
 ---
-Una fila es una instancia (un test, un control, una evaluación), con hasta tres preguntas por grupo. Un semestre que subió «Preguntas por test» (Configuración › Semestre › Notas y correo) lee también `P4` y las que siguen, hasta ese número. Lo normal es armarla en Configuración › Tests › Preguntas, que escribe estas columnas sola; a mano conviene tocar solo los textos. La vista «Tabla completa» de esa pestaña tiene «Descargar CSV» para bajar el archivo con sus columnas.
+Una fila es una instancia (un test, un control, una evaluación), con hasta tres preguntas por grupo. Un semestre que subió «Preguntas por test» (Configuración › Semestre › Notas y correo) lee también `P4` y las que siguen, hasta ese número. Lo habitual es prepararla en Configuración › Tests › Preguntas, que escribe estas columnas automáticamente; manualmente conviene modificar solo los textos. La vista «Tabla completa» de esa pestaña tiene «Descargar CSV» para descargar el archivo con sus columnas.
 
 | Columna | Descripción | Tipo de dato | Obligatoria |
 |---|---|---|---|
@@ -12,7 +12,7 @@ Una fila es una instancia (un test, un control, una evaluación), con hasta tres
 | Estado | `borrador` o `confirmada` | Texto | No. Vacía: confirmada; un valor desconocido: borrador |
 | Envio | Fecha y hora de envío con la zona de Santiago, por ejemplo `2026-10-19T10:15:00-03:00` | Fecha | No |
 | Cierre | Fecha y hora de cierre, con el mismo formato. El correo la muestra como fecha de entrega | Fecha | No |
-| Revision | `auto` (corrige y manda el feedback) o `revisar` (deja las correcciones en Tests › Revisar) | Texto | No |
+| Revision | `auto` (corrige y envía el feedback) o `revisar` (deja las correcciones en Tests › Revisar) | Texto | No |
 | Tema | Va en el asunto y en el correo | Texto | No |
 | Fecha de Entrega | Texto libre que se usa si Cierre está vacía | Texto | No |
 | G1 P1 a P3 | Enunciados del primer grupo | Texto | Al menos una pregunta en algún grupo |
@@ -37,7 +37,7 @@ Un semestre con Control y Tratamiento (2026-2 y anteriores) usa `Control P1` a `
 
 ## Asignación a estudiantes
 
-Todos los estudiantes reciben las preguntas de la instancia. Si el curso usa grupos, la plataforma reparte a los estudiantes entre ellos de manera aleatoria y pareja en el primer envío real, y cada grupo recibe su versión de las preguntas o, si no tiene una propia, la del primer grupo.
+Todos los estudiantes reciben las preguntas de la instancia. Si el curso usa grupos, la plataforma reparte a los estudiantes entre ellos de manera aleatoria y equilibrada en el primer envío real, y cada grupo recibe su versión de las preguntas o, si no tiene una propia, la del primer grupo.
 
 ## Errores comunes en el CSV de preguntas
 
@@ -45,10 +45,10 @@ Todos los estudiantes reciben las preguntas de la instancia. Si el curso usa gru
 |---|---|---|
 | Ids repetidos (dos filas con Instancia 3) | La fila repetida no se usa y la plataforma avisa | Dar un id distinto a cada instancia |
 | Dos instancias con el mismo tipo y número (dos «Control 2») | La plataforma avisa | Cambiar el número de una |
-| La misma pregunta en dos instancias | La plataforma avisa, pero guarda igual y las dos instancias se envían | Si no fue a propósito, cambiar el enunciado de una |
+| La misma pregunta en dos instancias | La plataforma avisa, pero guarda de todos modos y las dos instancias se envían | Si no fue a propósito, cambiar el enunciado de una |
 | Enunciado vacío | La instancia no se puede confirmar sin preguntas | Completar o eliminar la pregunta |
 | Pauta vacía | El editor avisa que falta la pauta | Escribir la pauta |
-| Comillas mal cerradas | El archivo se lee mal y las columnas se desplazan | Reexportar desde la hoja de cálculo; no editar el CSV a mano |
+| Comillas mal cerradas | El archivo se lee mal y las columnas se desplazan | Reexportar desde la hoja de cálculo; no editar el CSV manualmente |
 | Columnas Semana e Instancia a la vez | El archivo da error al leerse | Dejar solo Instancia |
 | Respuesta correcta incluida en el enunciado | Se filtra la respuesta a los estudiantes | Llevarla a la pauta |
 | Tildes y ñ ilegibles | Preguntas con caracteres extraños | Guardar como CSV UTF-8 |

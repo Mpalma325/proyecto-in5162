@@ -29,7 +29,7 @@ export const nombresActivos = (activos) => MODULOS.filter((m) => seMuestra(activ
 /** Bajo el título de una sección que no le toca al curso, de qué es. */
 function deQueModulo(s) {
   const nombres = MODULOS.filter((m) => s.modulos.includes(m.id)).map((m) => m.nombre);
-  return nombres.length ? `De ${nombres.join(" o ")}: apagado en este curso.`
+  return nombres.length ? `De ${nombres.join(" o ")}: desactivado en este curso.`
     : "De un módulo que este sitio todavía no tiene.";
 }
 
@@ -73,9 +73,9 @@ async function iniciar() {
   const contenido = el("div");
   todo.addEventListener("change", () => dibujar(contenido, activos, todo.checked));
   app.replaceChildren(
-    el("p", { class: "nota-pie" }, `Módulos encendidos: ${nombresActivos(activos).join(", ")}. Se cambian en `,
-      el("a", { href: DONDE_SE_ACTIVAN }, "Configuración › La IA › Parámetros"), "."),
-    el("label", { class: "interruptor" }, todo, "Mostrar también lo que está apagado"),
+    el("p", { class: "nota-pie" }, `Módulos activos: ${nombresActivos(activos).join(", ")}. Se cambian en `,
+      el("a", { href: DONDE_SE_ACTIVAN }, "Configuración › IA › Parámetros"), "."),
+    el("label", { class: "interruptor" }, todo, "Mostrar también los módulos desactivados"),
     contenido);
   dibujar(contenido, activos, false);
 }

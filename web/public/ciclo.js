@@ -186,7 +186,7 @@ export function armarCiclo(notas, rutasResumen, preguntas, configuracion = null)
  */
 export function textoSinPaso(c) {
   if (c.vacio?.()) {
-    return [`Todavía no hay ${c.legado ? "semanas" : "instancias"}. Créalas en `,
+    return [`Todavía no hay ${c.legado ? "semanas" : "instancias"}. Créelas en `,
       el("a", { href: "/datos#datos/preguntas" }, "Configuración › Tests › Preguntas"), "."];
   }
   return [c.legado ? "Todas las semanas de preguntas.csv ya se enviaron y evaluaron."
@@ -217,7 +217,7 @@ export function flechasCiclo(c, enlace) {
     return el("div", { class: "flechas-estado" },
       flecha("actual", "Enviar", enlace(nombre, "enviar", n), notaEnvio),
       flecha("pendiente", "Entrega", textoEntrega, !entrega.fecha ? "sin fecha en preguntas.csv"
-        : entrega.fecha < new Date() ? "ya pasó: revisa la fecha" : null),
+        : entrega.fecha < new Date() ? "ya pasó: revise la fecha" : null),
       flecha("pendiente", "Evaluar", "Después de la entrega"));
   }
   const cerro = entrega.fecha ? entrega.fecha <= new Date() : false;
@@ -226,11 +226,11 @@ export function flechasCiclo(c, enlace) {
   if (!entrega.fecha) {
     return el("div", { class: "flechas-estado" }, enviada,
       flecha("pendiente", "Entrega", textoEntrega, "sin fecha en preguntas.csv"),
-      flecha("actual", "Ahora toca", enlace("Evaluar las respuestas", "evaluar", n), "cuando corresponda"));
+      flecha("actual", "Siguiente paso", enlace("Evaluar las respuestas", "evaluar", n), "cuando corresponda"));
   }
   return el("div", { class: "flechas-estado" }, enviada,
     flecha(cerro ? "hecha" : "actual", cerro ? "La entrega cerró" : "La entrega cierra", textoEntrega,
       enCuanto(entrega.fecha)),
-    flecha(cerro ? "actual" : "pendiente", cerro ? "Ahora toca" : "Después",
+    flecha(cerro ? "actual" : "pendiente", cerro ? "Siguiente paso" : "Después",
       enlace("Evaluar las respuestas", "evaluar", n), cerro ? "esperan en el buzón del curso" : "cuando cierre la entrega"));
 }

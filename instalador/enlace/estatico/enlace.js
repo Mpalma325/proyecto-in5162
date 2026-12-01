@@ -650,7 +650,7 @@ async function detener() {
 }
 
 async function olvidar() {
-  if (!confirm("¿Borrar de este servicio sus claves y esta instalación? Lo que ya se creó en sus cuentas no se toca. Para seguir después tendrá que escribir las claves de nuevo.")) return;
+  if (!confirm("¿Borrar de este servicio sus claves y esta instalación? Lo que ya se creó en sus cuentas no se modifica. Para seguir después tendrá que escribir las claves de nuevo.")) return;
   try {
     await api("POST", `/api/trabajos/${E.trabajo}/olvidar`, {});
     E.trabajo = "";
@@ -1018,7 +1018,7 @@ async function bajarRespaldo() {
 }
 
 async function borrarRespaldo() {
-  if (!confirm("¿Borrar el respaldo de este servicio? Su copia descargada no se toca.")) return;
+  if (!confirm("¿Borrar el respaldo de este servicio? Su copia descargada no se modifica.")) return;
   try {
     await api("POST", `/api/trabajos/${E.op.trabajo}/borrar-respaldo`, {});
     $("#op-respaldo").hidden = true;

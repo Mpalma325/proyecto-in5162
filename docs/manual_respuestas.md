@@ -248,7 +248,7 @@ Ciclo, en la página Tareas (`web/public/tareas.js:31-69`):
 3. Recolectar respuestas: solo lee el buzón y se puede repetir (`web/public/tareas.js:37-41`).
 4. Corregir: el modelo corrige. Viene marcada «Revisarlas antes de mandar el feedback», y las correcciones quedan abajo para leerlas, editarlas y mandarlas (`web/public/tareas.js:42-61`).
 
-Aparte están «Segunda oportunidad», una pregunta nueva para quien no respondió dentro del plazo (`web/public/tareas.js:850`), y «Puntajes», de solo lectura. Las notas de Tareas usan su propia escala, en Configuración › La IA › Parámetros (`web/public/datos.js:1096-1164`).
+Aparte están «Segunda oportunidad», una pregunta nueva para quien no respondió dentro del plazo (`web/public/tareas.js:850`), y «Puntajes», de solo lectura. Las notas de Tareas usan su propia escala, en Configuración › IA › Parámetros (`web/public/datos.js:1096-1164`).
 
 ### 6.8 El historial
 
@@ -355,7 +355,7 @@ No. El sitio no tiene un correo libre al curso. Lo único que el docente manda a
 
 **P51.** «PREGUNTAR vienen todos por defecto o el usuario puede armar una nueva base?»
 
-Vienen por defecto y se pueden editar. Al crear un semestre se copian los textos de `semestres/_template/` (`web/public/datos.js:1213-1236`). Cada semestre tiene los suyos, y se editan en Configuración › La IA › Prompts (`web/public/datos.js:829-856`): siete de Tests (correo de la pregunta, criterio de evaluación, correo de corrección, de duplicado y de ajuste, tutoría y resumen) y cinco de Tareas. Cada cambio queda en el Historial con la versión anterior.
+Vienen por defecto y se pueden editar. Al crear un semestre se copian los textos de `semestres/_template/` (`web/public/datos.js:1213-1236`). Cada semestre tiene los suyos, y se editan en Configuración › IA › Prompts (`web/public/datos.js:829-856`): siete de Tests (correo de la pregunta, criterio de evaluación, correo de corrección, de duplicado y de ajuste, tutoría y resumen) y cinco de Tareas. Cada cambio queda en el Historial con la versión anterior.
 
 El correo de la pregunta usa los campos `{NOMBRE}`, `{TEMA}`, `{FECHA_ENTREGA}`, `{BLOQUE_PREGUNTAS}`, `{SEMANA}`, `{TITULO}` y `{ESCALA}` (`modulos/tests/enviar.py:41-57`); la firma va escrita en el texto. Agregar plantillas nuevas no sirve, porque el código busca cada archivo por su nombre (`modulos/tests/enviar.py:23-24`). No encontré cómo cambiar desde el sitio la plantilla con que nacen los semestres siguientes; `python3 instalar.py cuestionario` reemplaza solo `configuracion.json` y `escala_notas.json` (`docs/guia_instalacion/05_mantenimiento.md:144-149`).
 
@@ -473,7 +473,7 @@ El borrador es del 08/11. Después entraron funciones que el manual no menciona:
 - Revisión docente antes del feedback: Tests › 3 · Revisar (`web/public/revision.js:1-13`) y el modo de revisión de cada instancia (`web/public/preguntas.js:1291-1299`).
 - Escala de notas y lo que muestra el correo de corrección, por semestre, en Configuración › Semestre › Notas y correo (`web/public/datos.js:1444-1495`; `modulos/escala.py:1-24`).
 - Ajuste de nota a mano con aviso opcional, y la pestaña Resultados › Ajustes de nota (`web/public/app.js:1160-1229`, `:1269`).
-- Probar criterio, ahora en Configuración › La IA (`web/public/tests.js:111-112`; `web/public/probar.js:1-7`).
+- Probar criterio, ahora en Configuración › IA (`web/public/tests.js:111-112`; `web/public/probar.js:1-7`).
 - Tareas con envío programado, revisión antes del feedback y la pestaña Puntajes (`web/public/tareas.js:31-69`, `:1038-1092`).
 - Resultados no tiene sección en el borrador. Sus pestañas son Alumnos, Curso, Originalidad, Grupos, Correlaciones, Pendientes, Ajustes de nota y Descargar datos (`web/public/app.js:38-41`).
 
@@ -511,7 +511,7 @@ Diagrama de 3.1 y pasos de 3.2:
 - «Datos del curso (sección, curso, etc.)»: alumnos.csv no tiene esas columnas y los dos archivos no se vinculan entre sí. Sus columnas están en P11.
 - «Tema, unidad o dificultad»: solo existe Tema.
 - «Parámetros de envío — Criterios de asignación»: en preguntas.csv son Estado, Envio, Cierre y Revision (P14).
-- «Configuración del usuario — Definir cantidad de preguntas, plantilla y fecha»: la cantidad y las fechas van en cada instancia; la plantilla, en Configuración › La IA › Prompts.
+- «Configuración del usuario — Definir cantidad de preguntas, plantilla y fecha»: la cantidad y las fechas van en cada instancia; la plantilla, en Configuración › IA › Prompts.
 - Faltan el texto de las respuestas, las notas y la originalidad, que quedan en `notas.csv` y `log_envios.csv` del semestre (`modulos/datos/esquema.py:5-6`).
 
 3.7, estados de un correo: el sistema no guarda para cada correo los estados Pendiente, Enviado, Fallido y Rebotado. Guarda, por alumno e instancia, enviado (con fecha), respondió, corregida esperando revisión, con nota o descartada (`web/public/app.js:1114-1116`; `web/public/ciclo.js:88-96`). Un envío que falla queda como evento «error» en el registro y con ✗ en la salida del trabajo (`modulos/tests/enviar.py:150-153`). Los rebotes no se detectan: llegan como un correo más al Gmail del curso. Los trabajos tienen sus propios estados, como pendiente, programado, corriendo, terminado, fallido y cancelado (`web/public/comun.js:789-794`).
@@ -609,7 +609,7 @@ Diagrama de 3.1 y pasos de 3.2:
 - 12.1.6, «¿Puedo cambiar la hora de cierre? No formalmente»: sí (P45).
 - 12.1.6, «¿La IA corrige sola, sin que yo revise? Si»: depende del modo de la instancia. «auto» manda el feedback sin revisión y «revisar» espera al docente (`web/public/preguntas.js:1291-1299`). La plantilla de semestres nuevos trae «revisar» (`semestres/_template/configuracion.json:1`).
 - 12.1.6, «¿Qué significa "X respuestas sin nota"? Son respuestas que el sistema no pudo calificar por entrega tardía u otro motivo»: son respuestas recibidas que nadie ha corregido todavía (`modulos/datos/agregaciones.py:76-77`; `web/public/ciclo.js:95`).
-- 12.1.6, «Sí, en Configuración, Prompts, según permisos»: no hay permisos por persona (P34). Probar criterio está en Configuración › La IA.
+- 12.1.6, «Sí, en Configuración, Prompts, según permisos»: no hay permisos por persona (P34). Probar criterio está en Configuración › IA.
 - 12.1.6, «los estudiantes reciben la evaluación de su respuesta junto con su puntaje asignado y su evaluación de originalidad»: depende de lo que el semestre elija en Configuración › Semestre › Notas y correo: puntajes y nota, solo puntajes, o solo comentarios y originalidad (`web/public/datos.js:1304`).
 - 12.1.6, «Un estudiante reclama por su nota [...] corrija la nota»: con «Ajustar nota a mano» (P63).
 - 12.1.7 (10.1.7), «¿La IA redacta cada correo desde cero?» y «¿Por qué dos correos del mismo grupo tienen redacciones distintas?»: el correo con la pregunta es una plantilla y sale igual para todo el grupo, salvo el nombre. La variación ocurre en el feedback y en las respuestas a dudas.

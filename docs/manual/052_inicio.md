@@ -32,8 +32,8 @@ Esta lista muestra lo que tiene pendiente el equipo: respuestas sin nota, correc
 
 Arriba de la lista van los avisos sobre los correos de los estudiantes:
 
-- Un correo que rebota, por ejemplo «El correo de Ana Pérez (ana.perez@ejemplo.cl) rebota: corrígelo en Alumnos.». El aviso se va al corregir la dirección en la lista de estudiantes.
-- Los que empiezan con «Ojo:»: un correo repetido en la lista de estudiantes o, si el curso usa Tareas, un estudiante que en la última tarea revisada quedó con dos correos. No bloquean nada, porque hay casos válidos; sirven para revisar antes de que alguien reciba dos correos o quede mal contado.
+- Un correo que rebota, por ejemplo «El correo de Ana Pérez (ana.perez@ejemplo.cl) rebota: corríjalo en Alumnos.». El aviso desaparece al corregir la dirección en la lista de estudiantes.
+- Los que empiezan con «Atención:»: un correo repetido en la lista de estudiantes o, si el curso usa Tareas, un estudiante que en la última tarea revisada quedó con dos correos. No bloquean nada, porque hay casos válidos; sirven para revisar antes de que alguien reciba dos correos o quede mal contado.
 
 Si el semestre corrige con rúbrica, la lista dice también qué instancia no se corrige hasta aprobar sus rúbricas, con el enlace «Aprobarlas».
 
@@ -47,7 +47,7 @@ Este apartado informa cuánto cuesta utilizar la inteligencia artificial, en dó
 
 En la línea de abajo se desglosa el gasto por tipo de uso: evaluaciones, dudas de alumnos, resúmenes, pruebas de criterio, rúbricas y tareas. Enviar las preguntas no usa la IA y no tiene costo. Responder las dudas de los estudiantes sí: cada duda respondida es una llamada.
 
-Los montos salen de los precios guardados en Configuración › La IA › Parámetros; sin precio, la plataforma muestra los tokens. El gasto se registra desde la fecha indicada en la línea. Los trabajos anteriores que no registraron su costo se calculan con los precios actuales, por lo que esas cifras son aproximadas.
+Los montos salen de los precios guardados en Configuración › IA › Parámetros; sin precio, la plataforma muestra los tokens. El gasto se registra desde la fecha indicada en la línea. Los trabajos anteriores que no registraron su costo se calculan con los precios actuales, por lo que esas cifras son aproximadas.
 
 El gasto se cobra a la cuenta de OpenAI cuya clave se instaló. Recargarla es tarea del profesor a cargo del curso.
 

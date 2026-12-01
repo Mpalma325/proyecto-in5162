@@ -65,7 +65,7 @@ CURSO = _env.get("CURSO", "IN5162").strip() or "IN5162"
 MSGID_DOMINIO = _env.get("MSGID_DOMINIO", f"{CURSO.lower()}.local")
 # El nombre con que el alumno ve los correos automáticos en su bandeja
 # («Coordinación IN5162»). Vacío, salen solo con la dirección. Se cambia en
-# Configuración › La IA › Parámetros; el motor lo pasa como variable de entorno,
+# Configuración › IA › Parámetros; el motor lo pasa como variable de entorno,
 # y vacío también pisa al .env.
 NOMBRE_REMITENTE = _env.get("NOMBRE_REMITENTE", "").strip()
 

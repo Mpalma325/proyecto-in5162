@@ -13,7 +13,7 @@ Estas recomendaciones ayudan a evitar errores, sobre todo porque el envío de pr
 - Revise las evaluaciones. Mire todas las respuestas sin nota y las correcciones que esperan revisión (aparecen en «Requiere atención») y una muestra de las calificadas. Pruebe un criterio nuevo con respuestas ya corregidas antes de usarlo con los estudiantes.
 - Cambie un ajuste de la IA a la vez. Así sabrá qué produjo cada efecto.
 - Conozca el límite de envíos diarios de Gmail para la cuenta del curso. Envíe en horarios razonables.
-- Si la conexión se corta mientras pide un envío, revise «Últimos trabajos» antes de pedirlo otra vez. El envío corre en la nube y puede haber quedado registrado.
+- Si la conexión se corta mientras pide un envío, revise «Últimos trabajos» antes de pedirlo otra vez. El envío se ejecuta en la nube y puede haber quedado registrado.
 - Vigile el gasto en la API en Inicio, al menos una vez por mes.
 - Informe a los estudiantes que recibirán correos automatizados, desde qué dirección y cómo responder. Pídales revisar su carpeta de spam.
 - Cuide sus accesos. Cierre sesión al terminar, no comparta su correo ni el código y no muestre datos reales de estudiantes en capturas.

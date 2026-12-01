@@ -37,7 +37,7 @@ export const DESCRIPCION = {
   NumPreguntas: "Cuántas preguntas recibió",
   Pregunta: "Enunciado que recibió; si son varias, P1:, P2:…",
   Pauta: "Pauta con que se corrigió",
-  SegundaOportunidad: "Si se le mandó la pregunta de segunda oportunidad (tareas)",
+  SegundaOportunidad: "Si se le envió la pregunta de segunda oportunidad (tareas)",
   Estado: "evaluada, por revisar (corregida, sin enviar), descartada, respondió sin nota, sin responder o sin enviar",
   Enviado: "Si se le envió la pregunta (sí/no)",
   FechaEnvio: "Cuándo se le envió",
@@ -47,33 +47,33 @@ export const DESCRIPCION = {
   Respuesta: "Lo que respondió",
   LargoRespuesta: "Largo de la respuesta, en caracteres",
   FechaEvaluacion: "Cuándo se corrigió",
-  Nota: "Nota vigente, con los ajustes a mano",
+  Nota: "Nota vigente, con los ajustes manuales",
   NotaTexto: "La nota tal como quedó escrita",
-  NotaDelModelo: "Nota propuesta al corregir (IA, o docente a mano), antes de revisión y ajustes",
+  NotaDelModelo: "Nota propuesta al corregir (IA, o corrección manual del docente), antes de revisión y ajustes",
   Originalidad: "Originalidad que asignó la IA",
   Modelo: "Modelo de IA que corrigió",
   Versiones: "Versiones del prompt, la pauta y la plantilla con que se corrigió",
-  TokensEntrada: "Tokens que se le mandaron al modelo",
+  TokensEntrada: "Tokens que se enviaron al modelo",
   TokensSalida: "Tokens que devolvió el modelo",
   EvaluacionTexto: "Corrección de la IA, en texto plano",
   EvaluacionHTML: "Corrección de la IA, en el HTML del correo",
-  AjusteManual: "Si la nota se cambió a mano (sí/no)",
-  MotivoAjuste: "Motivo del cambio a mano",
+  AjusteManual: "Si la nota se cambió manualmente (sí/no)",
+  MotivoAjuste: "Motivo del cambio manual",
   Logro: "Logro de 0 a 1 de la nota vigente (tests); vacío en filas viejas y en ajustes fuera de escala",
   NotaEnviada: "Nota que salió en el correo de feedback (tests), antes de ajustes posteriores",
-  Editada: "Si el docente cambió la nota o el texto antes de mandar el feedback (sí/no; tests)",
+  Editada: "Si el docente cambió la nota o el texto antes de enviar el feedback (sí/no; tests)",
   RevisadoPor: "Quién aprobó o descartó la corrección en la revisión; vacío si salió automática",
-  CorregidoPor: "Quién corrigió: modelo, o el correo del docente si la corrigió a mano",
-  ModoRevision: "Con qué modo se corrigió: auto (sale sola) o revisar (espera al docente)",
+  CorregidoPor: "Quién corrigió: modelo, o el correo del docente si la corrigió manualmente",
+  ModoRevision: "Con qué modo se corrigió: auto (se envía automáticamente) o revisar (espera al docente)",
   MetodoCorreccion: "Con qué corrigió el modelo: pauta o rubrica",
   NivelesRubrica: "Con rúbrica, nivel de 1 a 5 del modelo por criterio y pregunta: P1 4/–/3/2 (– no aplica). "
     + "Lo que cambió el docente está en el detalle del feedback",
   FechaFeedback: "Cuándo salió el correo con la corrección; desde ahí cuenta la nota",
-  Descartada: "Si el docente decidió no mandar feedback (sí/no); la casilla queda cerrada sin nota",
+  Descartada: "Si el docente decidió no enviar feedback (sí/no); la casilla queda cerrada sin nota",
   EscalaNota: "Escala de la nota vigente (tests), como 4-7/1 (4,0 a 7,0, un decimal) o 1-7/1 4 al 60 %; "
-    + "vacía si la nota es a mano o anterior a la escala",
+    + "vacía si la nota es manual o anterior a la escala",
   Recalculada: "Si la nota vigente viene de un cambio de escala (sí/no); puede no ser la que recibió el alumno",
-  Repreguntas: "Cuántas dudas mandó sobre la corrección",
+  Repreguntas: "Cuántas dudas envió sobre la corrección",
   Tutorias: "Cuántas respuestas a dudas recibió",
 };
 // Las técnicas: sirven para depurar el sistema, no para leer ni analizar respuestas.
@@ -121,7 +121,7 @@ const fecha = (iso) => (iso ? new Date(iso).toLocaleString("es-CL", { dateStyle:
 export function seccionSabana(semestre) {
   const cuerpo = el("div");
   const aviso = el("div");
-  const rearmar = el("button", { class: "secundario", type: "button", hidden: true }, "Volver a armarla");
+  const rearmar = el("button", { class: "secundario", type: "button", hidden: true }, "Generarla de nuevo");
   rearmar.addEventListener("click", () => armar(false));
   let armando = false;
   let vista = null; // el selector dibujado: para conservar lo elegido al refrescar
@@ -143,8 +143,8 @@ export function seccionSabana(semestre) {
     armando = true;
     rearmar.hidden = true;
     const habia = Boolean(vista);
-    const mensaje = caja("info", !habia ? "Armando la sábana…"
-      : "Actualizando. Mientras tanto puedes descargar la versión de abajo.");
+    const mensaje = caja("info", !habia ? "Generando la sábana…"
+      : "Actualizando. Mientras tanto puede descargar la versión de abajo.");
     aviso.replaceChildren(mensaje);
     if (vista) vista.marcarActualizando(true);
     try {
@@ -162,7 +162,7 @@ export function seccionSabana(semestre) {
             // Si otra persona la armó al mismo tiempo, la nube igual quedó al día.
             const { atrasada } = estadoSabana(await listar().catch(() => []));
             aviso.replaceChildren(atrasada ? caja("aviso", habia
-              ? "No pude actualizar la sábana; abajo está la versión anterior." : "No pude armar la sábana.") : "");
+              ? "No se pudo actualizar la sábana; abajo está la versión anterior." : "No se pudo generar la sábana.") : "");
             if (atrasada) { aviso.append(salida); salida.hidden = false; }
           }
           await cargar();
@@ -170,7 +170,7 @@ export function seccionSabana(semestre) {
       });
     } catch (e) {
       armando = false;
-      aviso.replaceChildren(caja("aviso", `No pude actualizar la sábana: ${e.message}.`
+      aviso.replaceChildren(caja("aviso", `No se pudo actualizar la sábana: ${e.message}.`
         + (habia ? " Abajo está la versión anterior." : "")));
       await cargar();
     }
@@ -183,7 +183,7 @@ export function seccionSabana(semestre) {
     const r = archivos && !sabana ? null : await fetch(urlSabana(semestre), { cache: "no-store" });
     if (!r || !r.ok) {
       cuerpo.replaceChildren(actualizando ? "" : el("p", { class: "nota-pie" }, "Todavía no hay una sábana de este semestre."));
-      rearmar.textContent = "Armarla ahora";
+      rearmar.textContent = "Generarla ahora";
       rearmar.hidden = armando;
       return;
     }
@@ -191,7 +191,7 @@ export function seccionSabana(semestre) {
     const previo = vista ? vista.leer() : null;
     vista = selector(semestre, columnas, filas, { subido: sabana?.subido, alDia: !atrasada, actualizando, previo });
     cuerpo.replaceChildren(...vista.nodos);
-    rearmar.textContent = "Volver a armarla";
+    rearmar.textContent = "Generarla de nuevo";
     rearmar.hidden = armando;
   }
 
@@ -200,14 +200,14 @@ export function seccionSabana(semestre) {
     try { archivos = await listar(); } catch { /* sin la lista, se muestra la que haya */ }
     if (!archivos) { await cargar(); return; }
     if (!archivos.some((a) => esFuente(a.ruta))) {
-      cuerpo.replaceChildren(el("p", { class: "nota-pie" }, "Este semestre todavía no tiene datos para armar la sábana."));
+      cuerpo.replaceChildren(el("p", { class: "nota-pie" }, "Este semestre todavía no tiene datos para generar la sábana."));
       return;
     }
     const { sabana, atrasada } = estadoSabana(archivos);
     // Primero la versión que hay, para poder usarla mientras se actualiza.
     if (sabana) await cargar({ actualizando: atrasada });
     if (atrasada) await armar(true);
-  })().catch((e) => cuerpo.replaceChildren(caja("aviso", `No pude leer la sábana: ${e.message}`)));
+  })().catch((e) => cuerpo.replaceChildren(caja("aviso", `No se pudo leer la sábana: ${e.message}`)));
 
   return el("section", { class: "sabana" },
     el("h3", {}, "Sábana completa"),
@@ -269,8 +269,8 @@ function selector(semestre, columnas, filas, { subido, alDia, actualizando, prev
     descargarBtn.disabled = !n || !m;
     chipsPreajuste.forEach(([id, chip]) => chip.setAttribute("aria-pressed", String(id === preajuste)));
     const p = PREAJUSTES.find((x) => x.id === preajuste);
-    explicacion.textContent = p ? p.explica(columnas) : "Columnas elegidas a mano.";
-    resumenColumnas.textContent = `Elegir columnas a mano (${m} de ${columnas.length})`;
+    explicacion.textContent = p ? p.explica(columnas) : "Columnas elegidas manualmente.";
+    resumenColumnas.textContent = `Elegir columnas manualmente (${m} de ${columnas.length})`;
   };
 
   const marcarActualizando = (si) => {

@@ -10,7 +10,7 @@ La pestaña Resultados descarga la primera vez un intérprete de Python (Pyodide
 
 ## Conexión a internet
 
-La plataforma necesita una conexión a internet para entrar al sitio y pedir los envíos. Los envíos y las correcciones corren en la nube: siguen aunque usted cierre la página o apague el equipo.
+La plataforma necesita una conexión a internet para entrar al sitio y pedir los envíos. Los envíos y las correcciones se ejecutan en la nube: siguen aunque usted cierre la página o apague el equipo.
 
 Algunas recomendaciones para el correcto funcionamiento de la plataforma son las siguientes:
 
@@ -19,7 +19,7 @@ Algunas recomendaciones para el correcto funcionamiento de la plataforma son las
 
 ## Credenciales y acceso
 
-Antes de abrir su sesión tenga a mano los siguientes datos:
+Antes de abrir su sesión tenga disponibles los siguientes datos:
 
 - La dirección de la plataforma. La entrega quien instaló el curso y tiene la forma `https://<curso>.<cuenta>.workers.dev`.
 - Un correo de la lista de acceso. No hay usuario ni contraseña fija: se entra con un correo de esa lista, que se definió al instalar el curso.

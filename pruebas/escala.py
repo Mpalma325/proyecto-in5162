@@ -294,7 +294,7 @@ else:
           and resumen["escala"] == UNO_A_SIETE, resumen)
     check("con notas ya comunicadas, la confirmación pide escribir el id del semestre",
           confirmacion["pideId"] and "3 notas que cambian ya les llegaron por correo" in confirmacion["texto"]
-          and "escribe 2026-3" in confirmacion["texto"], confirmacion)
+          and "escriba 2026-3" in confirmacion["texto"], confirmacion)
     check("y dice cuántas cambian, las fijas y la media", all(x in confirmacion["texto"] for x in
                                                               ("cambian 3 notas", "1 queda fija", "5,40 a 4,60")),
           confirmacion["texto"])

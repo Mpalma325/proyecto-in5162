@@ -75,7 +75,7 @@ def main(semana: int) -> int:
         return 1
     # El modo de esta instancia (columna Revision; vacía, configuracion.json).
     automatico = _configuracion.modo_de(info.revision) == _configuracion.AUTO
-    print(f"  al corregir        {'el feedback sale solo' if automatico else 'esperan revisión en Tests › Revisar'}")
+    print(f"  al corregir        {'el feedback se envía automáticamente' if automatico else 'esperan revisión en Tests › Revisar'}")
     # Con qué se corrige (configuracion.json `correccion`); con rúbrica, solo si están todas aprobadas.
     plan = _corregir_rubrica.preparar(semana, prueba=True)
     print(f"  se corrige con     {'la rúbrica' if plan.metodo == _configuracion.RUBRICA else 'la pauta'}")

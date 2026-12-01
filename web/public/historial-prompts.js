@@ -1,6 +1,6 @@
 // Las versiones de un prompt que se usaron de verdad para corregir, sin
 // pantalla: cuáles hay, en qué semanas o tareas se usó cada una y qué cambia
-// entre dos textos. La vista está en datos.js (Configuración › La IA ›
+// entre dos textos. La vista está en datos.js (Configuración › IA ›
 // Prompts); esto se prueba sin navegador (web/scripts/probar-historial.mjs).
 //
 // El motor guarda cada versión la primera vez que corrige con ella, en

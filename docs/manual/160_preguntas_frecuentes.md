@@ -16,14 +16,14 @@ Revise la carpeta de spam o correo no deseado, confirme que escribió bien su co
 **El código dice que es incorrecto o está vencido.**
 Solicite uno nuevo y cópielo completo, sin espacios al inicio ni al final.
 
-**Perdí el acceso a mi cuenta de correo, ¿puedo entrar igual?**
+**Perdí el acceso a mi cuenta de correo, ¿puedo entrar de todos modos?**
 No. El código llega a ese correo. Hay que reemplazar su correo en la lista de acceso, como se explica en «Verificar el acceso y cuidar la sesión».
 
 **¿Puedo entrar desde el celular o la tablet?**
 Sí. La plataforma funciona en computador, celular y tablet.
 
-**La sesión se cerró sola, ¿perdí lo que estaba haciendo?**
-Lo guardado sigue guardado, y los trabajos en curso siguen en la nube. Una edición sin guardar sigue en pantalla, pero al guardarla aparece «Tu sesión no tiene acceso o venció». Copie el texto antes de recargar la página: al recargar, la edición se pierde. Configuración avisa antes de salir de la página con cambios sin guardar.
+**La sesión se cerró automáticamente, ¿perdí lo que estaba haciendo?**
+Lo guardado sigue guardado, y los trabajos en curso siguen en la nube. Una edición sin guardar sigue en pantalla, pero al guardarla aparece «Su sesión venció o no tiene acceso». Copie el texto antes de recargar la página: al recargar, la edición se pierde. Configuración avisa antes de salir de la página con cambios sin guardar.
 
 **¿Puedo compartir mi acceso con un ayudante?**
 No. El acceso es personal. Para que un ayudante entre, hay que agregar su correo a la lista de acceso.
@@ -75,7 +75,7 @@ Sí. Tenga presente que los correos a cuentas personales pueden caer en spam con
 Pida a los estudiantes que marquen el correo como «no es spam» y que agreguen el remitente a sus contactos.
 
 **¿Qué es un correo rebotado?**
-El servidor de destino rechazó el correo, normalmente porque la dirección no existe o está mal escrita. El correo sale como enviado y el rebote llega después al buzón del curso. La plataforma lo busca cuando lee el buzón (al revisar el buzón, al responder dudas y al recolectar Tareas), y si la dirección es de un estudiante, Inicio lo avisa en «Requiere atención». El aviso se va al corregir la dirección en la lista de estudiantes.
+El servidor de destino rechazó el correo, normalmente porque la dirección no existe o está mal escrita. El correo sale como enviado y el rebote llega después al buzón del curso. La plataforma lo busca cuando lee el buzón (al revisar el buzón, al responder dudas y al recolectar Tareas), y si la dirección es de un estudiante, Inicio lo avisa en «Requiere atención». El aviso desaparece al corregir la dirección en la lista de estudiantes.
 
 **¿Qué significa «Fallido»?**
 La plataforma no pudo realizar el envío, por ejemplo por un error de conexión o de autenticación con la cuenta de correo. La salida del trabajo muestra el error de cada correo con ✗. Corregida la causa, vuelva a intentarlo.
@@ -84,7 +84,7 @@ La plataforma no pudo realizar el envío, por ejemplo por un error de conexión 
 La contraseña de aplicación de la cuenta dejó de valer, por ejemplo porque se cambió la contraseña del Gmail. Quien instaló el curso pone una nueva con `python3 instalar.py credenciales`.
 
 **¿Desde qué dirección reciben el correo los estudiantes?**
-Desde la cuenta de Gmail del curso, que se fijó al instalarlo. El nombre del remitente que ven se cambia en Configuración › La IA › Parámetros.
+Desde la cuenta de Gmail del curso, que se fijó al instalarlo. El nombre del remitente que ven se cambia en Configuración › IA › Parámetros.
 
 ## Inteligencia artificial
 
@@ -92,7 +92,7 @@ Desde la cuenta de Gmail del curso, que se fijó al instalarlo. El nombre del re
 No. Los correos con las preguntas de Tests salen de una plantilla, sin IA. La IA escribe la retroalimentación y las respuestas a dudas, a partir de las instrucciones de Prompts y de la respuesta del estudiante.
 
 **¿Por qué dos retroalimentaciones parecidas tienen redacciones distintas?**
-La IA genera texto de forma probabilística, por lo que puede haber leves variaciones. La temperatura, en Configuración › La IA › Parámetros, controla cuánto varían: más baja, más pareja.
+La IA genera texto de forma probabilística, por lo que puede haber leves variaciones. La temperatura, en Configuración › IA › Parámetros, controla cuánto varían: más baja, más uniforme.
 
 **La IA escribió algo incoherente o inadecuado.**
 Ajuste las instrucciones en Prompts y pruébelas con respuestas ya corregidas antes de usarlas. Si el problema se repite, vea «Soporte y contacto». Si la instancia se revisa antes de enviar, puede editar o descartar esa corrección antes de que salga.
@@ -115,10 +115,10 @@ Es el costo en dólares de usar la inteligencia artificial, en los últimos 7 d�
 El gasto se cobra a la cuenta de OpenAI cuya clave se instaló. Recargarla es tarea del profesor a cargo del curso.
 
 **El gasto subió mucho, ¿qué reviso?**
-La columna API de «Últimos trabajos» dice cuánto costó cada trabajo, y el desglose de Inicio muestra en qué tipo de uso se concentró. Revise también si la tutoría automática está encendida: responde dudas todos los días.
+La columna API de «Últimos trabajos» dice cuánto costó cada trabajo, y el desglose de Inicio muestra en qué tipo de uso se concentró. Revise también si la tutoría automática está activada: responde dudas todos los días.
 
 **Un trabajo quedó en «fallido».**
-Haga clic en su fila de «Últimos trabajos»: la salida muestra el error. Corregida la causa, pídalo de nuevo. Inicio lo lista en «Requiere atención» hasta que se vuelve a correr.
+Haga clic en su fila de «Últimos trabajos»: la salida muestra el error. Corregida la causa, pídalo de nuevo. Inicio lo lista en «Requiere atención» hasta que se vuelve a ejecutar.
 
 **¿Dónde veo qué se envió y cuándo?**
 En «Últimos trabajos», en Inicio, Tests y Tareas. La salida de cada trabajo lista los correos enviados. Los cambios a los archivos están en Configuración › Registro › Historial.

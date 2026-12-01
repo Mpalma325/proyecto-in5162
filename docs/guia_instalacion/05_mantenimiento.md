@@ -23,7 +23,7 @@ No tiene claves. La contraseña de aplicación, la clave de OpenAI y los tokens 
 
 - Si lo instaló con otra cuenta de Google, entre con esa.
 - Si la cuenta tiene muchos proyectos, abra «¿El curso no aparece?», escriba el id del proyecto del curso y haga clic en «Buscar en ese proyecto». El id está en el resumen final de la instalación y en `console.cloud.google.com`, en el selector de proyectos.
-- Si lo instaló antes de que el instalador guardara la configuración, el proyecto no la tiene. Para crearla, instale de nuevo desde el enlace con los mismos datos: el mismo código de curso; en el paso Google Cloud, el id del proyecto; y las tres claves, las mismas si las guardó o nuevas si no (página 2, secciones 2.1, 2.2 y 2.3). La instalación encuentra lo que ya existe y no lo duplica, publica el sitio y el motor con la versión del enlace y deja guardada la configuración. Los datos del curso (alumnos, preguntas, notas) no se tocan, y los parámetros del sitio y los archivos de la plantilla que ya existen quedan como están. Desde la terminal basta con `python3 instalar.py actualizar` en la carpeta donde lo instaló.
+- Si lo instaló antes de que el instalador guardara la configuración, el proyecto no la tiene. Para crearla, instale de nuevo desde el enlace con los mismos datos: el mismo código de curso; en el paso Google Cloud, el id del proyecto; y las tres claves, las mismas si las guardó o nuevas si no (página 2, secciones 2.1, 2.2 y 2.3). La instalación encuentra lo que ya existe y no lo duplica, publica el sitio y el motor con la versión del enlace y deja guardada la configuración. Los datos del curso (alumnos, preguntas, notas) no se modifican, y los parámetros del sitio y los archivos de la plantilla que ya existen quedan como están. Desde la terminal basta con `python3 instalar.py actualizar` en la carpeta donde lo instaló.
 
 <!-- enlace: op_estado -->
 ## 5.2 Revisar el estado
@@ -49,7 +49,7 @@ Si la línea de las migraciones sale con `✗`, actualice (sección 5.3). Si fal
 
 Publica de nuevo el sitio y el motor con el código nuevo y aplica las migraciones de la base. No hace preguntas y no toca los datos del curso. De la plantilla solo sube los archivos que no estaban, así que los prompts que el equipo editó en el sitio quedan como están. Los semestres ya creados conservan sus prompts; los cambios de la plantilla aplican a los semestres que se creen después. Al final guarda de nuevo la configuración del curso con la versión nueva.
 
-Antes de actualizar, revise en el sitio que no haya un trabajo corriendo (el historial de trabajos aparece en «Tests semanales» y en «Tareas»). Si la tutoría automática está prendida, no actualice en la media hora antes ni después de su hora (Configuración › La IA › Parámetros; 18:00 si no la cambió).
+Antes de actualizar, revise en el sitio que no haya un trabajo corriendo (el historial de trabajos aparece en «Tests semanales» y en «Tareas»). Si la tutoría automática está activada, no actualice en la media hora antes ni después de su hora (Configuración › IA › Parámetros; 18:00 si no la cambió).
 
 En el enlace, «Actualizar» deja el curso con la versión que trae el enlace. Si el curso quedó con otra, la página lo dice bajo los datos del curso. Pegue el token de Cloudflare, abra «Actualizar a la versión de este enlace» y haga clic en «Actualizar». Tarda entre 5 y 15 minutos, casi todo en construir el motor, y termina con «El sitio y el motor quedaron con la versión de este enlace».
 
@@ -76,7 +76,7 @@ Hace falta cuando:
 
 Tenga a mano la credencial nueva: una contraseña de aplicación (página 2, sección 2.1), una clave de OpenAI (2.2) o un token de Cloudflare (2.3). Antes de guardarla se comprueba igual que en la instalación. La contraseña de aplicación y la clave de OpenAI quedan en Secret Manager y el motor se reinicia con ellas, así que el próximo trabajo ya usa la nueva. Después borre la anterior: la contraseña de aplicación en `myaccount.google.com/apppasswords` y la clave en `platform.openai.com/api-keys`.
 
-La opción del correo también permite cambiar el correo del curso por otro. Hágalo solo entre semestres: el sistema busca las respuestas en el buzón del correo configurado, y las respuestas a preguntas mandadas desde el correo anterior llegan al buzón anterior.
+La opción del correo también permite cambiar el correo del curso por otro. Hágalo solo entre semestres: el sistema busca las respuestas en el buzón del correo configurado, y las respuestas a preguntas enviadas desde el correo anterior llegan al buzón anterior.
 
 En el enlace, abra «Cambiar una clave», elija cuál y complete sus campos:
 
@@ -186,7 +186,7 @@ Después borra, en orden: el sitio primero, para que deje de responder; luego Ac
 
 Si algo de Cloudflare no se pudo borrar, la alerta y el proyecto quedan para el próximo intento, y con el proyecto la configuración guardada, así que el enlace sigue encontrando el curso. Desmonte de nuevo: los recursos que ya no existen se omiten.
 
-No toca la cuenta de facturación, el equipo de Zero Trust (que pueden usar otros cursos), el token de Cloudflare ni la clave de OpenAI. Si ya no los necesita, elimínelos manualmente: el token en Cloudflare, en My Profile › API Tokens, y la clave en la página de claves de OpenAI.
+No elimina la cuenta de facturación, el equipo de Zero Trust (que pueden usar otros cursos), el token de Cloudflare ni la clave de OpenAI. Si ya no los necesita, elimínelos manualmente: el token en Cloudflare, en My Profile › API Tokens, y la clave en la página de claves de OpenAI.
 
 Para ver qué existe del curso sin borrar nada, revise el estado (sección 5.2).
 

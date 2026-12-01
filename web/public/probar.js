@@ -1,9 +1,9 @@
-// Configuración › La IA › Probar criterio.
+// Configuración › IA › Probar criterio.
 //
 // Reevalúa respuestas ya corregidas con un prompt candidato (el trabajo
 // tests.experimento, modulos/tests/experimento.py) y muestra, respuesta por
 // respuesta, la nota y la originalidad de antes y de después, con las dos
-// correcciones lado a lado. No manda correos ni cambia notas ni el prompt del
+// correcciones lado a lado. No envía correos ni cambia notas ni el prompt del
 // semestre: lo único que gasta es API, y antes de correr dice cuánto.
 
 import {
@@ -140,10 +140,10 @@ function comparacion(semestre, ruta) {
     nodo.replaceChildren(
       el("h4", {}, "Antes y con el prompt candidato"),
       ...resumen(filas).filter(Boolean),
-      el("p", { class: "tenue" }, "Primero las que más cambiaron. Abre una para leer las dos correcciones."),
+      el("p", { class: "tenue" }, "Primero las que más cambiaron. Abra una para leer las dos correcciones."),
       el("div", { class: "lista-comparacion" }, ordenarPorCambio(filas).map((f) => filaComparacion(f, escala))),
       el("a", { class: "descarga", href: `${urlArchivo(semestre, ruta)}?descargar` }, `Descargar ${ruta.split("/").pop()}`));
-  }).catch((e) => nodo.replaceChildren(caja("aviso", `No pude leer el resultado (${e.message}).`)));
+  }).catch((e) => nodo.replaceChildren(caja("aviso", `No se pudo leer el resultado (${e.message}).`)));
   return nodo;
 }
 
@@ -205,7 +205,7 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
   if (grupoVersiones) { origen.append(grupoVersiones); pintarVersiones(); }
   let elegidaAntes = origen.value;
   origen.addEventListener("change", async () => {
-    if (editado && !await confirmar("Vas a reemplazar el prompt que estás editando. ¿Seguir?", "Reemplazar")) {
+    if (editado && !await confirmar("Va a reemplazar el prompt que está editando. ¿Seguir?", "Reemplazar")) {
       origen.value = elegidaAntes;
       return;
     }
@@ -213,7 +213,7 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
     area.disabled = true;
     try { cargar(await leerTexto(semestre, origen.value)); } catch (e) {
       area.disabled = false;
-      resultado.replaceChildren(caja("aviso", `No pude leer esa versión (${e.message}).`));
+      resultado.replaceChildren(caja("aviso", `No se pudo leer esa versión (${e.message}).`));
     }
   });
   area.addEventListener("input", () => { marcar(true); actualizar(); });
@@ -226,9 +226,9 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
     const s = Number(semana.value);
     const x = Number(semilla.value);
     return [
-      !(Number.isInteger(cuantas) && cuantas >= 1 && cuantas <= MAXIMO) ? `Elige entre 1 y ${MAXIMO} respuestas, sin decimales.` : null,
+      !(Number.isInteger(cuantas) && cuantas >= 1 && cuantas <= MAXIMO) ? `Elija entre 1 y ${MAXIMO} respuestas, sin decimales.` : null,
       !todas.checked && !(Number.isInteger(s) && s >= 1 && s <= (instanciasConNombre ? 999 : 52))
-        ? (instanciasConNombre ? "Elige una instancia." : "Elige una semana entre 1 y 52.") : null,
+        ? (instanciasConNombre ? "Elija una instancia." : "Elija una semana entre 1 y 52.") : null,
       semilla.value === "" || !(Number.isInteger(x) && x >= 0 && x <= 99999) ? "La semilla va de 0 a 99999, sin decimales." : null,
       area.value.length > 30000 ? "El prompt pasa de 30.000 caracteres." : null,
     ].filter(Boolean);
@@ -268,7 +268,7 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
     if (t.flujo !== "tests.experimento") return null;
     const usar = typeof t.argumentos?.prompt === "string" ? el("button", { class: "secundario", type: "button",
       onclick: async () => {
-        if (editado && !await confirmar("Vas a reemplazar el prompt que estás editando. ¿Seguir?", "Reemplazar")) return;
+        if (editado && !await confirmar("Va a reemplazar el prompt que está editando. ¿Seguir?", "Reemplazar")) return;
         cargar(t.argumentos.prompt, { propio: true });
         deUnaPrueba.textContent = `El prompt de la prueba del ${fechaCorta(new Date(t.creado))}`;
         deUnaPrueba.hidden = false;
@@ -291,8 +291,8 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
       const total = estimarCosto({ n: argumentos.n, porRespuesta, largoCandidato: area.value.length,
         largoVigente: vigente.length, precios });
       const cuanto = total ? `Costo estimado: ≈ ${textoConsumo(total)}.` : `Hasta ${argumentos.n} llamadas a la API.`;
-      if (!await confirmar(`Vas a reevaluar hasta ${argumentos.n} respuestas con este prompt. ${cuanto}\n\n`
-        + "No manda correos ni cambia notas. ¿Seguir?", botonProbar.textContent)) return;
+      if (!await confirmar(`Va a reevaluar hasta ${argumentos.n} respuestas con este prompt. ${cuanto}\n\n`
+        + "No envía correos ni cambia notas. ¿Seguir?", botonProbar.textContent)) return;
     }
     for (const b of [botonMuestra, botonProbar]) b.disabled = true;
     try {
@@ -300,7 +300,7 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
       await seguir(id);
       historial.dibujar(semestre);
     } catch (e) {
-      resultado.replaceChildren(caja("aviso", `No pude pedir el trabajo: ${e.message}`));
+      resultado.replaceChildren(caja("aviso", `No se pudo pedir el trabajo: ${e.message}`));
     } finally {
       for (const b of [botonMuestra, botonProbar]) b.disabled = false;
     }
@@ -358,7 +358,7 @@ export function vistaProbarCriterio({ semestre, archivos, alCambiar = () => {} }
   actualizar();
 
   return [
-    el("p", {}, "Reevalúa respuestas ya corregidas con otro prompt y compara nota y originalidad. No manda correos "
+    el("p", {}, "Reevalúa respuestas ya corregidas con otro prompt y compara nota y originalidad. No envía correos "
       + "ni cambia notas ni el prompt del semestre (eso se hace en Prompts)."),
     el("label", { class: "campo" }, "Partir de", origen),
     el("label", { class: "campo" }, "Prompt candidato", area),

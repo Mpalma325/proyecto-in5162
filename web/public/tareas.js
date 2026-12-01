@@ -52,17 +52,17 @@ const PESTANAS = [
     prueba: "Solo simular",
     // Por defecto, las correcciones esperan revisión: se leen y se editan abajo
     // antes de mandarlas (vistaRevision).
-    noEnviar: "Revisarlas antes de mandar el feedback", noEnviarMarcado: true,
+    noEnviar: "Revisarlas antes de enviar el feedback", noEnviarMarcado: true,
     botonPrueba: () => `Simular corrección de ${tarea}`,
-    botonReal: (envia) => (envia ? `Corregir ${tarea} y mandar feedback` : `Corregir ${tarea} y dejarlas para revisar`),
+    botonReal: (envia) => (envia ? `Corregir ${tarea} y enviar feedback` : `Corregir ${tarea} y dejarlas para revisar`),
     // La nota cuenta cuando sale el correo con el feedback, no al corregir.
     alerta: (envia) => (envia
-      ? "Corrige con IA (gasta API) y manda el feedback a cada alumno. La nota cuenta desde ese correo."
-      : "Corrige con IA (gasta API). No sale ningún correo: las correcciones quedan abajo para revisarlas y "
-        + "mandarlas. Cada nota cuenta desde su correo."),
+      ? "Corrige con IA (consume API) y envía el feedback a cada alumno. La nota cuenta desde ese correo."
+      : "Corrige con IA (consume API). No sale ningún correo: las correcciones quedan abajo para revisarlas y "
+        + "enviarlas. Cada nota cuenta desde su correo."),
     confirmar: (a) => (a.no_enviar
-      ? `Vas a corregir ${tarea} con IA (gasta API). Las correcciones quedan para revisarlas antes de mandarlas.`
-      : `Vas a corregir ${tarea} con IA y mandar el feedback a cada alumno. Son correos reales.`),
+      ? `Va a corregir ${tarea} con IA (consume API). Las correcciones quedan para revisarlas antes de enviarlas.`
+      : `Va a corregir ${tarea} con IA y enviar el feedback a cada alumno. Son correos reales.`),
     despues: (d) => vistaRevision(d),
   },
   {
@@ -81,7 +81,7 @@ const PESTANAS = [
     botonPrueba: () => "Simular respuestas",
     botonReal: () => "Responder dudas",
     alerta: () => "Cada alumno recibe la respuesta por correo.",
-    confirmar: () => "Vas a responder por correo las dudas pendientes de los alumnos sobre sus tareas.",
+    confirmar: () => "Va a responder por correo las dudas pendientes de los alumnos sobre sus tareas.",
   },
 ];
 
@@ -215,10 +215,10 @@ function ahoraTocaTarea(d) {
   const porCorregir = d.respondieron - d.corregidas;
   if (porCorregir > 0) {
     return { id: "corregir", texto: `Corregir ${porCorregir === 1 ? "la respuesta pendiente" : `las ${porCorregir} respuestas pendientes`} de ${tarea}`,
-      motivo: "Simula primero para elegir a quién corregir." };
+      motivo: "Simule primero para elegir a quién corregir." };
   }
   if (d.porMandar > 0) {
-    return { id: "corregir", texto: `Revisar y mandar ${d.porMandar === 1 ? "la corrección pendiente"
+    return { id: "corregir", texto: `Revisar y enviar ${d.porMandar === 1 ? "la corrección pendiente"
       : `las ${d.porMandar} correcciones pendientes`} de ${tarea}`,
       motivo: "Sin feedback enviado, esas notas no cuentan." };
   }
@@ -245,7 +245,7 @@ function pestanasDeTarea(d) {
     // Respondio se llena al recolectar: lo que no se ha recolectado no se sabe.
     detalle.recolectar = d.respondieron ? `${d.respondieron} de ${d.enviados} recolectadas` : null;
     detalle.corregir = porCorregir > 0 ? `${porCorregir} por corregir`
-      : d.porMandar > 0 ? `${d.porMandar} por mandar`
+      : d.porMandar > 0 ? `${d.porMandar} por enviar`
         : d.corregidas ? plural(d.corregidas, "corregida", "corregidas") : null;
     hecho.generar = d.generadas > 0;
     hecho.enviar = d.enviados > 0;
@@ -260,9 +260,9 @@ function pestanasDeTarea(d) {
         paso("generar", 1, "Generar preguntas"), paso("enviar", 2, "Enviar preguntas"),
         paso("recolectar", 3, "Recolectar respuestas"), paso("corregir", 4, "Corregir"),
       ] },
-      { rotulo: "Si hace falta", pestanas: [{ id: "segunda", titulo: "Segunda oportunidad" }] },
+      { rotulo: "Si corresponde", pestanas: [{ id: "segunda", titulo: "Segunda oportunidad" }] },
       { rotulo: "Resultado", pestanas: [{ id: "puntajes", titulo: "Puntajes" }] },
-      ...(conTests ? [] : [{ rotulo: "Cuando quieras", pestanas: [{ id: "tutoria", titulo: "Responder dudas" }] }]),
+      ...(conTests ? [] : [{ rotulo: "En cualquier momento", pestanas: [{ id: "tutoria", titulo: "Responder dudas" }] }]),
     ],
   });
 }
@@ -271,7 +271,7 @@ function pestanasDeTarea(d) {
 function lineaEstadoTarea(d) {
   if (d === undefined) return el("p", { class: "estado-curso" }, `${tarea}: leyendo en qué va…`);
   if (d === false) {
-    return el("p", { class: "estado-curso" }, `${tarea}: no pude leer notas.csv. Las pestañas funcionan igual.`);
+    return el("p", { class: "estado-curso" }, `${tarea}: no se pudo leer notas.csv. Las pestañas siguen disponibles.`);
   }
   const m = String(d.primerEnvio).match(/^\d{4}-(\d{2})-(\d{2})/);
   // Respondio se llena al recolectar: lo que no se ha recolectado no se sabe.
@@ -286,7 +286,7 @@ function lineaEstadoTarea(d) {
   return el("p", { class: "estado-curso" },
     el("strong", {}, `${tarea}: `), hechos.length ? `${hechos.join(", ")}. ` : "",
     toca
-      ? ["Toca ", el("a", { href: `#${toca.id}`, onclick: (e) => { e.preventDefault(); irA(toca.id); } }, accion), ".",
+      ? ["Siguiente paso: ", el("a", { href: `#${toca.id}`, onclick: (e) => { e.preventDefault(); irA(toca.id); } }, accion), ".",
         toca.motivo ? ` ${toca.motivo}` : ""]
       : "Cerrada: todas las respuestas están corregidas.");
 }
@@ -302,7 +302,7 @@ function pintarCabecera() {
 function faltaPasoAnterior(d) {
   if (!d) return null;
   if (pestana.id === "enviar" && !d.generadas) {
-    return caja("aviso", `${tarea} no tiene preguntas generadas: genéralas en el paso 1.`);
+    return caja("aviso", `${tarea} no tiene preguntas generadas: genérelas en el paso 1.`);
   }
   if ((pestana.id === "recolectar" || pestana.id === "corregir") && !d.enviados) {
     return caja("aviso", `${tarea} todavía no se envía.`);
@@ -373,7 +373,7 @@ function selectorTarea() {
     const valor = m ? `T${Number(m[1])}` : "";
     if (!valor || valor === "T0") {
       texto.value = tarea;
-      texto.setCustomValidity("Escribe la tarea como T1, T2…");
+      texto.setCustomValidity("Escriba la tarea como T1, T2…");
       texto.reportValidity();
       return;
     }
@@ -407,7 +407,7 @@ function selectorTarea() {
 const kpi = (etiqueta, valor) => el("div", { class: "kpi" },
   el("div", { class: "etiqueta" }, etiqueta), el("div", { class: "valor" }, valor));
 /** Un aviso importante, que también sale en Inicio. */
-const cajaOjo = (texto) => el("div", { class: "aviso ojo-aviso" }, el("strong", {}, "Ojo:"), " ", texto);
+const cajaOjo = (texto) => el("div", { class: "aviso ojo-aviso" }, el("strong", {}, "Atención:"), " ", texto);
 
 /**
  * La lista de alumnos, [nombre, correo] por nombre, para elegir a mano un
@@ -440,13 +440,13 @@ function celdaCorreo(g, i, correosSel, roster) {
     return sel;
   };
   if (!i.correo) {
-    return el("div", {}, el("span", { class: "falta-correo" }, "No calzó con la lista de alumnos"),
+    return el("div", {}, el("span", { class: "falta-correo" }, "No coincidió con la lista de alumnos"),
       i.candidatos.length ? null : el("div", { class: "nota-pie" }, "Ningún parecido razonable: búscalo en la lista."),
       selector());
   }
-  if (i.correo_a_mano) return el("div", {}, selector(), el("div", { class: "nota-pie" }, "Elegido a mano"));
+  if (i.correo_a_mano) return el("div", {}, selector(), el("div", { class: "nota-pie" }, "Elegido manualmente"));
   const zona = el("div", {}, el("code", {}, i.correo), " ");
-  zona.append(el("button", { class: "enlace", type: "button", title: "Si calzó con otro alumno",
+  zona.append(el("button", { class: "enlace", type: "button", title: "Si coincidió con otro alumno",
     onclick: () => zona.replaceChildren(selector()) }, "cambiar"));
   // La lista de alumnos no lo daba: es el que ya tiene su fila en feedback_<T>.csv.
   if (i.correo_en_feedback) zona.append(el("div", { class: "nota-pie" }, `Ya estaba en feedback_${tarea}.csv`));
@@ -479,7 +479,7 @@ function grupoChequeo(g, selects, correosSel, roster) {
     contenido.push(el("p", { class: "nota-pie" }, `Integrantes según: ${g.origen_integrantes}`));
     if (g.sin_roles) {
       contenido.push(caja("aviso", "El grupo no declaró quién hizo qué: las preguntas se asignaron al azar. "
-        + "Puedes cambiarlas aquí."));
+        + "Puede cambiarlas aquí."));
     }
     contenido.push(el("div", { class: "integrantes" }, g.integrantes.map((i) => {
       const asignada = g.asignacion[i.nombre];
@@ -523,7 +523,7 @@ async function guardarAsignacion(selects) {
   await api(urlArchivo(rutaAsignacion()), {
     method: "PUT", body: texto, headers: {
       "content-type": "text/csv; charset=utf-8",
-      ...conDetalle(`Eligió a mano las preguntas de ${tarea} (${filas.length} alumnos)`),
+      ...conDetalle(`Eligió manualmente las preguntas de ${tarea} (${filas.length} alumnos)`),
       // Sin pisar una asignación que otra persona guardó mientras tanto.
       ...(previo ? { "if-match": previo.etag } : { "if-none-match": "*" }),
     },
@@ -558,7 +558,7 @@ async function guardarCorreos(correosSel) {
   const filas = [...elegido.entries()].map(([k, c]) => [...JSON.parse(k), c])
     .sort((a, b) => (a[0] === b[0] ? a[1].localeCompare(b[1], "es") : a[0] < b[0] ? -1 : 1));
   await guardarCsv(ruta, escribirCsv({ columnas: COLUMNAS_CORREOS, filas, formato: { sep: ",", eol: "\r\n" } }),
-    etag, `Eligió a mano el correo de ${cambios} integrante(s) de ${tarea}`);
+    etag, `Eligió manualmente el correo de ${cambios} integrante(s) de ${tarea}`);
   return cambios;
 }
 
@@ -566,7 +566,7 @@ async function guardarCorreos(correosSel) {
 function lineaContexto(c) {
   if (!c) return null; // chequeo guardado antes de que existiera este dato
   const enlace = el("a", { href: "/datos#datos/contexto" }, "Configuración › Tareas › Contexto");
-  if (!c.activo) return el("p", { class: "nota-pie" }, "Contexto del curso: apagado.");
+  if (!c.activo) return el("p", { class: "nota-pie" }, "Contexto del curso: desactivado.");
   if (!c.archivos.length) {
     return caja("info", el("span", {}, "Sin contexto del curso (", enlace, ")."));
   }
@@ -621,12 +621,12 @@ function dibujarChequeo(informe, destino, cuando, roster = []) {
         mensaje.replaceChildren(caja(selects.length ? "exito" : "info", selects.length
           ? `Guardado en asignacion_${tarea}.csv. Generar va a usar esto.` : "No había nada nuevo que guardar."));
       } catch (e) {
-        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
       } finally {
         boton.disabled = false;
       }
     });
-    partes.push(el("p", { class: "nota-pie" }, "Generar y Enviar usan lo que elijas aquí."),
+    partes.push(el("p", { class: "nota-pie" }, "Generar y Enviar usan lo que se elija aquí."),
       el("div", { class: "acciones" }, boton), mensaje);
   }
   if (informe.sin_entrega.length) {
@@ -684,7 +684,7 @@ async function revisar(destino) {
       },
     });
   } catch (e) {
-    destino.replaceChildren(caja("aviso", `No pude revisar las entregas: ${e.message}`));
+    destino.replaceChildren(caja("aviso", `No se pudieron revisar las entregas: ${e.message}`));
   }
 }
 
@@ -738,10 +738,10 @@ function vistaGenerar(destino) {
   }
 
   partes.push(
-    el("p", { class: "nota-pie" }, "Quien no calce con la lista de alumnos queda sin correo hasta que lo elijas "
+    el("p", { class: "nota-pie" }, "Quien no coincida con la lista de alumnos queda sin correo hasta que se elija uno "
       + "en el estado de las entregas."),
     el("div", { class: "form-trabajo" }, boton,
-      el("span", { class: "costo" }, "Una llamada al modelo por alumno. No manda correos.")));
+      el("span", { class: "costo" }, "Una llamada al modelo por alumno. No envía correos.")));
 
   boton.addEventListener("click", async () => {
     const elegidos = casillas.filter((c) => c.checked).map((c) => c.value);
@@ -751,7 +751,7 @@ function vistaGenerar(destino) {
       await seguir(id, destino);
       historial.dibujar(semestre);
     } catch (e) {
-      destino.replaceChildren(caja("aviso", `No pude pedir el trabajo: ${e.message}`));
+      destino.replaceChildren(caja("aviso", `No se pudo pedir el trabajo: ${e.message}`));
     } finally {
       actualizar();
     }
@@ -814,7 +814,7 @@ function vistaPuntajes() {
       el("button", { class: "descarga", type: "button",
         onclick: () => descargar(`${t}_puntajes_${semestre}.csv`, csvDePuntajes(lista, t)) }, `Descargar ${t} (CSV)`));
   }).catch((e) => {
-    if (t === tarea) vista.replaceChildren(caja("aviso", `No pude leer los puntajes de ${t}: ${e.message}`));
+    if (t === tarea) vista.replaceChildren(caja("aviso", `No se pudieron leer los puntajes de ${t}: ${e.message}`));
   });
   return [vista];
 }
@@ -837,7 +837,7 @@ function vistaSegunda(destino) {
             el("td", {}, f[col("enviado")] ? fechaCorta(new Date(f[col("enviado")])) : "—")))))),
         el("div", { class: "acciones" },
           el("a", { class: "descarga", href: `${urlArchivo(rutaCsv)}?descargar` }, "Descargar el CSV")));
-    }).catch(() => vista.replaceChildren(caja("aviso", "No pude leer la lista de la segunda oportunidad.")));
+    }).catch(() => vista.replaceChildren(caja("aviso", "No se pudo leer la lista de la segunda oportunidad.")));
   } else {
     vista.replaceChildren(caja("info", `Todavía no hay segunda oportunidad preparada para ${tarea}.`));
   }
@@ -849,7 +849,7 @@ function vistaSegunda(destino) {
       await seguir(id, destino);
       historial.dibujar(semestre);
     } catch (e) {
-      destino.replaceChildren(caja("aviso", `No pude pedir el trabajo: ${e.message}`));
+      destino.replaceChildren(caja("aviso", `No se pudo pedir el trabajo: ${e.message}`));
     } finally {
       boton.disabled = false;
     }
@@ -870,8 +870,8 @@ function vistaSegunda(destino) {
   };
   prueba.addEventListener("change", actualizar);
   enviar.addEventListener("click", async () => {
-    if (!prueba.checked && !await confirmar(`Vas a mandar la pregunta nueva de ${tarea} a quienes no respondieron la `
-      + "primera (nadie la recibe dos veces). Son correos reales.\n\n¿Confirmas?", enviar.textContent,
+    if (!prueba.checked && !await confirmar(`Va a enviar la pregunta nueva de ${tarea} a quienes no respondieron la `
+      + "primera (nadie la recibe dos veces). Son correos reales.\n\n¿Confirma?", enviar.textContent,
     "real")) return;
     pedir({ paso: "enviar", prueba: prueba.checked }, enviar);
   });
@@ -880,7 +880,7 @@ function vistaSegunda(destino) {
   return [
     el("p", {}, "Una pregunta nueva para quienes no respondieron a tiempo."),
     el("h4", {}, "1 · Preparar"),
-    el("p", { class: "nota-pie" }, "Una llamada al modelo por alumno. No manda correos."),
+    el("p", { class: "nota-pie" }, "Una llamada al modelo por alumno. No envía correos."),
     el("div", { class: "form-trabajo" }, preparar),
     vista,
     el("h4", {}, "2 · Enviar"),
@@ -915,14 +915,14 @@ function vistaPaso(p, destino) {
     const argumentos = { tarea, prueba: prueba ? prueba.checked : true };
     if (noEnviar) argumentos.no_enviar = noEnviar.checked;
     if (p.confirmar && prueba && !prueba.checked
-      && !await confirmar(`${p.confirmar(argumentos)}\n\n¿Confirmas?`, boton.textContent, "real")) return;
+      && !await confirmar(`${p.confirmar(argumentos)}\n\n¿Confirma?`, boton.textContent, "real")) return;
     boton.disabled = true;
     try {
       const id = await pedirTrabajo(semestre, p.flujo, argumentos);
       await seguir(id, destino);
       historial.dibujar(semestre);
     } catch (e) {
-      destino.replaceChildren(caja("aviso", `No pude pedir el trabajo: ${e.message}`));
+      destino.replaceChildren(caja("aviso", `No se pudo pedir el trabajo: ${e.message}`));
     } finally {
       boton.disabled = false;
     }
@@ -991,17 +991,17 @@ function editorPreguntas() {
       if (!editadas.size) return;
       const n = editadas.size;
       etag = await guardarCsv(ruta, escribirCsv(csv), etag,
-        `Corrigió a mano ${n === 1 ? "una pregunta" : `${n} preguntas`} de ${tarea} antes de enviarla${n === 1 ? "" : "s"}`) || etag;
+        `Corrigió manualmente ${n === 1 ? "una pregunta" : `${n} preguntas`} de ${tarea} antes de enviarla${n === 1 ? "" : "s"}`) || etag;
       editadas.clear();
       boton.disabled = true;
-      mensaje.replaceChildren(caja("exito", "Guardado. Enviar manda lo que quedó escrito."));
+      mensaje.replaceChildren(caja("exito", "Guardado. Al enviar se usa lo que quedó escrito."));
     };
     boton.addEventListener("click", async () => {
       boton.disabled = true;
       try {
         await guardar();
       } catch (e) {
-        mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+        mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
         boton.disabled = false;
       }
     });
@@ -1021,7 +1021,7 @@ function editorPreguntas() {
       el("summary", {}, `Leer o corregir las preguntas antes de enviarlas (${porEnviar.length})`),
       el("div", { class: "contenido" },
         el("p", { class: "nota-pie" }, "El alumno recibe la pregunta; la pauta solo la usa el modelo."),
-        conAviso ? caja("aviso", `${conAviso} pregunta(s) citan código que no está en la entrega. Revísalas antes de enviar.`) : "",
+        conAviso ? caja("aviso", `${conAviso} pregunta(s) citan código que no está en la entrega. Revíselas antes de enviar.`) : "",
         ...porEnviar.map((f) => el("details", { class: "candidato", ...(avisoDe(f) ? { open: "" } : {}) },
           el("summary", {}, el("strong", {}, f[iN]), " ",
             el("span", { class: "tenue" }, [f[iP], f[iG]].filter(Boolean).join(" · ")),
@@ -1029,7 +1029,7 @@ function editorPreguntas() {
           el("div", { class: "contenido" }, avisoDe(f) ? caja("aviso", `La pregunta ${avisoDe(f)}.`) : "",
             campo(f, iQ, "Pregunta", 5), campo(f, iPa, "Pauta", 7)))),
         el("div", { class: "acciones" }, boton), mensaje)));
-  })().catch((e) => nodo.replaceChildren(caja("aviso", `No pude leer las preguntas generadas (${e.message}).`)));
+  })().catch((e) => nodo.replaceChildren(caja("aviso", `No se pudieron leer las preguntas generadas (${e.message}).`)));
   return { nodo, guardar: () => guardar() };
 }
 
@@ -1134,13 +1134,13 @@ function vistaEnviar(p, destino) {
     let pl = null;
     if (hora) {
       pl = plan(hora, m);
-      if (pl.inicio.getTime() < Date.now() - 60_000) { alert("Esa hora ya pasó. Elige otra."); return; }
-      if (!await confirmar(`Vas a programar las preguntas de ${tarea}: salen ${textoProgramado(pl.inicio)}, con ${m} minutos `
-        + `para responder (hasta las ${horaCorta(pl.plazo)}). Se recolectan y corrigen solas, sin feedback.`
-        + "\n\nSon correos reales. Hasta esa hora se puede cancelar en Últimos trabajos. ¿Confirmas?",
+      if (pl.inicio.getTime() < Date.now() - 60_000) { alert("Esa hora ya pasó. Elija otra."); return; }
+      if (!await confirmar(`Va a programar las preguntas de ${tarea}: salen ${textoProgramado(pl.inicio)}, con ${m} minutos `
+        + `para responder (hasta las ${horaCorta(pl.plazo)}). Se recolectan y corrigen automáticamente, sin feedback.`
+        + "\n\nSon correos reales. Hasta esa hora se puede cancelar en Últimos trabajos. ¿Confirma?",
       boton.textContent, "real")) return;
-    } else if (real && !await confirmar(`Vas a mandar las preguntas de ${tarea} a los alumnos, con ${m} minutos para `
-      + "responder. Son correos reales.\n\n¿Confirmas?", boton.textContent, "real")) return;
+    } else if (real && !await confirmar(`Va a enviar las preguntas de ${tarea} a los alumnos, con ${m} minutos para `
+      + "responder. Son correos reales.\n\n¿Confirma?", boton.textContent, "real")) return;
     boton.disabled = true;
     hecho.replaceChildren();
     const pedidos = [];
@@ -1167,14 +1167,14 @@ function vistaEnviar(p, destino) {
             ...(solo ? { solo, sin_tarde: true } : {}) }));
         hecho.replaceChildren(caja("exito", `Programado: sale ${textoProgramado(pl.inicio)}, con plazo hasta las `
           + `${horaCorta(pl.plazo)}; se recolecta a las ${horaCorta(pl.recolectar)} y se corrige a las `
-          + `${horaCorta(pl.corregir)}. Lo que llegue tarde se recolecta a mano.`));
+          + `${horaCorta(pl.corregir)}. Las respuestas tardías se recolectan manualmente.`));
         await seguir(pedidos[0], destino);
       }
       historial.dibujar(semestre);
     } catch (e) {
       hecho.replaceChildren(caja("aviso", pedidos.length
-        ? `Se programaron ${pedidos.length} de los 3 trabajos y el resto falló (${e.message}). Revisa Últimos trabajos.`
-        : `No pude pedir el trabajo: ${e.message}`));
+        ? `Se programaron ${pedidos.length} de los 3 trabajos y el resto falló (${e.message}). Revise Últimos trabajos.`
+        : `No se pudo pedir el trabajo: ${e.message}`));
     } finally {
       actualizar();
     }
@@ -1238,7 +1238,7 @@ function vistaRevision(destino) {
   const nodo = el("div", { class: "revision" });
   const t = tarea;
   const cargar = () => cargarRevision(nodo, destino, t)
-    .catch((e) => nodo.replaceChildren(caja("aviso", `No pude leer las correcciones por revisar (${e.message}).`)));
+    .catch((e) => nodo.replaceChildren(caja("aviso", `No se pudieron leer las correcciones por revisar (${e.message}).`)));
   recargarRevision = () => { if (nodo.isConnected && tarea === t) cargar(); };
   if (buscar(rutaFeedbackDe(t))) cargar();
   return nodo;
@@ -1265,7 +1265,7 @@ async function cargarRevision(nodo, destino, t) {
     if (!editadas.size) return;
     const n = editadas.size;
     etag = await guardarCsv(ruta, escribirCsv(csv), etag,
-      `Editó ${n === 1 ? "una corrección" : `${n} correcciones`} de ${t} antes de mandarla${n === 1 ? "" : "s"}`) || etag;
+      `Editó ${n === 1 ? "una corrección" : `${n} correcciones`} de ${t} antes de enviarla${n === 1 ? "" : "s"}`) || etag;
     editadas.clear();
     guardarBoton.disabled = true;
   };
@@ -1273,9 +1273,9 @@ async function cargarRevision(nodo, destino, t) {
     guardarBoton.disabled = true;
     try {
       await guardar();
-      mensaje.replaceChildren(caja("exito", "Guardado. Al mandar sale lo que quedó escrito."));
+      mensaje.replaceChildren(caja("exito", "Guardado. Al enviar se usa lo que quedó escrito."));
     } catch (e) {
-      mensaje.replaceChildren(caja("aviso", `No pude guardar: ${e.message}`));
+      mensaje.replaceChildren(caja("aviso", `No se pudo guardar: ${e.message}`));
       guardarBoton.disabled = false;
     }
   });
@@ -1318,7 +1318,7 @@ async function cargarRevision(nodo, destino, t) {
         aviso ? caja("aviso", aviso) : null,
         el("p", {}, el("strong", {}, "Pregunta")), el("div", { class: "celda-lectura" }, f[iQ] || ""),
         el("p", {}, el("strong", {}, "Lo que respondió")),
-        el("div", { class: "respuesta" }, respuestaLegible(respuestas.get(correo) || "(no la encontré en el registro)")),
+        el("div", { class: "respuesta" }, respuestaLegible(respuestas.get(correo) || "(no se encontró en el registro)")),
         el("div", { class: "fila-campos" }, el("label", { class: "campo" }, "Nota", nota)),
         el("label", { class: "campo campo-ancho" }, "Comentario: es lo que recibe el alumno, con la nota", comentario),
         f[iJ] || ia ? el("p", { class: "nota-pie" }, el("strong", {}, "Solo para el equipo docente. "),
@@ -1331,9 +1331,9 @@ async function cargarRevision(nodo, destino, t) {
     const n = casillas.filter((c) => c.checked).length;
     mandar.classList.toggle("real", !prueba.checked);
     mandar.disabled = n === 0;
-    mandar.textContent = n === 0 ? "Marca al menos una"
+    mandar.textContent = n === 0 ? "Marque al menos una"
       : prueba.checked ? `Ver ${n === 1 ? "el correo de la elegida" : `los correos de las ${n} elegidas`}`
-        : `Mandar ${n === 1 ? "la corrección elegida" : `las ${n} correcciones elegidas`}`;
+        : `Enviar ${n === 1 ? "la corrección elegida" : `las ${n} correcciones elegidas`}`;
   };
   casillas.forEach((c) => c.addEventListener("change", actualizar));
   prueba.addEventListener("change", actualizar);
@@ -1343,11 +1343,11 @@ async function cargarRevision(nodo, destino, t) {
     const elegidos = casillas.filter((c) => c.checked).map((c) => c.value);
     const vacias = pendientes.filter((f) => elegidos.includes(enCsv(f[iC]).toLowerCase()) && !enCsv(f[iCom]));
     if (vacias.length) {
-      alert(`El comentario quedó vacío para: ${vacias.map((f) => f[iN]).join(", ")}. Escríbelo o desmárcalas.`);
+      alert(`El comentario quedó vacío para: ${vacias.map((f) => f[iN]).join(", ")}. Escríbalo o desmárquelas.`);
       return;
     }
-    if (!prueba.checked && !await confirmar(`Vas a mandarle su corrección por correo a ${elegidos.length} `
-      + `alumno${elegidos.length === 1 ? "" : "s"} de ${t}. Son correos reales.\n\n¿Confirmas?`, mandar.textContent,
+    if (!prueba.checked && !await confirmar(`Va a enviarle su corrección por correo a ${elegidos.length} `
+      + `alumno${elegidos.length === 1 ? "" : "s"} de ${t}. Son correos reales.\n\n¿Confirma?`, mandar.textContent,
     "real")) return;
     mandar.disabled = true;
     try {
@@ -1357,7 +1357,7 @@ async function cargarRevision(nodo, destino, t) {
       await seguir(id, destino);
       historial.dibujar(semestre);
     } catch (e) {
-      mensaje.replaceChildren(caja("aviso", `No pude pedir el trabajo: ${e.message}`));
+      mensaje.replaceChildren(caja("aviso", `No se pudo pedir el trabajo: ${e.message}`));
     } finally {
       actualizar();
     }
@@ -1408,7 +1408,7 @@ async function iniciar() {
     if (conTests && pestana.id === "tutoria") pestana = PESTANAS[0];
     const activo = semestres.find((s) => s.activo);
     if (!activo) {
-      app.replaceChildren(caja("aviso", "Elige un semestre en Configuración."));
+      app.replaceChildren(caja("aviso", "Elija un semestre en Configuración."));
       return;
     }
     semestre = activo.id;
@@ -1418,7 +1418,7 @@ async function iniciar() {
     tarea = conocidas.includes(tareaPorDefecto) ? tareaPorDefecto : conocidas[0] || tareaPorDefecto;
     dibujar();
   } catch (e) {
-    app.replaceChildren(caja("aviso", `No pude cargar la página: ${e.message}`));
+    app.replaceChildren(caja("aviso", `No se pudo cargar la página: ${e.message}`));
   }
 }
 

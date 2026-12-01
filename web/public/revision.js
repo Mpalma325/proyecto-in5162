@@ -409,8 +409,8 @@ function pedirMotivo(nombre) {
     const aceptar = el("button", { class: "primario peligro", type: "submit", value: "si" }, "Descartar");
     const dialogo = el("dialog", { class: "confirmar", "aria-label": "Descartar" },
       el("form", { method: "dialog" },
-        el("p", { class: "texto-confirmar" }, `Vas a descartar la corrección de ${nombre}: no recibe nada y queda `
-          + "sin nota. Para ponerle nota después, usa un ajuste en Resultados.\n\n"
+        el("p", { class: "texto-confirmar" }, `Va a descartar la corrección de ${nombre}: no recibe nada y queda `
+          + "sin nota. Para ponerle nota después, use un ajuste en Resultados.\n\n"
           + "Hasta el próximo envío se puede volver a revisar."),
         el("label", { class: "campo-motivo" }, "Motivo (lo ve solo el equipo docente)", motivo),
         el("div", { class: "acciones" },
@@ -511,7 +511,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
   async function guardar(n, cambiar, detalle) {
     for (let intento = 0; ; intento++) {
       const actual = datos.archivosPorId.get(n);
-      if (actual?.ilegible) throw new Error(`${rutaDecisiones(n)} no se puede leer; hay que revisarlo a mano.`);
+      if (actual?.ilegible) throw new Error(`${rutaDecisiones(n)} no se puede leer; debe revisarse manualmente.`);
       const nuevo = cambiar(structuredClone(actual?.crudo || {}));
       const r = await fetch(urlArchivo(semestre, rutaDecisiones(n)), {
         method: "PUT", body: `${JSON.stringify(nuevo, null, 2)}\n`,
@@ -541,7 +541,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
   };
   /** Cómo estaba la decisión de ese correo cuando el docente la vio, para comparar después. */
   const vistoDe = (n, correo) => JSON.stringify(entradaDe(datos.archivosPorId.get(n)?.crudo, correo));
-  const AJENO = "Otra persona cambió esta corrección. Recarga la página para verla.";
+  const AJENO = "Otra persona cambió esta corrección. Recargue la página para verla.";
 
   /**
    * Pone (o quita) la decisión de un correo. Con `visto`, solo si sigue como
@@ -581,7 +581,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
       if (!primera) alCambiar();
       primera = false;
     } catch (e) {
-      nodo.replaceChildren(caja("aviso", `No pude leer las correcciones: ${e.message}`));
+      nodo.replaceChildren(caja("aviso", `No se pudieron leer las correcciones: ${e.message}`));
     }
   }
 
@@ -602,7 +602,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
       el("label", {}, "Nota", nota),
       el("label", {}, "El texto de la corrección (HTML)", html),
       el("p", { class: "nota-pie" }, caso.manual
-        ? "El alumno recibe esta nota y este texto. Para que vea la nota, escribe «NOTA FINAL: 6,0» en el texto."
+        ? "El alumno recibe esta nota y este texto. Para que vea la nota, escriba «NOTA FINAL: 6,0» en el texto."
         : "La nota reemplaza la de la línea «NOTA FINAL» del texto."));
     return {
       editor, base, campos: [nota, html],
@@ -655,7 +655,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
       el("label", {}, "Originalidad", originalidad),
       el("label", {}, "Retroalimentación", retro),
       el("p", { class: "nota-pie" }, caso.manual
-        ? "Pon el puntaje de cada pregunta; la nota sale de la escala del semestre."
+        ? "Ingrese el puntaje de cada pregunta; la nota sale de la escala del semestre."
         : "La nota se recalcula al cambiar un puntaje."));
     const decision = (estado) => decisionNueva(estado, caso, leido(), new Date(), escala);
     return {
@@ -760,7 +760,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
         const j = editable && !editor.hidden ? juntar(caso.correccion, ed.borrador(), opciones()) : ed.base;
         cuerpoHtml = j.html;
         const notaModelo = ed.notaModelo;
-        aviso = caso.manual ? `Corrección a mano · nota ${j.nota || "sin escribir"}`
+        aviso = caso.manual ? `Corrección manual · nota ${j.nota || "sin escribir"}`
           : `Nota del modelo ${notaModelo || "?"}${j.nota !== notaModelo ? ` → ${j.nota || "sin nota"}` : ""}`;
         if (datos.muestra !== NOTA) aviso += ` · el alumno no ve ${datos.muestra === "nada" ? "ningún número" : "la nota"}`;
       }
@@ -780,9 +780,9 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
 
     const avisos = [];
     if (editable) for (const a of ed.avisos || []) avisos.push(caja("aviso", a));
-    if (caso.vieja) avisos.push(caja("aviso", "La IA volvió a corregir después de tu decisión: revisa otra vez."));
+    if (caso.vieja) avisos.push(caja("aviso", "La IA volvió a corregir después de su decisión: revise otra vez."));
     if (caso.automatica && caso.estado === "por_revisar") {
-      avisos.push(caja("info", "Iba a salir sola, pero el feedback no salió. Espera tu revisión."));
+      avisos.push(caja("info", "Debía enviarse automáticamente, pero el feedback no se envió. Espera su revisión."));
     }
     for (const dup of caso.duplicados) {
       avisos.push(el("details", { class: "aviso-duplicado" },
@@ -804,7 +804,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
       try {
         if (await alHacer() === false) boton.disabled = false;
       } catch (err) {
-        problema.textContent = `No pude guardarlo: ${err.message}`;
+        problema.textContent = `No se pudo guardar: ${err.message}`;
         problema.hidden = false;
         boton.disabled = false;
       }
@@ -846,8 +846,8 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
       botones.push(accion(caso.estado === "aprobada" ? "Enviar ahora" : "Aprobar y enviar", "primario real", async () => {
         const d = aprobada(ENVIAR);
         if (!d) return false;
-        if (!await confirmar(`Vas a mandarle el feedback a ${nombreAlumno} (${nombre(n)}). Es un correo real.`
-          + "\n\n¿Confirmas?", "Enviar", "real")) return false;
+        if (!await confirmar(`Va a enviarle el feedback a ${nombreAlumno} (${nombre(n)}). Es un correo real.`
+          + "\n\n¿Confirma?", "Enviar", "real")) return false;
         await guardar(n, ponerDecision(caso.correo, d, visto), `Aprobó y pidió enviar la corrección de ${caso.correo} (${nombre(n)})`);
         dibujar();
         await pedirEnvio(n);
@@ -864,7 +864,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
     if (["aprobada", "pedida", "descarte"].includes(caso.estado)) {
       const conCambios = caso.decision && ["html_legado", "nota_legado", "puntajes", "justificaciones", "originalidad",
         "niveles", "racionales"].some((k) => caso.decision[k] !== undefined);
-      botones.push(accion(conCambios && !caso.manual ? "Volver a lo de la IA" : "Volver a revisar", "secundario", async () => {
+      botones.push(accion(conCambios && !caso.manual ? "Restaurar la corrección de la IA" : "Volver a revisar", "secundario", async () => {
         await guardar(n, ponerDecision(caso.correo, null, visto), `Volvió a revisar la corrección de ${caso.correo} (${nombre(n)})`);
         dibujar();
       }));
@@ -922,7 +922,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
       el("div", { class: "form-trabajo" }, el("label", {}, legado ? "Semana" : "Instancia", selector)),
       zonaModo(id, casos),
       ilegible ? caja("aviso", `${rutaDecisiones(id)} no se puede leer y no se guardará nada encima. `
-        + "Revísalo a mano.") : null,
+        + "Revíselo manualmente.") : null,
       chips,
       filtro === "por_revisar" && cuenta.porRevisar && !ilegible ? ayudaAprobar(id, casos) : null,
       visibles.length ? visibles.map((c) => tarjeta(id, c, asunto))
@@ -953,9 +953,9 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
     const fuera = casos.filter((c) => c.estado === "por_revisar").length - enBloque.length;
     const estado = el("span", { class: "estado-guardado" });
     const boton = enBloque.length ? el("button", { class: "secundario", type: "button", onclick: async () => {
-      if (!await confirmar(`Vas a aprobar ${enBloque.length === 1 ? "la corrección que queda" : `las ${enBloque.length} `
+      if (!await confirmar(`Va a aprobar ${enBloque.length === 1 ? "la corrección que queda" : `las ${enBloque.length} `
         + "que quedan"} de ${nombre(n)}, tal como las dejó la IA. No sale nada hasta «Enviar las aprobadas».`
-        + (fuera ? `\n\n${plural(fuera, "queda", "quedan")} para revisar una por una (a mano, sin nota o con aviso).`
+        + (fuera ? `\n\n${plural(fuera, "queda", "quedan")} para revisar una por una (manuales, sin nota o con aviso).`
           : "")
         + "\n\n¿Aprobarlas?", "Aprobar todas")) return;
       boton.disabled = true;
@@ -976,17 +976,17 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
         dibujar();
         if (saltadas) {
           resultado.replaceChildren(caja("aviso", saltadas === 1
-            ? "1 corrección no se aprobó porque otra persona la cambió. Revísala en la lista."
-            : `${saltadas} correcciones no se aprobaron porque otra persona las cambió. Revísalas en la lista.`));
+            ? "1 corrección no se aprobó porque otra persona la cambió. Revísela en la lista."
+            : `${saltadas} correcciones no se aprobaron porque otra persona las cambió. Revíselas en la lista.`));
         }
       } catch (e) {
-        estado.textContent = `No pude guardarlas: ${e.message}`;
+        estado.textContent = `No se pudieron guardar: ${e.message}`;
         boton.disabled = false;
       }
     } }, `Aprobar todas (${enBloque.length})`) : null;
     return el("div", { class: "ayuda-aprobar" },
       el("p", { class: "nota-pie" }, "Las aprobadas salen juntas con «Enviar las aprobadas»; «Aprobar y enviar» "
-        + "manda una ahora."),
+        + "envía una ahora."),
       boton ? el("div", { class: "acciones" }, boton, estado) : null);
   }
 
@@ -1011,7 +1011,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
         partes.push(`${plural(descartes.length, "corrección queda descartada", "correcciones quedan descartadas")}, `
           + "sin correo ni nota.");
       }
-      if (!await confirmar(`${partes.join("\n\n")}\n\n¿Confirmas?`, texto, "real")) return;
+      if (!await confirmar(`${partes.join("\n\n")}\n\n¿Confirma?`, texto, "real")) return;
       boton.disabled = true;
       estado.textContent = "Guardando…";
       try {
@@ -1027,7 +1027,7 @@ export function pestanaRevisar({ semestre, ciclo, id = null, alCambiarId = () =>
         dibujar();
         await pedirEnvio(n);
       } catch (e) {
-        estado.textContent = `No pude pedir el envío: ${e.message}`;
+        estado.textContent = `No se pudo solicitar el envío: ${e.message}`;
         boton.disabled = false;
       }
     });

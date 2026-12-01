@@ -143,7 +143,7 @@ def preguntar_cuestionario(ctx: Contexto, de_nuevo: bool = False) -> cuestionari
 
 
 def preguntar_correo(ctx: Contexto, de_nuevo: bool = False) -> None:
-    paso("El correo del curso (manda las preguntas y recibe las respuestas)", ctx.escribir)
+    paso("El correo del curso (envía las preguntas y recibe las respuestas)", ctx.escribir)
 
     if de_nuevo or not ctx.env.get("CORREO_APP_PASSWORD"):
         ctx.escribir("  La contraseña de aplicación se crea en https://myaccount.google.com/apppasswords")
@@ -402,7 +402,7 @@ def activar_facturacion(ctx: Contexto, proyecto: str) -> None:
 def preguntar_equipo(ctx: Contexto) -> list[str]:
     paso("Quién puede entrar al sitio", ctx.escribir)
     ctx.escribir("  Entran con un código que les llega al correo. Todos tienen el mismo acceso,")
-    ctx.escribir("  que incluye mandar correos a los alumnos.")
+    ctx.escribir("  que incluye enviar correos a los alumnos.")
     texto = _valor(ctx, "ACCESO_CORREOS", "Correos del equipo docente, separados por coma",
                    revisar=lambda v: validar.lista_correos(v)[1],
                    normalizar=lambda v: ",".join(validar.lista_correos(v)[0]) or v)
@@ -612,12 +612,12 @@ def _parametro_en_palabras(clave: str, valor: str) -> str:
         nombres = [cuestionario.MODULOS[m] for m in valor.split(",") if m in cuestionario.MODULOS]
         if len(nombres) == len(cuestionario.MODULOS):
             return "el sitio muestra todo"
-        return f"el sitio muestra: {', '.join(nombres)} (lo demás se prende en {validar.PARAMETROS})"
+        return f"el sitio muestra: {', '.join(nombres)} (lo demás se activa en {validar.PARAMETROS})"
     if clave == "NOMBRE_REMITENTE":
         return f"los correos automáticos llegan a nombre de «{valor}»"
     if clave == "TUTORIA_AUTOMATICA":
-        return ("tutoría automática encendida" if si else
-                f"tutoría automática apagada (se prende en {validar.PARAMETROS})")
+        return ("tutoría automática activada" if si else
+                f"tutoría automática desactivada (se activa en {validar.PARAMETROS})")
     if clave == "TUTORIA_HORA":
         return f"la tutoría responde cada día a las {valor} (hora de Chile)"
     if clave == "GRUPO_CONTROL_TRATAMIENTO":
@@ -667,7 +667,7 @@ def subir_plantilla(ctx: Contexto, perfil: cuestionario.Perfil | None = None,
                             espera=0 if ctx.ej.simular else 20,
                             reemplazos=perfil.archivos() if perfil else None, pisar=pisar)
     ctx.escribir(f"  ✓ {len(r['nuevos'])} archivos nuevos, {len(r['ya_estaban'])} ya estaban "
-                 "(esos no se tocan)")
+                 "(esos no se modifican)")
     if r["reemplazados"]:
         ctx.escribir(f"  ✓ con sus respuestas: {', '.join(r['reemplazados'])} (la versión anterior "
                      "queda en el historial del sitio)")

@@ -17,11 +17,11 @@ export function muyDistinto(a, b) {
 
 /** Por qué conviene mirar una sugerencia antes de usarla, o null. `guardado` es [entrada, salida(, caché)] de PRECIOS_API. */
 export function motivoRevisar(sugerido, guardado) {
-  if (sugerido.entrada > sugerido.salida) return "La entrada sale más cara que la salida: revísalo.";
-  if (valido(sugerido.cache) && sugerido.cache > sugerido.entrada) return "La caché sale más cara que la entrada: revísalo.";
+  if (sugerido.entrada > sugerido.salida) return "La entrada sale más cara que la salida: revíselo.";
+  if (valido(sugerido.cache) && sugerido.cache > sugerido.entrada) return "La caché sale más cara que la entrada: revíselo.";
   if (Array.isArray(guardado) && guardado.length >= 2
     && (muyDistinto(Number(guardado[0]), sugerido.entrada) || muyDistinto(Number(guardado[1]), sugerido.salida))) {
-    return "Es más de 10 veces distinto de lo guardado: revísalo.";
+    return "Es más de 10 veces distinto de lo guardado: revíselo.";
   }
   return null;
 }
@@ -67,14 +67,14 @@ export function fechaConsulta(iso) {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es-CL", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-/** Una línea con lo que pasó: "Se llenaron 5 modelos; 1 tiene otro precio (pulsa «Usar» si corresponde); 1 sin dato en la fuente." */
+/** Una línea con lo que pasó: "Se llenaron 5 modelos; 1 tiene otro precio (pulse «Usar» si corresponde); 1 sin dato en la fuente." */
 export function resumenDecisiones(decisiones) {
   const n = (a) => decisiones.filter((d) => d.accion === a).length;
   const partes = [];
   if (n("llenar")) partes.push(n("llenar") === 1 ? "Se llenó 1 modelo" : `Se llenaron ${n("llenar")} modelos`);
   if (n("igual")) partes.push(`${n("igual")} ya ${n("igual") === 1 ? "tenía" : "tenían"} ese precio`);
   if (n("distinta")) {
-    partes.push(`${n("distinta")} ${n("distinta") === 1 ? "tiene" : "tienen"} otro precio (pulsa «Usar» si corresponde)`);
+    partes.push(`${n("distinta")} ${n("distinta") === 1 ? "tiene" : "tienen"} otro precio (pulse «Usar» si corresponde)`);
   }
   if (n("ambiguo")) partes.push(`${n("ambiguo")} con varios precios en la fuente`);
   if (n("sin-dato")) partes.push(`${n("sin-dato")} sin dato en la fuente`);

@@ -34,11 +34,11 @@ La plataforma realiza ese proceso de manera automática, con menos tiempo de pre
 2. Lee la lista de estudiantes desde un archivo CSV, o la recibe escrita en la plataforma.
 3. En Tests, lee las preguntas de cada instancia (un control, un test, una evaluación) desde otro archivo CSV, que también se puede escribir en la plataforma. En Tareas, la IA escribe una pregunta para cada estudiante a partir del informe de su grupo.
 4. Asigna a cada estudiante las preguntas que le corresponden.
-5. Arma un correo personalizado para cada estudiante con una plantilla, su nombre y sus preguntas.
+5. Genera un correo personalizado para cada estudiante con una plantilla, su nombre y sus preguntas.
 6. Envía los correos desde la cuenta de correo del curso, a la hora programada o cuando usted lo pida.
 7. Registra las respuestas de cada estudiante, las corrige con IA y le envía su retroalimentación, de inmediato o después de que usted la revise.
 
-Cada curso enciende las partes que usa. Este manual muestra solo las encendidas en este curso; las demás se encienden en Configuración › La IA › Parámetros › Módulos activos. Apagar una parte la oculta y no borra nada.
+Cada curso activa las partes que usa. Este manual muestra solo las activadas en este curso; las demás se activan en Configuración › IA › Parámetros › Módulos activos. Desactivar una parte la oculta y no borra nada.
 
 ## Beneficios principales
 
@@ -71,7 +71,7 @@ La plataforma sí puede:
 
 - Leer la lista de estudiantes y las preguntas en formato CSV, o recibirlas escritas en la propia plataforma.
 - Asignar a cada estudiante las preguntas que le corresponden.
-- Armar correos personalizados con el nombre del estudiante y su pregunta.
+- Generar correos personalizados con el nombre del estudiante y su pregunta.
 - Enviar los correos de manera masiva desde la cuenta del curso, y programar el envío para una fecha y hora.
 - Mostrar una previsualización de los correos antes del envío.
 - Registrar qué correos se enviaron correctamente y cuáles fallaron.

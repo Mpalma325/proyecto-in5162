@@ -10,7 +10,7 @@ modulos: siempre
 | Enunciado y pauta de cada pregunta | CSV de preguntas | El enunciado va en el correo; la pauta solo la ve la IA, que corrige con ella |
 | Tema, fechas y modo de revisión de la instancia | CSV de preguntas | Asunto del correo, programación del envío y de la evaluación |
 | Informe de cada grupo | Entregas de Tareas | Generar la pregunta de cada integrante |
-| Textos de los correos e instrucciones de la IA | Configuración › La IA › Prompts | Plantillas de los correos y cómo corrige la IA |
+| Textos de los correos e instrucciones de la IA | Configuración › IA › Prompts | Plantillas de los correos y cómo corrige la IA |
 | Respuesta de cada estudiante | Buzón del curso | Corrección |
 | Nota, corrección y originalidad | Generado por la plataforma | Retroalimentación, Resultados y reportes |
 | Resultado de cada envío | Generado por la plataforma | Registro y reportes |
@@ -38,13 +38,13 @@ Que el correo aparezca como enviado no garantiza que el estudiante lo haya recib
 
 ## Estados de un trabajo
 
-Cada envío, corrección u otra tarea que corre en la nube es un trabajo, y aparece en «Últimos trabajos» con su estado:
+Cada envío, corrección u otra tarea que se ejecuta en la nube es un trabajo, y aparece en «Últimos trabajos» con su estado:
 
 | Estado | Significado |
 |---|---|
-| programado · vie 14/11 10:00 | Corre solo a esa hora |
+| programado · vie 14/11 10:00 | Se ejecuta automáticamente a esa hora |
 | pendiente | Espera que el motor lo tome |
 | corriendo | Está en curso |
 | terminado | Terminó. Su salida dice qué hizo |
 | fallido | Se detuvo por un error. Su salida muestra cuál |
-| cancelado | Alguien lo detuvo o lo anuló antes de que corriera |
+| cancelado | Alguien lo detuvo o lo anuló antes de que se ejecutara |

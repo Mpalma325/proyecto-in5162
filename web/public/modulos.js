@@ -1,4 +1,4 @@
-// Qué partes del sitio se muestran: el parámetro MODULOS (Configuración › La IA
+// Qué partes del sitio se muestran: el parámetro MODULOS (Configuración › IA
 // › Parámetros › Módulos activos) guarda las encendidas, separadas por coma.
 // Sin el parámetro, o vacío, se ve todo: así sigue IN5162. Ocultar no borra
 // datos ni archivos y no cambia lo que hacen los trabajos: solo deja de mostrar.
@@ -26,7 +26,7 @@ export const MODULOS = [
   { id: "experimento", nombre: "Experimento con grupos", requiere: "tests",
     muestra: "Resultados › Grupos y el filtro por grupo." },
   { id: "criterio", nombre: "Afinar la pauta", requiere: "tests", correccion: "pauta",
-    muestra: "Configuración › La IA › Probar criterio, cuando los Tests se corrigen con pauta." },
+    muestra: "Configuración › IA › Probar criterio, cuando los Tests se corrigen con pauta." },
   { id: "rubricas", nombre: "Rúbricas por criterio", requiere: "tests", correccion: "rubrica",
     muestra: "Configuración › Tests › Rúbricas, cuando los Tests se corrigen con rúbrica." },
 ];
@@ -95,7 +95,7 @@ export function modulosValidos(valor) {
 export function faltaBase(ids) {
   const marcados = new Set(ids);
   return marcados.has("tests") || marcados.has("tareas") ? null
-    : "Deja Tests o Tareas: lo demás trabaja sobre sus respuestas.";
+    : "Mantenga activo Tests o Tareas: los demás módulos trabajan sobre sus respuestas.";
 }
 
 /**
@@ -112,7 +112,7 @@ export function seMuestra(activos, id) {
 /** «Tareas grupales está apagado en este curso.» */
 export function textoApagado(id) {
   const m = POR_ID.get(id);
-  return `${m ? m.nombre : id} está apagado en este curso. Lo que ya tenía sigue guardado.`;
+  return `${m ? m.nombre : id} está desactivado en este curso. Los datos que ya tenía siguen guardados.`;
 }
 
 // ---------------------------------------------------------------- qué es de cada uno

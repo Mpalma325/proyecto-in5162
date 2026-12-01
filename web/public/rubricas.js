@@ -88,7 +88,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
 
   async function descartar() {
     if (!editado) return true;
-    if (!await confirmar("La rúbrica que estás editando tiene cambios sin guardar. ¿Descartarlos?", "Descartar",
+    if (!await confirmar("La rúbrica que está editando tiene cambios sin guardar. ¿Descartarlos?", "Descartar",
       "peligro")) return false;
     marcar(false);
     return true;
@@ -109,7 +109,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
       datos.rubricas ||= {};
       etag = archivo?.etag ?? null;
     } catch (e) {
-      cuerpo.replaceChildren(caja("aviso", `No pude leer ${R.rutaRubricas(n)}: ${e.message}`));
+      cuerpo.replaceChildren(caja("aviso", `No se pudo leer ${R.rutaRubricas(n)}: ${e.message}`));
       return;
     }
     items = R.preguntasDe(tabla, n, grupos, preguntasPorTest) || {};
@@ -144,7 +144,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
   }
 
   /** Un error al guardar, con la forma de traer la versión de la nube. */
-  const errorAlGuardar = (e) => caja("aviso", el("span", {}, `No pude guardar: ${e.message} `,
+  const errorAlGuardar = (e) => caja("aviso", el("span", {}, `No se pudo guardar: ${e.message} `,
     el("button", { class: "secundario", type: "button", onclick: () => cargarInstancia(actual) }, "Recargar")));
 
   // ------------------------------------------------ trabajos
@@ -158,7 +158,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
       historial.dibujar(semestre);
     } catch (e) {
       corriendo = false;
-      salida.replaceChildren(caja("aviso", `No pude pedir el trabajo: ${e.message}`));
+      salida.replaceChildren(caja("aviso", `No se pudo pedir el trabajo: ${e.message}`));
       dibujar();
     }
   }
@@ -304,7 +304,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
         el("h5", {}, "Pauta"), el("div", { class: "respuesta" }, guardada.pauta || "—")) : null;
 
     editor.replaceChildren(...[
-      el("h4", {}, `${rotulo(clave)} · ${datos.rubricas[clave] ? R.textoEstado(estado.estado) : "escrita a mano"}`),
+      el("h4", {}, `${rotulo(clave)} · ${datos.rubricas[clave] ? R.textoEstado(estado.estado) : "escrita manualmente"}`),
       estado.cambios.length ? caja("aviso", `Desactualizada: ${R.textoCambios(estado.cambios)} desde que se generó.`
         + (estado.cambios.includes("criterios") ? " Genérala de nuevo para usar los criterios de ahora." : "")) : null,
       el("details", { class: "pregunta-rubrica" }, el("summary", {}, "La pregunta y la pauta"),
@@ -340,7 +340,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
     cuantas.disabled = todas.checked;
     probar.disabled = corriendo || faltan || malo;
     avisoProbar.replaceChildren(...(faltan ? [el("p", { class: "nota-pie" }, "Para probar, cada pregunta necesita su rúbrica.")]
-      : malo ? [caja("aviso", `Elige entre 1 y ${MAXIMO} respuestas, sin decimales.`)] : []));
+      : malo ? [caja("aviso", `Elija entre 1 y ${MAXIMO} respuestas, sin decimales.`)] : []));
   };
   cuantas.addEventListener("input", pintarProbar);
   todas.addEventListener("change", pintarProbar);
@@ -349,7 +349,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
     const k = Object.keys(items).filter((c) => items[c].grupos.includes(primero)).length;
     const cuanto = todas.checked ? "todas las respuestas corregidas" : `hasta ${Number(cuantas.value)} respuestas`;
     if (!await confirmar(`Se corrigen con la rúbrica ${cuanto} de ${nombreActual()} (${k} llamadas a la API por `
-      + "respuesta). No manda correos ni cambia notas. ¿Probar?", "Probar")) return;
+      + "respuesta). No envía correos ni cambia notas. ¿Probar?", "Probar")) return;
     if (!await descartar()) return;
     correr("tests.probar_rubrica", todas.checked ? { todas: true } : { n: Number(cuantas.value) });
   });
@@ -366,7 +366,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
     try {
       filas = objetosCsv((await leerArchivo(semestre, ultima.ruta))?.texto ?? "");
     } catch (e) {
-      prueba.replaceChildren(caja("aviso", `No pude leer la última prueba: ${e.message}`));
+      prueba.replaceChildren(caja("aviso", `No se pudo leer la última prueba: ${e.message}`));
       return;
     }
     const orden = (criterios?.criterios || []).map((c) => c.nombre || c.id);
@@ -436,7 +436,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
       el("td", { class: "acciones-fila" },
         tiene ? boton("Ver y editar", "ver") : null,
         // A mano se parte de los criterios: sin ellos no hay de dónde.
-        !tiene && criterios ? boton("Escribir a mano", "ver") : null,
+        !tiene && criterios ? boton("Escribir manualmente", "ver") : null,
         R.sePuedeAprobar(e) ? boton("Aprobar", "aprobar") : null,
         boton(tiene ? "Generar de nuevo" : "Generar", "generar")));
   }
@@ -449,7 +449,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
     if (resumen.lista) return el("p", {}, el("span", { class: "marca-estado ok" }, "✓ Lista: se corrige con la rúbrica"));
     const viejas = Object.values(estados).filter((x) => R.revisada(x.estado) && x.cambios.length).length;
     return caja("aviso", viejas && Object.values(estados).every((x) => R.revisada(x.estado))
-      ? `${viejas === 1 ? "Una rúbrica está desactualizada: revísala" : `${viejas} rúbricas están desactualizadas: revísalas`}. `
+      ? `${viejas === 1 ? "Una rúbrica está desactualizada: revísela" : `${viejas} rúbricas están desactualizadas: revíselas`}. `
         + "Hasta entonces esta instancia no se corrige."
       : "Mientras falte alguna aprobada, esta instancia no se corrige.");
   }
@@ -479,10 +479,10 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
         ? "corresponde" : "corresponden"} a una pregunta; se borra${huerfanas.length === 1 ? "" : "n"} `
         + "al generar las que faltan.") : null,
       el("div", { class: "acciones" }, generarFaltan),
-      criterios ? null : caja("aviso", "No pude leer los criterios; no se sabe si cambiaron."),
+      criterios ? null : caja("aviso", "No se pudieron leer los criterios; no se sabe si cambiaron."),
       editor,
       el("h4", {}, "Probar"),
-      el("p", { class: "nota-pie" }, "Corrige respuestas ya evaluadas con la rúbrica y compara la nota. No manda "
+      el("p", { class: "nota-pie" }, "Corrige respuestas ya evaluadas con la rúbrica y compara la nota. No envía "
         + "correos ni cambia notas."),
       el("div", { class: "form-trabajo" },
         el("label", {}, "Cuántas respuestas", cuantas),
@@ -510,7 +510,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
       }
       tabla = leerCsv(archivo.texto);
     } catch (e) {
-      cuerpo.replaceChildren(caja("aviso", `No pude leer preguntas.csv: ${e.message}`));
+      cuerpo.replaceChildren(caja("aviso", `No se pudo leer preguntas.csv: ${e.message}`));
       return;
     }
     legado = esLegado(tabla);
@@ -547,7 +547,7 @@ export function vistaRubricas({ semestre, instancia = null, alElegir = () => {},
 
   return [
     el("p", { class: "uso-pestana" }, "Una rúbrica por pregunta, con cinco niveles por criterio. La IA la propone "
-      + "y tú la apruebas, o la escribes tú."),
+      + "y el equipo docente la aprueba, o la escribe directamente."),
     el("div", { class: "fila-campos" }, el("label", { class: "campo" }, "Instancia", elegir)),
     cuerpo,
     salida,

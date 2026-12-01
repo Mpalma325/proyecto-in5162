@@ -64,7 +64,7 @@ export async function api(ruta, opciones = {}) {
   try {
     r = await fetch(ruta, { cache: "no-store", ...opciones });
   } catch {
-    throw new Error("Sin conexión con el sitio. Revisa tu internet y vuelve a intentarlo.");
+    throw new Error("Sin conexión con el sitio. Revise su conexión a internet y vuelva a intentarlo.");
   }
   if (!r.ok) {
     const cuerpo = await r.json().catch(() => ({}));
@@ -79,10 +79,10 @@ export async function api(ruta, opciones = {}) {
  */
 export function mensajeDeError(estado, delSitio) {
   if (estado === 401 || estado === 403) {
-    return "Tu sesión venció o no tiene acceso. Recarga la página.";
+    return "Su sesión venció o no tiene acceso. Recargue la página.";
   }
   if (estado >= 500) {
-    return `El sitio no pudo responder (${estado}). Vuelve a intentarlo en un momento.`;
+    return `El sitio no pudo responder (${estado}). Vuelva a intentarlo en un momento.`;
   }
   return delSitio || `No se pudo completar (${estado}).`;
 }
@@ -179,7 +179,7 @@ export function modulosActivos() {
 /** En lugar de una página o pestaña de un módulo apagado: qué pasa y dónde se prende. */
 export function avisoApagado(modulo) {
   return caja("info", el("span", {}, `${textoApagado(modulo)} `,
-    el("a", { href: DONDE_SE_ACTIVAN }, "Se prende en Configuración › La IA › Parámetros"), "."));
+    el("a", { href: DONDE_SE_ACTIVAN }, "Se activa en Configuración › IA › Parámetros"), "."));
 }
 
 /**
@@ -485,14 +485,14 @@ const sinPrefijo = (flujo) => flujo.replace(/^[a-z]+\./, "");
 
 // Cómo se llama cada flujo en pantalla: el nombre de su pestaña. El id no cambia.
 const NOMBRE_FLUJO = {
-  "tests.enviar": "Enviar preguntas", "tests.evaluar": "Evaluar respuestas", "tests.feedback": "Mandar feedback",
+  "tests.enviar": "Enviar preguntas", "tests.evaluar": "Evaluar respuestas", "tests.feedback": "Enviar feedback",
   "tests.resumen": "Resumen semana", "tests.chequeo": "Revisar el buzón", "tests.tardias": "Revisar tardías",
   "tests.tutoria": "Responder dudas", "tests.experimento": "Probar criterio",
   "tests.rubrica": "Generar rúbrica", "tests.probar_rubrica": "Probar rúbrica",
   "tareas.chequeo": "Revisar entregas", "tareas.generar": "Generar preguntas", "tareas.enviar": "Enviar preguntas",
   "tareas.recolectar": "Recolectar respuestas", "tareas.corregir": "Corregir", "tareas.segunda": "Segunda oportunidad",
-  "tareas.feedback": "Mandar correcciones",
-  "datos.ajustar": "Ajustar nota", "datos.sabana": "Armar la sábana", "datos.panel": "Actualizar los resultados",
+  "tareas.feedback": "Enviar correcciones",
+  "datos.ajustar": "Ajustar nota", "datos.sabana": "Generar la sábana", "datos.panel": "Actualizar los resultados",
   "datos.escala": "Cambiar la escala",
 };
 
@@ -687,13 +687,13 @@ function mandaCorreos(t) {
 /** "real" en rojo, "simulación" neutra; lo que no manda correos, apagado. Solo dice; no decide nada. */
 function insigniaModo(t) {
   if (t.prueba && simula(t)) {
-    return el("span", { class: "estado modo simulacion", title: "No mandó correos ni guardó notas" }, "simulación");
+    return el("span", { class: "estado modo simulacion", title: "No envió correos ni guardó notas" }, "simulación");
   }
   if (!t.prueba && !SIN_CORREOS.has(t.flujo)) {
-    return el("span", { class: "estado modo real", title: mandaCorreos(t) ? "Manda correos reales" : "Guarda notas reales" },
+    return el("span", { class: "estado modo real", title: mandaCorreos(t) ? "Envía correos reales" : "Guarda notas reales" },
       "real");
   }
-  return el("span", { class: "estado modo sin-correos", title: "No manda correos" }, "sin correos");
+  return el("span", { class: "estado modo sin-correos", title: "No envía correos" }, "sin correos");
 }
 
 /**
@@ -735,7 +735,7 @@ function cierreTrabajo(t, cuenta, simulacion) {
   if (t.estado === "terminado") {
     const [avisos, errores] = [cuenta["⚠"] || 0, cuenta["✗"] || 0];
     if (!avisos && !errores) {
-      return caja("exito", simulacion ? "Simulación sin errores: no se mandó ni guardó nada."
+      return caja("exito", simulacion ? "Simulación sin errores: no se envió ni guardó nada."
         : "Terminó sin errores.");
     }
     const partes = [errores && `${errores} error${errores === 1 ? "" : "es"}`,
@@ -744,14 +744,14 @@ function cierreTrabajo(t, cuenta, simulacion) {
       [errores && "✗", avisos && "⚠"].filter(Boolean).join(" o ")}.`);
   }
   if (t.estado === "cancelado") {
-    return caja("info", simulacion ? "Se detuvo. Era una simulación: no se mandó ni guardó nada."
-      : "Se detuvo. Lo hecho quedó guardado; si lo vuelves a ejecutar, sigue con lo que faltó.");
+    return caja("info", simulacion ? "Se detuvo. Era una simulación: no se envió ni guardó nada."
+      : "Se detuvo. Lo hecho quedó guardado; si se vuelve a ejecutar, continúa con lo que faltó.");
   }
   if (t.estado === "fallido") {
     let que;
-    if (t.prueba && simula(t)) que = "No se mandó ni guardó nada; puedes volver a ejecutarlo.";
-    else if (mandaCorreos(t)) que = "Puede que algunos correos ya hayan salido: revisa la salida antes de reintentar.";
-    else que = "No salió ningún correo, pero puede haber guardado una parte: revisa la salida antes de reintentar.";
+    if (t.prueba && simula(t)) que = "No se envió ni guardó nada; puede volver a ejecutarlo.";
+    else if (mandaCorreos(t)) que = "Es posible que algunos correos ya se hayan enviado: revise la salida antes de reintentar.";
+    else que = "No se envió ningún correo, pero es posible que se haya guardado una parte: revise la salida antes de reintentar.";
     return caja("aviso", el("span", {}, el("strong", {}, "El trabajo falló. "), que,
       el("span", { class: "tenue" }, ` (código ${t.codigo ?? "?"})`)));
   }
@@ -880,14 +880,14 @@ function botonDetener(t) {
     class: "enlace detener", type: "button",
     onclick: async (e) => {
       const boton = e.currentTarget;
-      if (!await confirmar(programado ? `¿Cancelar este trabajo programado para ${textoProgramado(programado)}? No va a correr.`
+      if (!await confirmar(programado ? `¿Cancelar este trabajo programado para ${textoProgramado(programado)}? No se ejecutará.`
         : "¿Detener este trabajo? Lo que ya hizo queda guardado.",
       programado ? "Anular el trabajo" : "Detener", "peligro")) return;
       boton.disabled = true;
       try {
         await api(`/api/trabajos/${t.id}/cancelar`, { method: "POST" });
       } catch (err) {
-        alert(`No pude detenerlo: ${err.message}`);
+        alert(`No se pudo detener: ${err.message}`);
         boton.disabled = false;
       }
     },
@@ -898,7 +898,7 @@ function botonDetener(t) {
 function etiquetaEstado(t) {
   const programado = programadoPara(t);
   return programado
-    ? el("span", { class: "estado pendiente", title: "Corre solo a esa hora" }, `programado · ${textoProgramado(programado)}`)
+    ? el("span", { class: "estado pendiente", title: "Se ejecuta automáticamente a esa hora" }, `programado · ${textoProgramado(programado)}`)
     : el("span", { class: `estado ${t.estado}` }, t.estado);
 }
 
@@ -1100,12 +1100,12 @@ export function elegirCandidatos({ semestre, ruta, verbo, alProcesar, mandaFeedb
   const url = `/api/archivo/${encodeURIComponent(semestre)}/${ruta.split("/").map(encodeURIComponent).join("/")}`;
   // El script deja la lista siempre, aunque esté vacía. Que falte el archivo
   // o no se pueda leer es otra cosa que "no hay nada": no se confunden.
-  const otraVez = `Vuelve a simular para elegir cuáles ${verbo.toLowerCase()}.`;
-  const noPude = (motivo) => nodo.replaceChildren(caja("aviso", `No pude leer la lista de esta simulación `
+  const otraVez = `Vuelva a simular para elegir cuáles ${verbo.toLowerCase()}.`;
+  const noPude = (motivo) => nodo.replaceChildren(caja("aviso", `No se pudo leer la lista de esta simulación `
     + `(${motivo}). ${otraVez}`));
   fetch(url, { cache: "no-store" }).then(async (r) => {
     if (r.status === 404) {
-      nodo.replaceChildren(caja("aviso", `No encontré la lista de esta simulación. ${otraVez}`));
+      nodo.replaceChildren(caja("aviso", `No se encontró la lista de esta simulación. ${otraVez}`));
       return;
     }
     if (!r.ok) { noPude(mensajeDeError(r.status)); return; }
@@ -1120,8 +1120,8 @@ export function elegirCandidatos({ semestre, ruta, verbo, alProcesar, mandaFeedb
     const boton = el("button", { class: "primario real", type: "button" });
     const actualizar = () => {
       const n = casillas.filter((x) => x.checked).length;
-      boton.textContent = n === 0 ? `${verbo}: marca al menos una`
-        : `${verbo} ${n === 1 ? "la elegida" : `las ${n} elegidas`}${mandaFeedback ? " y mandar feedback" : ""}`;
+      boton.textContent = n === 0 ? `${verbo}: marque al menos una`
+        : `${verbo} ${n === 1 ? "la elegida" : `las ${n} elegidas`}${mandaFeedback ? " y enviar feedback" : ""}`;
       boton.disabled = n === 0;
       if (manual) manual.disabled = n === 0;
     };
@@ -1133,31 +1133,31 @@ export function elegirCandidatos({ semestre, ruta, verbo, alProcesar, mandaFeedb
       const elegidos = casillas.filter((x) => x.checked).map((x) => x.value);
       const nombres = lista.filter((c) => elegidos.includes(c.correo)).map((c) => c.nombre).join(", ");
       if (!await confirmar(textoConfirmar ? textoConfirmar(nombres) : mandaFeedback
-        ? `Vas a ${verbo.toLowerCase()} y mandarle el feedback por correo a: ${nombres}.\n\nLas demás quedan como están. ¿Confirmas?`
-        : `Vas a ${verbo.toLowerCase()} a: ${nombres}.\n\nLas correcciones esperan tu revisión antes de mandarse. `
-          + "Las demás quedan como están. ¿Confirmas?",
+        ? `Va a ${verbo.toLowerCase()} y enviarle el feedback por correo a: ${nombres}.\n\nLas demás quedan como están. ¿Confirma?`
+        : `Va a ${verbo.toLowerCase()} a: ${nombres}.\n\nLas correcciones esperan su revisión antes de enviarse. `
+          + "Las demás quedan como están. ¿Confirma?",
       mandaFeedback ? `${verbo} y mandar` : verbo, "real")) return;
       boton.disabled = true;
       aviso.replaceChildren();
       try {
         await alProcesar(elegidos);
       } catch (e) {
-        aviso.replaceChildren(caja("aviso", `No pude pedir el trabajo: ${e.message}`));
+        aviso.replaceChildren(caja("aviso", `No se pudo pedir el trabajo: ${e.message}`));
         boton.disabled = false;
       }
     });
     manual?.addEventListener("click", async () => {
       const elegidos = casillas.filter((x) => x.checked).map((x) => x.value);
       const nombres = lista.filter((c) => elegidos.includes(c.correo)).map((c) => c.nombre).join(", ");
-      if (!await confirmar(`Vas a dejar para corregir a mano a: ${nombres}.\n\nSin IA ni feedback: quedan vacías `
-        + "en Tests › Revisar para que las corrijas ahí. ¿Confirmas?",
+      if (!await confirmar(`Va a dejar para corrección manual a: ${nombres}.\n\nSin IA ni feedback: quedan vacías `
+        + "en Tests › Revisar para que las corrija ahí. ¿Confirma?",
       "Las corrijo yo", "real")) return;
       manual.disabled = true;
       aviso.replaceChildren();
       try {
         await alProcesar(elegidos, { sin_modelo: true });
       } catch (e) {
-        aviso.replaceChildren(caja("aviso", `No pude pedir el trabajo: ${e.message}`));
+        aviso.replaceChildren(caja("aviso", `No se pudo pedir el trabajo: ${e.message}`));
         manual.disabled = false;
       }
     });
@@ -1178,7 +1178,7 @@ export function elegirCandidatos({ semestre, ruta, verbo, alProcesar, mandaFeedb
           c.fuera_de_plazo ? el("span", { class: "estado fallido", title: "Respondió después del plazo del correo" },
             "fuera de plazo") : null,
           c.a_mano ? el("span", { class: "estado", title: "Se asignó a este alumno en «Respuestas fuera de la evaluación»" },
-            c.leida ? "asignada a mano · leída en Gmail" : "asignada a mano") : null,
+            c.leida ? "asignada manualmente · leída en Gmail" : "asignada manualmente") : null,
           !c.a_mano && c.leida ? el("span", { class: "estado", title: "Ya estaba leída en Gmail; responde al hilo de su pregunta" },
             "leída en Gmail") : null),
         el("div", { class: "contenido respuesta" }, respuestaLegible(c.respuesta)))),
