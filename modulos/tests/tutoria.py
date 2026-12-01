@@ -129,8 +129,7 @@ def _responder_test(item: str, alumno: dict, nombre: str, consulta: str, histori
         (h.get("Respuesta", "") for h in historial
          if h.get("Evento") == "respuesta"), "")
     info = cargar_semana(int(item))
-    grupo = (alumno.get("Grupo") or "control").strip().lower()
-    gi = info.para_grupo(grupo)
+    gi = info.para_grupo(alumno.get("Grupo"))
     return responder_duda(
         gi.preguntas, gi.pautas, respuesta_original, evaluacion,
         consulta, nombre, historial=historial,

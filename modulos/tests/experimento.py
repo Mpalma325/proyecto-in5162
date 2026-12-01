@@ -506,7 +506,7 @@ def main(prompt: Path | None = None, n: int = N_DEFAULT, semana: int | None = No
             fallidas += 1
             continue
 
-        grupo_info = info.para_grupo(fila["Grupo"] or "control")
+        grupo_info = info.para_grupo(fila["Grupo"])
 
         t0 = time.time()
         try:

@@ -365,6 +365,16 @@ def nombres_de(grupos, corto: bool = False) -> str:
     return nombres[0] if len(nombres) == 1 else f"{', '.join(nombres[:-1])} y {nombres[-1]}"
 
 
+def rotulo_grupo(info: SemanaInfo, valor) -> str:
+    """Cómo se nombra el grupo de un alumno en la salida de un trabajo: en
+    un semestre de antes, lo que dice su columna Grupo en minúsculas
+    («control», «tratamiento»), como siempre; con la lista de grupos, el
+    nombre del grupo con que se le envía."""
+    if _configuracion.es_legado(info.grupos):
+        return (valor or "control").strip().lower()
+    return _configuracion.grupo_efectivo(valor, info.grupos).nombre
+
+
 def contar_preguntas(info: SemanaInfo) -> str:
     """Cuántas preguntas recibe cada grupo, para la salida de un trabajo.
 

@@ -18,8 +18,9 @@ evalúa y no entra a la nota de esa pregunta.
 Uso:
     python -m modulos.tests.rubrica 3                 # las preguntas sin rúbrica o desactualizadas
     python -m modulos.tests.rubrica 3 --pregunta 2    # solo P2, aunque ya tenga
-    python -m modulos.tests.rubrica 3 --pregunta 2 --grupo Tratamiento
-                                                      # solo «Tratamiento P2», si cada grupo tiene la suya
+    python -m modulos.tests.rubrica 3 --pregunta 2 --grupo G3
+                                                      # solo la P2 que recibe el grupo 3 (o Tratamiento,
+                                                      # en un semestre de antes), si no es la de todos
     python -m modulos.tests.rubrica 3 --forzar        # todas de nuevo
     python -m modulos.tests.rubrica 3 --dry-run       # muestra qué haría, sin llamar al modelo
 """
@@ -48,6 +49,8 @@ EXTENSIONES = {
     "parrafos": "dos a cuatro párrafos",
 }
 MAX_TOKENS = 8000
+# Los grupos de un semestre de antes. Uno con la lista de grupos usa los suyos
+# (G1, G2…): ver preguntas_de.
 GRUPOS = ("Control", "Tratamiento")
 
 
@@ -286,33 +289,50 @@ def generar_una(criterios: dict, pregunta: str, pauta: str, plantilla: str | Non
 
 
 def preguntas_de(instancia: int) -> dict[str, dict]:
-    """{clave: {"grupos", "pregunta", "pauta"}}. Si Control y Tratamiento tienen la
-    misma pregunta y pauta (o Tratamiento está vacío), comparten una clave «P1»;
-    si no, van como «Control P1» y «Tratamiento P1»."""
+    """{clave: {"grupos", "pregunta", "pauta"}}, una por pregunta distinta.
+
+    `grupos` son los prefijos de las columnas de los grupos que la reciben
+    («Control», «Tratamiento» en un semestre de antes; «G1», «G3» con la lista
+    de grupos). El grupo sin versión propia recibe la del primero. Si todos los
+    grupos reciben la misma pregunta con la misma pauta, la clave es «P1»; si
+    no, cada texto distinto va con el prefijo del primer grupo que lo recibe:
+    «Control P1» y «Tratamiento P1», o «G1 P1» (para G1, G2 y G4) y «G3 P1».
+    Gemela de preguntasDe (web/public/rubrica.js).
+    """
     archivo = preguntas.leer_archivo()
     if instancia not in archivo.filas:
         raise RubricaError(f"La instancia {instancia} no existe en preguntas.csv.")
     fila = archivo.filas[instancia]
-    tiene_tratamiento = any((fila.get(f"Tratamiento P{i}") or "").strip() for i in (1, 2, 3))
+    grupos = [g.prefijo for g in archivo.grupos]
+    propia = {g: any((fila.get(f"{g} P{i}") or "").strip() for i in (1, 2, 3)) for g in grupos}
     salida = {}
     for i in (1, 2, 3):
         textos = {}
-        for g in GRUPOS:
-            fuente = g if g == "Control" or tiene_tratamiento else "Control"
+        for g in grupos:
+            fuente = g if g == grupos[0] or propia[g] else grupos[0]
             p = (fila.get(f"{fuente} P{i}") or "").strip()
             if p:
                 textos[g] = (p, (fila.get(f"{fuente} Pauta P{i}") or "").strip())
-        if not textos:
-            continue
-        if len(textos) == 2 and textos["Control"] == textos["Tratamiento"]:
-            p, pa = textos["Control"]
-            salida[f"P{i}"] = {"grupos": list(GRUPOS), "pregunta": p, "pauta": pa}
+        distintos: dict[tuple, list[str]] = {}
+        for g, texto in textos.items():
+            distintos.setdefault(texto, []).append(g)
+        if len(distintos) == 1 and len(textos) == len(grupos):
+            (p, pa), = distintos
+            salida[f"P{i}"] = {"grupos": list(grupos), "pregunta": p, "pauta": pa}
         else:
-            for g, (p, pa) in textos.items():
-                salida[f"{g} P{i}"] = {"grupos": [g], "pregunta": p, "pauta": pa}
+            for (p, pa), gs in distintos.items():
+                salida[f"{gs[0]} P{i}"] = {"grupos": gs, "pregunta": p, "pauta": pa}
     if not salida:
         raise RubricaError(f"La instancia {instancia} no tiene preguntas.")
     return salida
+
+
+def prefijo_de(grupo) -> str | None:
+    """El prefijo de columnas de un grupo escrito como se quiera: «G3», «g3», su
+    nombre, o «Tratamiento» en un semestre de antes. None si no es ninguno."""
+    from modulos.semestre import configuracion
+    g = configuracion.resolver(grupo, configuracion.grupos())
+    return g.prefijo if g else None
 
 
 def ruta_rubricas(instancia: int) -> Path:
@@ -345,16 +365,22 @@ def generar(instancia: int, pregunta: int | None = None, forzar: bool = False,
     """Genera las rúbricas que faltan (o la pedida) y las guarda como propuesta.
     Devuelve {clave: "generada" | "al día" | "fallo: ..." | "se generaría"}.
 
-    Con `pregunta`, esa pregunta aunque ya tenga rúbrica: las dos versiones si
-    Control y Tratamiento tienen cada una la suya, o solo la de `grupo`.
+    Con `pregunta`, esa pregunta aunque ya tenga rúbrica: todas sus versiones
+    si los grupos reciben textos distintos, o solo la que recibe `grupo` (su
+    prefijo, «G3» o «Tratamiento», o su nombre).
     """
     criterios = leer_criterios()
     items = preguntas_de(instancia)
     if grupo is not None and pregunta is None:
         raise RubricaError("Para elegir el grupo hay que decir la pregunta.")
+    if grupo is not None:
+        prefijo = prefijo_de(grupo)
+        if prefijo is None:
+            raise RubricaError(f"«{grupo}» no es un grupo de este semestre.")
+        grupo = prefijo
     if pregunta is not None:
         items = {k: v for k, v in items.items() if k.endswith(f"P{pregunta}")
-                 and (grupo is None or k in (f"P{pregunta}", f"{grupo} P{pregunta}"))}
+                 and (grupo is None or grupo in v["grupos"])}
         if not items:
             raise RubricaError(f"La instancia {instancia} no tiene P{pregunta}"
                                + (f" para {grupo}." if grupo else "."))
@@ -392,7 +418,7 @@ def generar(instancia: int, pregunta: int | None = None, forzar: bool = False,
             **rubrica,
         }
         resultado[clave] = "generada"
-    # Las claves que ya no corresponden (p. ej. Control y Tratamiento se igualaron) se borran.
+    # Las claves que ya no corresponden (p. ej. dos grupos se igualaron) se borran.
     if pregunta is None and not dry_run:
         for clave in [k for k in datos["rubricas"] if k not in items]:
             del datos["rubricas"][clave]
@@ -410,7 +436,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Genera rúbricas de una instancia de Tests desde los criterios.")
     ap.add_argument("instancia", type=int)
     ap.add_argument("--pregunta", type=int, choices=(1, 2, 3))
-    ap.add_argument("--grupo", choices=GRUPOS, help="con --pregunta: solo la versión de ese grupo")
+    ap.add_argument("--grupo", help="con --pregunta: solo la versión que recibe ese grupo "
+                                    "(G3, o Control y Tratamiento en un semestre de antes)")
     ap.add_argument("--forzar", action="store_true", help="genera todas de nuevo")
     ap.add_argument("--dry-run", action="store_true", help="no llama al modelo ni escribe")
     a = ap.parse_args(argv)

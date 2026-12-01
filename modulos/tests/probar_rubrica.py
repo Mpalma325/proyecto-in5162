@@ -37,8 +37,8 @@ from modulos.datos import reportes as _reportes  # noqa: E402
 from . import config  # noqa: E402
 from . import rubrica as R  # noqa: E402
 # Corregir con la rúbrica vive en corregir_rubrica.py, que usa también evaluar.
-from .corregir_rubrica import (PARCIAL, PUNTAJES, calificar, compacto, logro, mensaje,  # noqa: E402,F401
-                               originalidad, puntajes, rubricas_para, ruta_prompt, validar)
+from .corregir_rubrica import (PARCIAL, PUNTAJES, _grupo, calificar, compacto, logro, mensaje,  # noqa: E402,F401
+                               originalidad, prefijos, puntajes, rubricas_para, ruta_prompt, validar)
 
 N_DEFAULT = 10
 SEMILLA_DEFAULT = 19
@@ -63,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     sid = _sem.activo_o_error()
     try:
         criterios = R.leer_criterios()
-        grupos = {g: rubricas_para(a.instancia, g) for g in R.GRUPOS}
+        grupos = {g: rubricas_para(a.instancia, g) for g in prefijos()}
     except R.RubricaError as e:
         print(f"✗ {e}")
         return 1
@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     salida = a.salida or config.DATA / f"probar_rubrica_{a.instancia}_{datetime.now():%Y%m%d-%H%M%S}.csv"
     filas, fallidas = [], 0
     for f in muestra:
-        lista = grupos["Tratamiento" if f["Grupo"] == "tratamiento" else "Control"]
+        lista = grupos[_grupo(f["Grupo"])]
         por_pregunta, gasto_total = [], {"modelo": "", "entrada": 0, "salida": 0}
         try:
             otras = [g["pregunta"] for _, g in lista]

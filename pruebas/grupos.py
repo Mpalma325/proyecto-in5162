@@ -160,6 +160,30 @@ with semestre_desechable(sid="_tmp_grupos") as (sid, tmp):
     check("las columnas de antes en un semestre con grupos se avisan, con qué cambiar",
           any("G1 P1" in p and "Control" in p for p in archivo.problemas), archivo.problemas)
 
+    # ------------------------------------------------------------ 3b. rúbricas
+    titulo("3b. las rúbricas: una por pregunta distinta, con los grupos que la reciben")
+    from modulos.tests import corregir_rubrica as CR
+    from modulos.tests import rubrica as R
+    escribir_csv(ruta, columnas, [
+        {**base, "Instancia": "1", "Numero": "1", "G1 P1": "Común", "G1 Pauta P1": "Pauta", "G1 P2": "Segunda",
+         "G2 P1": "Común", "G2 Pauta P1": "Pauta", "G2 P2": "Segunda", "G3 P1": "Verde", "G3 P2": "Segunda"}])
+    items = R.preguntas_de(1)
+    check("la que todos reciben es P2; las de P1 van con el prefijo del primero que la recibe",
+          {k: v["grupos"] for k, v in items.items()}
+          == {"G1 P1": ["G1", "G2", "G4"], "G3 P1": ["G3"], "P2": ["G1", "G2", "G3", "G4"]}, items)
+    check("las preguntas de un grupo, en orden", [k for k, _ in CR._del_grupo(items, "G3")] == ["G3 P1", "P2"])
+    check("el grupo de un alumno da el prefijo de sus rúbricas; sin grupo, el primero",
+          [CR._grupo(v) for v in ("g3", "Verde", "", "control")] == ["G3", "G3", "G1", "G1"])
+    with contextlib.redirect_stdout(io.StringIO()):
+        check("generar una pregunta de un grupo, por su nombre o su prefijo",
+              R.generar(1, pregunta=1, grupo="Verde", dry_run=True) == {"G3 P1": "se generaría"}
+              and R.generar(1, pregunta=1, grupo="G4", dry_run=True) == {"G1 P1": "se generaría"})
+        try:
+            R.generar(1, pregunta=1, grupo="Morado", dry_run=True)
+            check("un grupo que no es del semestre no se acepta", False)
+        except R.RubricaError:
+            check("un grupo que no es del semestre no se acepta", True)
+
     # ------------------------------------------------------------ 4. reparto
     titulo("4. el reparto en N grupos")
     from modulos.datos import alumnos as A

@@ -9,7 +9,7 @@ from modulos.mail.vista import mostrar_correo
 from modulos.datos import candidatos as _candidatos
 from modulos.ia import versiones
 from .ia_prompts import evaluar_respuesta
-from .preguntas import asunto as _asunto, cargar_semana, SemanaInfo
+from .preguntas import asunto as _asunto, cargar_semana, rotulo_grupo, SemanaInfo
 from .respuestas import criterio as _criterio_respuestas
 from . import asignados as _asignados
 from . import buzon as _buzon
@@ -329,8 +329,8 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
             print(f"⚠ {nombre}: respuesta vacía, salto")
             continue
 
-        grupo = alumno.get("Grupo", "control").strip().lower()
-        grupo_info = info.para_grupo(grupo)
+        grupo = rotulo_grupo(info, alumno.get("Grupo"))
+        grupo_info = info.para_grupo(alumno.get("Grupo"))
 
         if dry_run:
             verbo = "dejaría para corregir a mano" if sin_modelo else "evaluaría"

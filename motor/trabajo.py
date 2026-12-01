@@ -258,6 +258,9 @@ def _experimento(a: dict) -> list[str]:
     return cmd + _prueba(a)
 
 
+_GRUPO_RUBRICA = re.compile(r"G([1-9]|[1-4][0-9]|50)|Control|Tratamiento")
+
+
 def _rubrica(a: dict) -> list[str]:
     """Genera las rúbricas de una instancia (todas las que faltan, o la pregunta
     pedida; con `grupo`, solo la versión de ese grupo)."""
@@ -268,8 +271,10 @@ def _rubrica(a: dict) -> list[str]:
             raise ValueError("La pregunta va de 1 a 3.")
         cmd += ["--pregunta", str(p)]
     if a.get("grupo") is not None:
-        if a.get("pregunta") is None or a["grupo"] not in ("Control", "Tratamiento"):
-            raise ValueError("El grupo es Control o Tratamiento, y va con la pregunta.")
+        # El prefijo de sus columnas: G1 a G50, o Control y Tratamiento en un
+        # semestre de antes. Si es de este semestre lo ve rubrica.py.
+        if a.get("pregunta") is None or not _GRUPO_RUBRICA.fullmatch(str(a["grupo"])):
+            raise ValueError("El grupo es G1 a G50 (o Control o Tratamiento), y va con la pregunta.")
         cmd += ["--grupo", a["grupo"]]
     if a.get("forzar") is True:
         cmd.append("--forzar")

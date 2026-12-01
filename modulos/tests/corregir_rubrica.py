@@ -58,7 +58,14 @@ def ruta_prompt() -> Path:
 
 
 def _grupo(grupo: str) -> str:
-    return "Tratamiento" if str(grupo or "").strip().lower() == "tratamiento" else "Control"
+    """El prefijo del grupo con que se le envía (el primero si no tiene uno que exista)."""
+    grupos = _configuracion.grupos()
+    return _configuracion.grupo_efectivo(grupo, grupos).prefijo
+
+
+def prefijos() -> list[str]:
+    """Los prefijos de los grupos del semestre: Control y Tratamiento, o G1, G2…"""
+    return [g.prefijo for g in _configuracion.grupos()]
 
 
 def _del_grupo(items: dict, grupo: str) -> list[tuple[str, dict]]:
@@ -300,7 +307,7 @@ class Plan:
             self.faltas = faltas
             self.avisos = [BLOQUEADA, *(f"   · {f}" for f in faltas), DONDE_APROBAR]
             return
-        self.grupos = {g: rubricas_para(instancia, g) for g in R.GRUPOS}
+        self.grupos = {g: rubricas_para(instancia, g) for g in prefijos()}
         ruta = ruta_prompt()
         self.plantilla = ruta.read_text(encoding="utf-8")
         claves = sorted({c for lista in self.grupos.values() for c, _ in lista})

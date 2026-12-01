@@ -740,7 +740,12 @@ except ValueError:
 check("con grupo, solo la versión de ese grupo",
       rub({"instancia": 3, "pregunta": 1, "grupo": "Tratamiento", "prueba": False})
       == ["-m", "modulos.tests.rubrica", "3", "--pregunta", "1", "--grupo", "Tratamiento"])
-for _malo in ({"instancia": 3, "grupo": "Control"}, {"instancia": 3, "pregunta": 1, "grupo": "Otro"}):
+check("con N grupos, el prefijo de sus columnas: G1 a G50",
+      rub({"instancia": 3, "pregunta": 1, "grupo": "G50", "prueba": False})[-2:] == ["--grupo", "G50"]
+      and rub({"instancia": 3, "pregunta": 1, "grupo": "G3", "prueba": False})[-2:] == ["--grupo", "G3"])
+for _malo in ({"instancia": 3, "grupo": "Control"}, {"instancia": 3, "pregunta": 1, "grupo": "Otro"},
+              {"instancia": 3, "pregunta": 1, "grupo": "G51"}, {"instancia": 3, "pregunta": 1, "grupo": "G0"},
+              {"instancia": 3, "pregunta": 1, "grupo": "G1; rm"}):
     try:
         rub(_malo)
         check(f"un grupo sin pregunta o desconocido se rechaza: {_malo}", False)

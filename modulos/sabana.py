@@ -23,6 +23,7 @@ from pathlib import Path
 
 from modulos import datos
 from modulos import semestre as _semestre
+from modulos.semestre import configuracion as _configuracion
 
 COLUMNAS = [
     "Semestre", "Flujo", "Item", "Tema", "FechaEntrega",
@@ -246,7 +247,12 @@ def construir(semestre_id: str | None = None) -> list[dict]:
                 info = semanas.get(str(p["Item"]))
                 fila["Variante"] = p["Grupo"]
                 if info:
-                    g = info.para_grupo(p["Grupo"] or "control")
+                    # Con la lista de grupos, el nombre del grupo; en un
+                    # semestre de antes, control o tratamiento como siempre.
+                    grupo = _configuracion.resolver(p["Grupo"], info.grupos)
+                    if grupo and not _configuracion.es_legado(info.grupos):
+                        fila["Variante"] = grupo.nombre
+                    g = info.para_grupo(p["Grupo"])
                     fila.update({"Tema": info.tema, "FechaEntrega": info.fecha_entrega,
                                  "NumPreguntas": g.n_preguntas, "Pregunta": _numerar(g.preguntas),
                                  "Pauta": _numerar(g.pautas)})
