@@ -2,7 +2,9 @@
 // la API. Los gráficos y las tablas del semestre están en Resultados. Lo de un
 // módulo apagado (modulos.js) no aparece: sin Tests, ni la instancia en curso
 // ni sus avisos. Los avisos sobre los correos de los alumnos (rebotes y
-// repetidos) salen de avisos.js.
+// repetidos) salen de avisos.js. Las dudas de los alumnos (dudas.js) llegan
+// después, cuando baja el log: cuántas respondió la IA desde ayer y, en
+// «Requiere atención», cuántas esperan a una persona.
 
 import {
   api, caja, chipSemestre, el, fallidosSinResolver, fechaCorta, historialTrabajos, modulosActivos, navegacion,
@@ -14,6 +16,7 @@ import {
 } from "./avisos.js";
 import { AUTO } from "./configuracion.js";
 import { leerCsv } from "./csv.js";
+import { listaDeDudas, resumenDudas, textoDesdeAyer, textoEsperan } from "./dudas.js";
 import { formatoUsd, leerConsumo, notaMezcla, sumarConsumo } from "./consumo.js";
 import { moduloDeFlujo, seMuestra } from "./modulos.js";
 import { faltasDeInstancias } from "./rubrica.js";
@@ -126,8 +129,30 @@ function atencion(c, trabajos, consumo, precios, activos, deAlumnos = [], sinRub
     items.push(el("li", {}, `Faltan los precios de la API de ${sinPrecio.join(", ")}. `,
       el("a", { href: "/datos#parametros" }, "Cargarlos")));
   }
-  return items.length ? el("section", { class: "atencion-inicio" }, el("h2", {}, "Requiere atención"),
-    el("ul", {}, items)) : null;
+  // Sin nada, oculta: las dudas que esperan pueden llegar después (avisoDudas).
+  return el("section", { class: "atencion-inicio", hidden: !items.length }, el("h2", {}, "Requiere atención"),
+    el("ul", {}, items));
+}
+
+/**
+ * Las dudas, cuando llega log_envios.csv, que pesa: se pide después de
+ * dibujar, para no demorar el resto. «La IA respondió 3 dudas desde ayer» en
+ * `linea` y, en la sección de atención, las de la última semana que esperan a
+ * una persona. Sin dudas no aparece nada; si el log no llega, tampoco.
+ */
+async function avisoDudas(semestre, seccion, linea) {
+  const r = await fetch(`/api/archivo/${encodeURIComponent(semestre)}/log_envios.csv`, { cache: "no-store" });
+  if (!r.ok) return;
+  const { respondidasDesdeAyer, esperan } = resumenDudas(listaDeDudas(await r.text()));
+  if (respondidasDesdeAyer) {
+    linea.replaceChildren(textoDesdeAyer(respondidasDesdeAyer), " ", el("a", { href: "/resultados#Dudas" }, "Verlas"));
+    linea.hidden = false;
+  }
+  if (esperan && seccion) {
+    seccion.querySelector("ul").append(el("li", {}, textoEsperan(esperan), " ",
+      el("a", { href: "/resultados#Dudas/espera" }, "Ver")));
+    seccion.hidden = false;
+  }
 }
 
 /** «Control 2 no se corrige hasta aprobar sus rúbricas: P1 sin rúbrica · Control P2 propuesta.» */
@@ -300,17 +325,21 @@ async function iniciar() {
       avisosAlumnos(semestre, activos).catch(() => []),
     ]);
     const sinRubricas = c ? await faltasRubricas(c, semestre) : [];
+    const seccionAtencion = c === false ? null : atencion(c, trabajos, consumo, precios, activos, deAlumnos, sinRubricas);
+    const lineaDudas = el("p", { class: "nota-pie linea-dudas", hidden: true });
     app.replaceChildren(...[
       el("div", { class: "cabeza-operacion cabeza-inicio" }, chipSemestre(semestre),
         conTests ? buscadorAlumno(semestre) : null),
       c ? tarjetaSemana(c)
         : c === false ? caja("aviso", "No pude leer en qué va el curso (notas.csv).") : null,
-      c === false ? null : atencion(c, trabajos, consumo, precios, activos, deAlumnos, sinRubricas),
+      seccionAtencion,
+      lineaDudas,
       gasto(consumo, precios),
       historial.nodo,
       detalleTrabajo,
     ].filter(Boolean));
     historial.dibujar(semestre);
+    avisoDudas(semestre, seccionAtencion, lineaDudas).catch(() => {});
   } catch (e) {
     app.replaceChildren(caja("aviso", `No pude cargar la página: ${e.message}`));
   }

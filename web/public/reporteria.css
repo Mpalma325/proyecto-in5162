@@ -99,3 +99,19 @@ details.columnas-a-mano > .contenido { padding-top: 12px; }
 .chip.alternar { background: transparent; border-style: dashed; color: var(--tenue); }
 .enunciados { margin: 4px 0 12px; padding-left: 22px; }
 .enunciados li { margin: 4px 0; }
+
+/* ---------------------------------------------------------- dudas */
+/* Cada duda plegada: quién, dónde y cuándo, el comienzo de lo que preguntó y su estado a la derecha. */
+details.casilla.duda summary { grid-template-columns: minmax(0, 1fr) auto; }
+details.casilla.duda .nombre { overflow-wrap: anywhere; }
+details.casilla.duda .extracto {
+  grid-column: 1; font-size: 13px; color: var(--tenue);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+details.casilla.duda .estado { grid-row: 1 / span 3; grid-column: 2; white-space: nowrap; }
+.filtro-dudas { margin: 4px 0 12px; }
+.dudas-instancia:not(:empty) { border-top: 1px solid var(--linea); margin-top: 10px; padding-top: 6px; }
+@media (max-width: 520px) {
+  details.casilla.duda summary { grid-template-columns: minmax(0, 1fr); }
+  details.casilla.duda .estado { grid-row: auto; grid-column: 1; justify-self: start; }
+}
