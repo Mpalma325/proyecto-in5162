@@ -75,7 +75,7 @@ Sí. Tenga presente que los correos a cuentas personales pueden caer en spam con
 Pida a los estudiantes que marquen el correo como «no es spam» y que agreguen el remitente a sus contactos.
 
 **¿Qué es un correo rebotado?**
-El servidor de destino rechazó el correo, normalmente porque la dirección no existe o está mal escrita. El rebote llega al buzón del curso y la plataforma no lo registra: revíselo en Gmail y corrija el correo en la lista de estudiantes.
+El servidor de destino rechazó el correo, normalmente porque la dirección no existe o está mal escrita. El correo sale como enviado y el rebote llega después al buzón del curso. La plataforma lo busca cuando lee el buzón (al revisar el buzón, al responder dudas y al recolectar Tareas), y si la dirección es de un estudiante, Inicio lo avisa en «Requiere atención». El aviso se va al corregir la dirección en la lista de estudiantes.
 
 **¿Qué significa «Fallido»?**
 La plataforma no pudo realizar el envío, por ejemplo por un error de conexión o de autenticación con la cuenta de correo. La salida del trabajo muestra el error de cada correo con ✗. Corregida la causa, vuelva a intentarlo.

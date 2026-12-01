@@ -66,7 +66,7 @@ El envío corre en la nube: puede cerrar la página sin interrumpirlo. Al volver
 
 El envío va a todos los estudiantes de la lista que todavía no tienen esa instancia. Cada correo queda registrado apenas sale, así que volver a apretar «Enviar preguntas» manda solo a quien falta: un estudiante agregado después, o uno cuyo correo falló. Si todos la tienen, el trabajo dice «Nada por enviar.». No hay forma de elegir a un estudiante en particular.
 
-Si la lista trae un correo repetido, la instancia sale una vez a esa dirección y vale la última fila.
+Si la lista trae un correo repetido, la instancia sale una vez a esa dirección y vale la última fila. Inicio lo avisa con un «Ojo:» en «Requiere atención».
 
 ## Confirmar que se envió
 
@@ -77,4 +77,4 @@ Al terminar, compruebe:
 - En Inicio, la tarjeta de la instancia muestra la etapa Enviada en verde y la hora de cierre de la entrega.
 - En «Últimos trabajos», al hacer clic en la fila del envío se abre su salida, con ✓ por cada correo enviado y ✗ con el error por cada uno que falló, y al final cuántos se enviaron y cuántos fallaron. Corregida la causa de un fallo, vuelva a apretar «Enviar preguntas»: solo le llega a quien no la tiene.
 
-«Enviado» quiere decir que Gmail aceptó el correo. Si la dirección no existe, el rebote llega al buzón del curso y la plataforma no lo registra.
+«Enviado» quiere decir que Gmail aceptó el correo. Si la dirección no existe, el rebote llega después al buzón del curso y la salida del envío no cambia. Cuando la plataforma encuentra el rebote al revisar el buzón, Inicio dice qué correo rebota, para corregirlo en Configuración › Tests › Alumnos. Corregida la dirección, vuelva a apretar «Enviar preguntas»: le llega a quien no tiene la instancia.

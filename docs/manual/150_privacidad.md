@@ -29,7 +29,8 @@ Solo entran los correos de la lista de acceso, con un código de un solo uso env
 ## Qué recibe el proveedor de IA
 
 - Al corregir un test: los enunciados, las pautas y el texto de la respuesta, sin el nombre ni el correo del estudiante. Si el estudiante firma su respuesta, la firma va dentro del texto.
-- Al responder una duda: lo mismo, más el nombre de pila.
+- Al responder una duda de Tests: lo mismo, más el nombre de pila.
+- Al responder una duda sobre el feedback de una tarea: la pregunta que se le hizo al estudiante y su pauta, lo que respondió, el correo de revisión que recibió y su nombre de pila. La entrega del grupo no va.
 - Al generar las preguntas de una tarea: el informe del grupo, que trae la tabla de roles con los integrantes.
 - Los resúmenes y las pruebas de criterio o de rúbrica: correcciones y respuestas ya guardadas.
 

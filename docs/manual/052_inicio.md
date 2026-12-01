@@ -30,6 +30,13 @@ Sin semestre activo, Inicio muestra solo el aviso «No hay un semestre activo» 
 
 Esta lista muestra lo que tiene pendiente el equipo: respuestas sin nota, correcciones esperando revisión, trabajos que fallaron y precios de la API que faltan. Cada línea tiene un enlace («Ver», «Revisar» o «Cargarlos») que lleva a donde se resuelve.
 
+Arriba de la lista van los avisos sobre los correos de los estudiantes:
+
+- Un correo que rebota, por ejemplo «El correo de Ana Pérez (ana.perez@ejemplo.cl) rebota: corrígelo en Alumnos.». El aviso se va al corregir la dirección en la lista de estudiantes.
+- Los que empiezan con «Ojo:»: un correo repetido en la lista de estudiantes o, si el curso usa Tareas, un estudiante que en la última tarea revisada quedó con dos correos. No bloquean nada, porque hay casos válidos; sirven para revisar antes de que alguien reciba dos correos o quede mal contado.
+
+Si el semestre corrige con rúbrica, la lista dice también qué instancia no se corrige hasta aprobar sus rúbricas, con el enlace «Aprobarlas».
+
 Revise esta zona cada vez que ingrese. Si no hay pendientes, la zona no aparece.
 
 ## Gasto en la API

@@ -34,7 +34,7 @@ La salida se abre con un clic en la fila del trabajo, en «Últimos trabajos».
 | Enviado (✓) | Gmail aceptó el correo |
 | Fallido (✗) | El envío no pudo realizarse (por ejemplo, error de conexión o de autenticación). La salida muestra el error |
 
-Que el correo aparezca como enviado no garantiza que el estudiante lo haya recibido en su bandeja de entrada: puede haber sido filtrado a spam. Si la dirección no existe, el rebote llega al buzón del curso y la plataforma no lo registra. Las preguntas frecuentes, en «Correos que no llegan», explican cómo hacer seguimiento.
+Que el correo aparezca como enviado no garantiza que el estudiante lo haya recibido en su bandeja de entrada: puede haber sido filtrado a spam. Si la dirección no existe, el rebote llega después al buzón del curso. El correo sigue como enviado en la salida del trabajo, y cuando la plataforma encuentra el rebote al revisar el buzón, Inicio avisa en «Requiere atención» qué correo rebota. Las preguntas frecuentes, en «Correos que no llegan», explican cómo hacer seguimiento.
 
 ## Estados de un trabajo
 

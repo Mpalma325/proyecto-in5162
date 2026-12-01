@@ -23,8 +23,9 @@ Para comprender el funcionamiento de la plataforma conviene distinguir tres acto
 
 ## La inteligencia artificial
 
-- Corregir cada respuesta con la pauta de su pregunta y redactar el comentario que recibe el estudiante.
-- Responder las dudas de los estudiantes sobre su corrección.
+- Corregir cada respuesta con la pauta o con la rúbrica de su pregunta y redactar el comentario que recibe el estudiante.
+- Responder las dudas de los estudiantes sobre su corrección, en Tests y en Tareas.
+- Si el semestre corrige con rúbrica, proponer la rúbrica de cada pregunta, que el equipo revisa y aprueba.
 - En Tareas, escribir una pregunta para cada integrante a partir del informe de su grupo.
 - Seguir las instrucciones (prompts) definidas en la configuración.
 
@@ -32,7 +33,7 @@ Para comprender el funcionamiento de la plataforma conviene distinguir tres acto
 
 La inteligencia artificial está encargada de decidir:
 
-- La corrección de cada respuesta: el puntaje de cada pregunta, la justificación y la originalidad, siguiendo la pauta.
+- La corrección de cada respuesta: el puntaje de cada pregunta (o el nivel de cada criterio, con rúbrica), la justificación y la originalidad, siguiendo la pauta o la rúbrica.
 - La redacción del comentario que recibe cada estudiante y de las respuestas a sus dudas.
 
 La inteligencia artificial no decide:

@@ -44,7 +44,7 @@ Entrada: usted prepara y carga el CSV de alumnos y el CSV de preguntas.
 5. Previsualización: usted realiza una simulación de envío.
 6. Envío: los correos salen desde la cuenta del curso, a la hora de envío o cuando usted lo pida.
 7. Registro: la plataforma guarda el estado de cada envío.
-8. Evaluación: al cierre, la IA corrige cada respuesta con la pauta de su pregunta. Antes puede simular la evaluación, que muestra qué respuestas encontró sin llamar a la IA.
+8. Evaluación: al cierre, la IA corrige cada respuesta con la pauta o con la rúbrica de su pregunta, según cómo corrija el semestre. Antes puede simular la evaluación, que muestra qué respuestas encontró sin llamar a la IA. Lo que llega después del cierre no entra en esta corrida: queda aparte, como respuesta tardía.
 9. Retroalimentación: cada estudiante recibe su corrección por correo. Según la instancia, sale de inmediato o después de que alguien del equipo la apruebe.
 10. Registro: la plataforma guarda la nota de cada respuesta, que se ve en Resultados.
 

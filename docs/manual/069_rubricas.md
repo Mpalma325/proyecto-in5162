@@ -3,12 +3,13 @@ titulo: Rúbricas
 modulos: rubricas
 ---
 <!--
-Revisado contra web/public/rubricas.js, rubrica.js, datos.js (Notas y correo),
-modulos/tests/rubrica.py, probar_rubrica.py, corregir_rubrica.py y
-correccion.py, con el módulo ya integrado (master del 30/11/2026).
+Revisado contra web/public/rubricas.js, rubrica.js, datos.js (Corrección),
+modulos/tests/rubrica.py, probar_rubrica.py, corregir_rubrica.py,
+evaluar.py y correccion.py (master del 30/11/2026, con «pauta o rúbrica,
+nunca las dos»).
 -->
 
-Una rúbrica dice, para cada pregunta, qué distingue una respuesta débil de una buena. La IA la propone a partir de los criterios, la pregunta y su pauta; usted la revisa, la aprueba y la prueba antes de corregir con ella. Todo está en Configuración › Tests › Rúbricas, instancia por instancia.
+Una rúbrica dice, para cada pregunta, qué distingue una respuesta débil de una buena. La IA la propone a partir de los criterios, la pregunta y su pauta, o usted la escribe a mano; después la revisa, la aprueba y la prueba antes de corregir con ella. Todo está en Configuración › Tests › Rúbricas, instancia por instancia. Esta pestaña aparece cuando el semestre corrige con rúbrica (ver «Corregir con pauta o con rúbrica»).
 
 ## Los criterios
 
@@ -27,7 +28,9 @@ La tabla muestra cada pregunta de la instancia con su estado: «sin rúbrica», 
 2. «Ver y editar» abre la rúbrica: los cinco niveles de cada criterio, la casilla «Aplica a esta pregunta» (con «Por qué no aplica») y los referentes: núcleo, elementos requeridos, respuesta esperada y la respuesta típica de un asistente de IA.
 3. «Aprobar» la deja lista para corregir. «Guardar cambios» en el editor la deja «editada», que cuenta como aprobada.
 
-«Generar de nuevo» en una fila rehace esa rúbrica. Si ya estaba aprobada o editada, la plataforma pide confirmar, porque vuelve a quedar como propuesta. Nada se regenera solo: si cambia la pregunta o la pauta después de aprobar, la rúbrica queda desactualizada hasta que la apruebe de nuevo o la genere otra vez. Si cambiaron los criterios, hay que generarla de nuevo.
+Para escribirla usted, use «Escribir a mano» en la fila de una pregunta sin rúbrica. El editor se abre en blanco, con los criterios ya puestos; no se guarda nada hasta «Guardar cambios», y entonces queda «editada».
+
+«Generar de nuevo» en una fila rehace solo esa rúbrica. Si Control y Tratamiento tienen cada uno la suya, rehace la de ese grupo y no toca la del otro. Si ya estaba aprobada o editada, la plataforma pide confirmar, porque vuelve a quedar como propuesta. Nada se regenera solo: si cambia la pregunta o la pauta después de aprobar, la rúbrica queda desactualizada hasta que la apruebe de nuevo o la genere otra vez. Si cambiaron los criterios, hay que generarla de nuevo.
 
 ## Probarla
 
@@ -37,8 +40,8 @@ La última prueba queda como tabla: alumno, nota antes, nota con la rúbrica, la
 
 ## Corregir con la rúbrica
 
-En Configuración › Semestre › Notas y correo, «Corrección de Tests» elige «Con la pauta» o «Con la rúbrica». Con la rúbrica, cada instancia la usa solo si todas sus preguntas tienen la rúbrica aprobada o editada y al día. Si falta una, la instancia completa se corrige con la pauta y la salida de la evaluación dice qué falta. La pantalla de Rúbricas indica en cada instancia con qué se va a corregir.
+Con la rúbrica elegida en Configuración › Tests › Corrección, una instancia se corrige solo si todas sus preguntas tienen la rúbrica aprobada o editada y al día. Si falta una, la instancia no se corrige ni sale feedback, y no se corrige con la pauta en su lugar. La pantalla de Rúbricas lo dice en cada instancia: «✓ Lista: se corrige con la rúbrica», o el aviso de que no se corrige mientras falte alguna aprobada.
 
 Al corregir, la IA pone un nivel de 1 a 5 en cada criterio que aplica, con su porqué. La nota la calcula la plataforma: cada nivel vale 0, 1, 2, 3 y 3 puntos de 3, cada pregunta promedia sus criterios que van a la nota, la corrección promedia las preguntas y la escala del semestre da la nota. La originalidad sale del nivel de ese criterio: Baja bajo 2,5, Media hasta antes de 3,5 y Alta desde 3,5.
 
-Si la IA no entrega una evaluación válida en dos intentos, esa respuesta se corrige con la pauta y queda esperando revisión, aunque la instancia sea automática. En Tests › Revisar se pueden cambiar los niveles y su porqué, y la nota se recalcula. El correo al alumno trae cada criterio que aplica con su porqué; el nivel y la nota salen según lo que el semestre muestra en el correo.
+Si la IA no entrega una evaluación válida en dos intentos, esa respuesta cuenta como un error de la IA, igual que con la pauta: queda sin leer en el buzón y se corrige en la corrida siguiente. En Tests › Revisar se pueden cambiar los niveles y su porqué, y la nota se recalcula. El correo al alumno trae cada criterio que aplica con su porqué; el nivel y la nota salen según lo que el semestre muestra en el correo.
