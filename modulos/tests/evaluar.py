@@ -13,6 +13,7 @@ from .preguntas import asunto as _asunto, cargar_semana, SemanaInfo
 from .respuestas import criterio as _criterio_respuestas
 from . import asignados as _asignados
 from . import buzon as _buzon
+from . import tardias as _tardias
 from modulos.progreso import avanzar
 from modulos.semestre import configuracion as _configuracion
 from . import decisiones as _decisiones
@@ -118,12 +119,17 @@ def _corregir(plan, grupo: str, grupo_info, respuesta: str) -> tuple[str, list[s
 
 
 def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
-         sin_modelo: bool = False, por: str = "") -> None:
+         sin_modelo: bool = False, por: str = "", tardias: bool = False) -> None:
     """Corrige las respuestas de una instancia.
 
     `solo`: si se pasa, corrige solo a esos correos; el resto queda sin leer.
     `sin_modelo`: no llama al modelo; deja una corrección vacía a nombre del
     docente (`por`) para que la complete en Tests › Revisar.
+
+    Lo que llegó después del Cierre de la instancia no se corrige aquí: queda
+    sin leer y en la lista de tardías (tardias.py). Con `tardias` se corrige
+    solo eso: las de `solo` o, sin `solo`, todas menos las que el docente
+    decidió no corregir.
 
     El modo es el de la instancia, leído de preguntas.csv al momento de correr
     (columna Revision; vacía, configuracion.json; sin archivo, automático): en
@@ -146,6 +152,16 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
     if info.borrador and not dry_run:
         print(f"✗ {info.nombre} está en borrador: no se envió, no hay nada que evaluar.")
         return
+    # Lo que llegó después del cierre: la corrida regular lo deja aparte; con
+    # `tardias`, es lo único que se corrige.
+    plazo = _tardias.Plazo(info)
+    if tardias:
+        if plazo.cierre is None:
+            print(f"✗ {f'Módulo {semana}' if info.legado else info.nombre} no tiene hora de cierre: "
+                  "no hay respuestas tardías.")
+            return
+        print("Solo las respuestas que llegaron después del cierre.")
+    decididas = _tardias.no_corregir(semana) if plazo.cierre else set()
     filas = [a for a in _datos.alumnos.leer() if a.get("Correo", "").strip()]
     if not dry_run:
         # Si un corte dejó una evaluacion en el log sin su Nota en la tabla, se
@@ -154,12 +170,17 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
 
     correos = buscar_respuestas_semana(semana, **_criterio_respuestas(info))
     print(f"{f'Módulo {semana}' if info.legado else info.nombre} — {len(correos)} respuesta(s) encontrada(s)")
-    # Las leídas en Gmail antes de evaluar: entran solo las que alguien asignó a
-    # mano en la página; las demás se avisan al final (buzon.py).
+    # Las leídas en Gmail antes de evaluar: entran las que responden al hilo de
+    # la pregunta de su alumno y las que alguien asignó a mano en la página; las
+    # demás se avisan al final (buzon.py).
     asignados = _asignados.leer(semana)
-    leidas = _buzon.leidas(info, filas, asignados)
-    if leidas.incluidas:
-        print(f"{len(leidas.incluidas)} leída(s) en Gmail entran porque se asignaron a mano.")
+    alias = _asignados.alias()
+    envios = _buzon.envios(semana)
+    leidas = _buzon.leidas(info, filas, asignados, alias)
+    if leidas.del_hilo:
+        print(f"{len(leidas.del_hilo)} leída(s) en Gmail entran porque responden al hilo de su pregunta.")
+    if leidas.asignadas:
+        print(f"{len(leidas.asignadas)} leída(s) en Gmail entran porque se asignaron a mano.")
     correos = _buzon.juntar(correos, leidas.incluidas)
     fuera = list(leidas.fuera)  # lo que queda fuera de la evaluación, para la página
 
@@ -207,7 +228,8 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
         # el correo de "ya respondiste" por su propia respuesta.
         if _sin_angulos(corr.get("message_id")) in registradas:
             ya_procesados += 1
-            quien = (_identificar_alumno(corr, semana, filas, asignados) or {}).get("Nombre") or corr.get("remitente", "?")
+            quien = ((_identificar_alumno(corr, semana, filas, asignados, alias, envios) or {}).get("Nombre")
+                     or corr.get("remitente", "?"))
             print(f"  ✓ {quien:30s} ya procesado en una corrida anterior; solo se marca leído")
             procesados.append(corr["uid"])
             continue
@@ -225,7 +247,7 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
             descartados_a_mano += 1
             continue
 
-        alumno = _identificar_alumno(corr, semana, filas, asignados)
+        alumno = _identificar_alumno(corr, semana, filas, asignados, alias, envios)
 
         if not alumno:
             sin_alumno += 1
@@ -236,6 +258,19 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
         nombre = alumno.get("Nombre", "?")
         correo_alumno = alumno.get("Correo", "").strip()
         estado_previo = _datos.notas.estado(correo_alumno, _datos.TESTS, semana) or {}
+
+        # Después del cierre (tardias.py): la corrida regular la deja sin leer y
+        # en la lista; la de tardías corrige solo esas.
+        tardia = plazo.es_tardia(corr, alumno, _datos.notas.esta_corregida(estado_previo)
+                                 or correo_alumno.lower() in ya_evaluados_en_esta_corrida)
+        if tardia and not tardias:
+            continue  # sin leer; la lista y el aviso del final la nombran
+        if tardias and not tardia:
+            continue  # a tiempo, o ya corregido: es de la corrida regular
+        if tardias and solo is None and correo_alumno.lower() in decididas:
+            print(f"  ⋯ {nombre:30s} llegó tarde y se decidió no corregirla: queda sin leer")
+            continue
+
         candidatos.append({
             "correo": correo_alumno.lower(), "nombre": nombre,
             "grupo": alumno.get("Grupo", ""), "llegada": corr.get("fecha"),
@@ -352,10 +387,13 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
             # Con su Message-ID se reconoce después si el correo vuelve a
             # aparecer sin leer; RespondeA dice a qué envío contestó, y es el
             # hilo en que sale el feedback.
+            # Una tardía queda marcada (tardias.marca), para que Resultados la distinga.
+            _atraso = plazo.atraso(_c) if tardia else None
             _datos.log.registrar("respuesta", _datos.TESTS, semana, _c,
                                  Ronda=0, MessageId=corr.get("message_id") or "",
                                  RespondeA=corr.get("in_reply_to") or "",
-                                 Respuesta=respuesta_alumno)
+                                 Respuesta=respuesta_alumno,
+                                 Detalle=_tardias.marca(_atraso) if _atraso else "")
             _datos.log.registrar("correccion", _datos.TESTS, semana, _c,
                                  Ronda=0,
                                  TokensEntrada=meta.get("prompt_tokens") or "",
@@ -366,6 +404,8 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
             print(f"     ⚠ no pude registrar la corrección: {_e}")
 
         ya_evaluados_en_esta_corrida.add(_c)
+        if tardia:
+            plazo.hecha(_c)
         evaluados += 1
         procesados.append(corr["uid"])
 
@@ -409,6 +449,7 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
             print(f"\n{len(candidatos)} respuesta(s) para elegir cuáles evaluar.")
     # También al simular: la página muestra lo último que se vio en el buzón.
     _buzon.guardar_fuera(semana, fuera, leidas.error)
+    _tardias.guardar(info, plazo.lista, leidas.error)
 
     if correos:
         print(f"\nEvaluados: {evaluados}  Duplicados: {duplicados}  Sin identificar: {sin_alumno}  Fallidos: {fallidos}"
@@ -421,16 +462,20 @@ def main(semana: int, dry_run: bool = False, solo: set[str] | None = None,
         if descartados_a_mano:
             print(f"Marcadas en la página como «no es de un alumno»: {descartados_a_mano} (quedan sin leer)")
     _buzon.avisar(fuera, leidas.error)
+    _tardias.avisar(plazo.lista, decididas, corrida_tardias=tardias)
 
     estados = {e["Correo"]: e for e in _datos.notas.leer(flujo=_datos.TESTS, item=semana)}
     # Quien tiene nota (o corrección) entregó, aunque "Respondio" esté vacío
     # (pasa con datos migrados). Sin esto salía a la vez evaluado y "no entregó".
+    # Quien respondió tarde ya salió en el bloque de las tardías.
+    con_tardia = {t["alumno"] for t in plazo.lista}
     sin_entregar = [
         f for f in filas
         if (est := estados.get(f["Correo"].strip().lower()))
         and est.get("Enviado", "").strip()
         and not est.get("Respondio", "").strip()
         and not _datos.notas.esta_corregida(est)
+        and f["Correo"].strip().lower() not in con_tardia
     ]
     if sin_entregar:
         print()
@@ -474,4 +519,5 @@ def _parsear_args(argv: list[str] | None = None) -> tuple[int, bool, bool, str]:
 
 if __name__ == "__main__":
     semana, dry_run, sin_modelo, por = _parsear_args()
-    main(semana, dry_run, solo=_candidatos.solo_de_argv(), sin_modelo=sin_modelo, por=por)
+    main(semana, dry_run, solo=_candidatos.solo_de_argv(), sin_modelo=sin_modelo, por=por,
+         tardias="--tardias" in (a.lower() for a in sys.argv[1:]))

@@ -155,6 +155,14 @@ def _escala(a: dict) -> list[str]:
             "--por", a.get("_pedido_por") or "desconocido", *_prueba(a)]
 
 
+def _tardias(a: dict) -> list[str]:
+    """Corregir solo las respuestas que llegaron después del cierre (modulos/tests/tardias.py)."""
+    v = a.get("tardias", False)
+    if not isinstance(v, bool):
+        raise ValueError(f"'tardias' tiene que ser true o false: {v!r}")
+    return ["--tardias"] if v else []
+
+
 def _sin_modelo(a: dict) -> list[str]:
     """«Las corrijo yo»: deja la corrección vacía a nombre de quien la pidió, para revisar."""
     v = a.get("sin_modelo", False)
@@ -275,8 +283,9 @@ def _probar_rubrica(a: dict) -> list[str]:
 FLUJOS = {
     # Una instancia en borrador no se envía de verdad: lo frena el script (enviar.py).
     "tests.enviar": ("tests", lambda a: ["-m", "modulos.tests.enviar", _instancia(a), *_prueba(a)]),
+    # Con "tardias", solo las respuestas que llegaron después del cierre.
     "tests.evaluar": ("tests", lambda a: ["-m", "modulos.tests.evaluar", _instancia(a), *_prueba(a), *_solo(a),
-                                         *_sin_modelo(a)]),
+                                         *_sin_modelo(a), *_tardias(a)]),
     # Manda las correcciones aprobadas en Tests › Revisar (y registra los descartes).
     "tests.feedback": ("tests", lambda a: ["-m", "modulos.tests.feedback", _instancia(a), *_prueba(a),
                                            "--por", a.get("_pedido_por") or "desconocido"]),
@@ -285,6 +294,10 @@ FLUJOS = {
                                           *_prueba(a)]),
     # No manda correos ni modifica el curso: solo lee y cuenta.
     "tests.chequeo": ("tests", lambda a: ["-m", "modulos.tests.chequeo", _instancia(a)]),
+    # Las respuestas que llegaron después del cierre, de una instancia o de todas
+    # las cerradas. Solo lee el buzón y deja la lista; lo pide el cron una vez al día.
+    "tests.tardias": ("tests", lambda a: ["-m", "modulos.tests.tardias",
+                                          *([_instancia(a)] if _hay_instancia(a) else [])]),
     # No manda correos, pero sí llama al modelo: gasta API aunque sea "prueba".
     "tests.resumen": ("tests", lambda a: ["-m", "modulos.tests.resumen", _instancia(a)]),
     # No manda correos ni cambia notas; sin modo prueba, gasta una llamada por respuesta.

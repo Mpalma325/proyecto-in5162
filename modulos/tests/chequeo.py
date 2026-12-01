@@ -8,9 +8,10 @@ puso nota y cuánto va a costar la corrida.
     python -m modulos.tests.chequeo 4
 
 No manda nada ni toca ningún correo: no marca ni desmarca. Lo único que
-escribe es la lista de lo que quedó fuera de la evaluación (respuestas sin
-alumno o leídas en Gmail antes de evaluar), que la página muestra en Tests ›
-Evaluar respuestas para asignarlas (buzon.py).
+escribe son dos listas que la página muestra en Tests › Evaluar respuestas: lo
+que quedó fuera de la evaluación (respuestas sin alumno o leídas que no
+responden al hilo de su pregunta), para asignarlas (buzon.py), y lo que llegó
+después del cierre, para decidir cuándo se corrige (tardias.py).
 """
 
 import sys
@@ -22,6 +23,7 @@ from . import corregir_rubrica as _corregir_rubrica
 from modulos.mail import buscar_respuestas_semana
 from . import asignados as _asignados
 from . import buzon as _buzon
+from . import tardias as _tardias
 from modulos.semestre import configuracion as _configuracion
 from .preguntas import cargar_semana
 from .respuestas import criterio as _criterio_respuestas
@@ -112,12 +114,16 @@ def main(semana: int) -> int:
         return 1
 
     # Lo mismo que hace evaluar con cada correo, sin mandar nada: lo ya
-    # procesado y las dudas sobre el feedback no cuentan, y el alumno sale del
-    # hilo, del remitente o de lo asignado a mano en la página.
+    # procesado y las dudas sobre el feedback no cuentan, el alumno sale de lo
+    # asignado a mano en la página, del hilo o del remitente, y lo que llegó
+    # después del cierre queda aparte (tardias.py).
     asignados = _asignados.leer(semana)
+    alias = _asignados.alias()
+    envios = _buzon.envios(semana)
     registradas = _buzon.respuestas_registradas()
-    leidas = _buzon.leidas(info, con_correo, asignados)
+    leidas = _buzon.leidas(info, con_correo, asignados, alias)
     fuera = list(leidas.fuera)
+    plazo = _tardias.Plazo(info)
     de_alumnos, ya_procesados, repreguntas, descartados = [], 0, 0, 0
     for c in _buzon.juntar(correos, leidas.incluidas):
         if _buzon.sin_angulos(c.get("message_id")) in registradas:
@@ -126,8 +132,9 @@ def main(semana: int) -> int:
             repreguntas += 1
         elif asignados.get(_buzon.sin_angulos(c.get("message_id"))) == _asignados.NINGUNO:
             descartados += 1
-        elif alumno := _buzon.identificar_alumno(c, semana, con_correo, asignados):
-            de_alumnos.append((c, alumno))
+        elif alumno := _buzon.identificar_alumno(c, semana, con_correo, asignados, alias, envios):
+            if not plazo.es_tardia(c, alumno, clase(alumno["Correo"].strip().lower()) != ""):
+                de_alumnos.append((c, alumno))
         else:
             fuera.append(_buzon.fila_fuera(c))
     por_clase: dict[str, list] = {"con nota": [], "por revisar": [], "descartada": [], "": []}
@@ -136,8 +143,10 @@ def main(semana: int) -> int:
     a_evaluar = por_clase[""]
 
     print(f"  sin leer {f'del módulo {semana}' if info.legado else f'de {info.nombre}'}: {len(correos)}")
-    if leidas.incluidas:
-        print(f"  leídas en Gmail, asignadas a mano: {len(leidas.incluidas)}")
+    if leidas.del_hilo:
+        print(f"  leídas en Gmail que responden al hilo de su pregunta: {len(leidas.del_hilo)}")
+    if leidas.asignadas:
+        print(f"  leídas en Gmail, asignadas a mano: {len(leidas.asignadas)}")
     print(f"     de alumnos del curso   {len(de_alumnos)}")
     print(f"     ya tienen nota         {len(por_clase['con nota'])}  (se les avisa, no se re-evalúan)")
     print(f"     por revisar            {len(por_clase['por revisar'])}  (ídem: ya están corregidos)")
@@ -149,8 +158,12 @@ def main(semana: int) -> int:
         print(f"     dudas sobre el feedback {repreguntas}  (las atiende Responder dudas)")
     if descartados:
         print(f"     no son de un alumno    {descartados}  (marcadas así en la página)")
+    if plazo.lista:
+        print(f"     después del cierre     {len(plazo.lista)}  (no se evalúan: Respuestas tardías)")
     _buzon.avisar(fuera, leidas.error)
     _buzon.guardar_fuera(semana, fuera, leidas.error)
+    _tardias.avisar(plazo.lista, _tardias.no_corregir(semana))
+    _tardias.guardar(info, plazo.lista, leidas.error)
 
     vacias = [c for c in a_evaluar if not c.get("texto", "").strip()]
     if vacias:

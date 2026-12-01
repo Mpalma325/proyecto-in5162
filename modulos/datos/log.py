@@ -70,6 +70,16 @@ def es_duplicado(fila: dict) -> bool:
     return fila.get("Evento") == "respuesta" and (fila.get("Detalle") or "").strip() == DUPLICADO
 
 
+# El `Detalle` de una 'respuesta' de tests que llegó después del cierre de su
+# instancia y se corrigió aparte (modulos/tests/tardias.py): "tardia; atraso_min=95".
+TARDIA = "tardia"
+
+
+def es_tardia(fila: dict) -> bool:
+    partes = [p.strip() for p in (fila.get("Detalle") or "").split(";")]
+    return fila.get("Evento") == "respuesta" and TARDIA in partes
+
+
 def reconstruir_estado(semestre_id: str | None = None) -> dict:
     """Rearma, desde el log, en qué va cada alumno.
 
