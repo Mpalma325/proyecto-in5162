@@ -240,6 +240,8 @@ for malo, por_que in (({}, "sin escala"),
                       ({"escala": {**UNO_SIETE, "minima": True}}, "un booleano"),
                       ({"escala": {**UNO_SIETE, "tipo": "curva"}}, "un tipo desconocido"),
                       ({"escala": {**UNO_SIETE, "otra": 1}}, "una clave desconocida"),
+                      ({"escala": {**UNO_SIETE, "calificacion": "letras"}}, "una calificación desconocida"),
+                      ({"escala": {**UNO_SIETE, "calificacion": 1}}, "una calificación que no es texto"),
                       ({"escala": {**DEL_60, "aprobacion": 8}}, "aprobación fuera de la escala"),
                       ({"escala": {**DEL_60, "exigencia": 1}}, "exigencia de 1"),
                       ({"escala": {**DEL_60, "exigencia": None}}, "dos tramos sin exigencia")):
@@ -248,6 +250,9 @@ for malo, por_que in (({}, "sin escala"),
         check(f"la escala se rechaza: {por_que}", False)
     except ValueError:
         check(f"la escala se rechaza: {por_que}", True)
+check("la calificación pasa y se conserva; sin ella, nota",
+      _json.loads(escala({"escala": {**UNO_SIETE, "minima": 0, "maxima": 10, "calificacion": "puntaje"}})[3])
+      ["calificacion"] == "puntaje" and _json.loads(escala({"escala": UNO_SIETE})[3])["calificacion"] == "nota")
 
 titulo("1f. revisión: «Las corrijo yo» y el envío del feedback")
 _, evaluar_cmd = trabajo.FLUJOS["tests.evaluar"]

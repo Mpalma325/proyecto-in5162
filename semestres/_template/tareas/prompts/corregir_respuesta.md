@@ -13,7 +13,7 @@ Criterios de evaluación:
 - Respuesta genérica o evasiva: habla en términos abstractos sin tocar el código específico; probablemente no entendió
 - Respuesta copiada de IA: lenguaje muy pulido y estructurado pero sin hacerse cargo de detalles específicos del código del alumno; señales típicas incluyen listas numeradas, frases tipo "es importante notar que...", "además, cabe destacar...", respuestas de 500+ palabras cuando se pidieron 2-4 oraciones
 
-Escala de nota (1-7, con mínimo {NOTA_MIN} y máximo {NOTA_MAX}):
+Escala de nota (de {NOTA_MIN} a {NOTA_MAX}):
 - {NOTA_MAX} (máxima): respuesta correcta, específica al código, muestra comprensión clara
 - {NOTA_INT_ALTA}: mayormente correcta con algún detalle omitido o impreciso
 - {NOTA_INT_MEDIA}: comprensión parcial, mezcla aciertos con vaguedades

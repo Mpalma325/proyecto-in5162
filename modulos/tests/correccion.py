@@ -42,13 +42,15 @@ Hay dos formatos y se distinguen por el contenido:
   criterio, la originalidad queda vacía.
 
 `armar_html` arma el bloque que va en {EVALUACION} según `correo_muestra`
-(configuracion.json): `nota` (puntaje por pregunta y NOTA FINAL), `puntajes`
-(solo el puntaje por pregunta) o `nada` (solo comentarios y originalidad).
-Con `nota` el bloque conserva las etiquetas de siempre, así que reconstruir y
-la página siguen leyendo la nota del correo enviado. El HTML viejo sale tal
-cual con `nota`; con lo demás se le quitan las líneas con números. Con
-rúbrica, cada criterio que aplica sale con su nombre, su nivel (salvo con
-`nada`) y el racional como comentario; con `nota`, además la NOTA FINAL.
+(configuracion.json): `nota` (puntaje por pregunta y la calificación),
+`puntajes` (solo el puntaje por pregunta) o `nada` (solo comentarios y
+originalidad). La calificación lleva la etiqueta de la escala
+(Escala.etiqueta): «NOTA FINAL: 6,0», «LOGRO: 67 %» o «PUNTAJE: 6,5 / 10»;
+con `puntaje` no va el PUNTAJE TOTAL de las preguntas, que se confundiría con
+él. El HTML viejo sale tal cual con `nota`; con lo demás se le quitan las
+líneas con números. Con rúbrica, cada criterio que aplica sale con su nombre,
+su nivel (salvo con `nada`) y el racional como comentario; con `nota`, además
+la calificación. Sin criterio de originalidad no hay línea ORIGINALIDAD.
 
 `texto_docente` es la corrección para el equipo docente: siempre con
 puntajes y NOTA FINAL. Lo usan el resumen y Probar criterio.
@@ -656,9 +658,9 @@ def armar_html(c: dict, muestra: str = NOTA, escala: _escala.Escala | None = Non
     """El bloque que va en {EVALUACION} del correo, con los números que el semestre muestra."""
     if c["formato"] != JSON:
         return c["html"] if muestra == NOTA else quitar_numeros(c["html"], muestra)
-    if c.get("metodo") == RUBRICA:
-        return _armar_rubrica(c, muestra)
     escala = escala or _escala.POR_DEFECTO
+    if c.get("metodo") == RUBRICA:
+        return _armar_rubrica(c, muestra, escala)
     varias = len(c["preguntas"]) > 1
     partes = ["<p><strong>EVALUACIÓN SEGÚN PAUTA</strong></p>"]
     for p in c["preguntas"]:
@@ -673,10 +675,17 @@ def armar_html(c: dict, muestra: str = NOTA, escala: _escala.Escala | None = Non
             partes.append("<p>" + "<br>\n".join(lineas) + "</p>")
     partes.append("<hr>")
     if muestra == NOTA and c["nota"]:
-        lineas = [f"<b>PUNTAJE TOTAL:</b> {_total(c, escala)}"] if varias else []
-        lineas.append(f"<b>NOTA FINAL:</b> {c['nota']}")
+        lineas = ([f"<b>PUNTAJE TOTAL:</b> {_total(c, escala)}"]
+                  if varias and escala.calificacion != _escala.PUNTAJE else [])
+        lineas.append(_linea_final(c, escala))
         partes.append("<p>" + "<br>\n".join(lineas) + "</p>")
     return "\n".join(partes + _cierre_html(c))
+
+
+def _linea_final(c: dict, escala: _escala.Escala) -> str:
+    """«<b>NOTA FINAL:</b> 6,0», «<b>LOGRO:</b> 67 %» o «<b>PUNTAJE:</b> 6,5 / 10», según la escala."""
+    rotulo, valor = escala.etiqueta(c["nota"])
+    return f"<b>{rotulo}:</b> {valor}"
 
 
 def _cierre_html(c: dict) -> list[str]:
@@ -714,7 +723,7 @@ def sin_niveles(racional: str) -> str:
     return re.sub(r"\s{2,}", " ", texto).strip()
 
 
-def _armar_rubrica(c: dict, muestra: str) -> str:
+def _armar_rubrica(c: dict, muestra: str, escala: _escala.Escala) -> str:
     """Por pregunta, cada criterio que aplica: nombre, nivel (salvo con `nada`) y racional."""
     varias = len(c["preguntas"]) > 1
     partes = ["<p><strong>EVALUACIÓN SEGÚN RÚBRICA</strong></p>"]
@@ -732,7 +741,7 @@ def _armar_rubrica(c: dict, muestra: str) -> str:
             partes.append("<p>" + "<br>\n".join(lineas) + "</p>")
     partes.append("<hr>")
     if muestra == NOTA and c["nota"]:
-        partes.append(f"<p><b>NOTA FINAL:</b> {c['nota']}</p>")
+        partes.append(f"<p>{_linea_final(c, escala)}</p>")
     return "\n".join(partes + _cierre_html(c))
 
 

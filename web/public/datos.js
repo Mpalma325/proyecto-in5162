@@ -1445,6 +1445,7 @@ function seccionEscala() {
     const leida = () => escalaDelFormulario({
       conAprobacion: conAprobacion.checked, minima: minima.value, maxima: maxima.value, decimales: decimales.value,
       aprobacion: aprobacion.value, exigencia: exigencia.value, puntajeMaximo: actual.puntaje_maximo_pregunta,
+      calificacion: actual.calificacion,
     });
     const pintar = () => {
       tramos.hidden = !conAprobacion.checked;

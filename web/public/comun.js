@@ -316,7 +316,7 @@ export function evaluacionDeTexto(texto, escala = POR_DEFECTO) {
       let valor = m[2];
       // El valor venía en la línea siguiente.
       if (!valor && lineas[i + 1]?.trim() && !ETIQUETA.test(lineas[i + 1])) valor = lineas[++i].trim();
-      if (/^(NOTA FINAL|PUNTAJE TOTAL|ORIGINALIDAD|JUSTIFICACI[OÓ]N ORIGINALIDAD|RETROALIMENTACI[OÓ]N)$/.test(m[1])) cerrar();
+      if (/^(NOTA FINAL|LOGRO|PUNTAJE|PUNTAJE TOTAL|ORIGINALIDAD|JUSTIFICACI[OÓ]N ORIGINALIDAD|RETROALIMENTACI[OÓ]N)$/.test(m[1])) cerrar();
       actual.push(`<b>${escapar(m[1])}:</b> ${escapar(valor)}`);
       continue;
     }

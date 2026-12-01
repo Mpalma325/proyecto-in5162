@@ -123,7 +123,9 @@ def _ajuste(a: dict) -> list[str]:
             *(["--avisar"] if avisar else [])]
 
 
-_CLAVES_ESCALA = ("tipo", "minima", "maxima", "decimales", "aprobacion", "exigencia", "puntaje_maximo_pregunta")
+_CLAVES_ESCALA = ("tipo", "minima", "maxima", "decimales", "aprobacion", "exigencia", "puntaje_maximo_pregunta",
+                  "calificacion")
+_NUMEROS_ESCALA = _CLAVES_ESCALA[1:-1]
 
 
 def _escala(a: dict) -> list[str]:
@@ -140,7 +142,9 @@ def _escala(a: dict) -> list[str]:
         raise ValueError("'escala' tiene que ser un objeto con: " + ", ".join(_CLAVES_ESCALA))
     if e.get("tipo") not in (_esc.LINEAL, _esc.DOS_TRAMOS):
         raise ValueError(f"Tipo de escala inválido: {e.get('tipo')!r}")
-    for k in _CLAVES_ESCALA[1:]:
+    if e.get("calificacion", _esc.NOTA) not in _esc.CALIFICACIONES:
+        raise ValueError(f"Calificación inválida: {e.get('calificacion')!r}")
+    for k in _NUMEROS_ESCALA:
         v = e.get(k)
         if v is None and k in ("aprobacion", "exigencia"):
             continue

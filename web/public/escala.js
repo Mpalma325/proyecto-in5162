@@ -4,6 +4,10 @@
 // semestre, que vive en escala_notas.json (la escribe solo el trabajo
 // datos.escala). Sin el archivo rige 4,0–7,0 con un decimal.
 //
+// `calificacion` dice cómo se llama el número para el alumno: nota («NOTA
+// FINAL: 6,0»), porcentaje («LOGRO: 67 %») o puntaje («PUNTAJE: 6,5 / 10»).
+// Las cuentas no cambian (etiqueta).
+//
 // Las cuentas van con fracciones exactas (BigInt) y el redondeo es hacia
 // arriba en el medio, como Decimal con ROUND_HALF_UP: 5,25 → 5,3. Con floats,
 // 4 + 3 × 0,0833… podría quedar en 4,2499 y redondear distinto que Python.
@@ -12,8 +16,15 @@ export const ARCHIVO = "escala_notas.json";
 export const LINEAL = "lineal";
 export const DOS_TRAMOS = "dos_tramos";
 
+export const NOTA = "nota";
+export const PORCENTAJE = "porcentaje";
+export const PUNTAJE = "puntaje";
+export const CALIFICACIONES = [NOTA, PORCENTAJE, PUNTAJE];
+export const ROTULOS = { [NOTA]: "NOTA FINAL", [PORCENTAJE]: "LOGRO", [PUNTAJE]: "PUNTAJE" };
+
 export const POR_DEFECTO = Object.freeze({
   tipo: LINEAL, minima: 4, maxima: 7, decimales: 1, aprobacion: null, exigencia: null, puntaje_maximo_pregunta: 3,
+  calificacion: NOTA,
 });
 
 // ---------------------------------------------------------------- fracciones
@@ -69,6 +80,9 @@ const NOMBRES = Object.keys(POR_DEFECTO);
 /** La escala validada, o un Error con lo que está mal (los mismos textos que escala.py). */
 export function validar(e) {
   if (![LINEAL, DOS_TRAMOS].includes(e.tipo)) throw new Error(`Tipo de escala desconocido: '${e.tipo}' (lineal o dos_tramos)`);
+  if (!CALIFICACIONES.includes(e.calificacion)) {
+    throw new Error(`Calificación desconocida: '${e.calificacion}' (nota, porcentaje o puntaje)`);
+  }
   const min = fraccion(e.minima);
   const max = fraccion(e.maxima);
   if (!(comparar(min, fr(0n)) >= 0 && comparar(min, max) < 0 && comparar(max, fr(1000n)) <= 0)) {
@@ -174,6 +188,14 @@ export function describir(e) {
   return base;
 }
 
+/** Cómo ve el alumno el número `t` (como lo escribe texto()): [etiqueta, valor] (escala.etiqueta). */
+export function etiqueta(e, t) {
+  const cal = e.calificacion ?? NOTA;
+  if (cal === PORCENTAJE) return [ROTULOS[PORCENTAJE], `${t} %`];
+  if (cal === PUNTAJE) return [ROTULOS[PUNTAJE], `${t} / ${numCorto(e.maxima)}`];
+  return [ROTULOS[NOTA], t];
+}
+
 /** Para una persona: «4,0 a 7,0» (lo que va en {ESCALA} del correo de la pregunta). */
 export const rango = (e) => `${texto(e, e.minima)} a ${texto(e, e.maxima)}`;
 
@@ -221,7 +243,8 @@ export const LOGROS_DE_MUESTRA = [0, 25, 50, 60, 75, 100];
 /**
  * La escala que está escrita en el formulario: { escala, error }. Los números
  * vienen como texto, con coma o punto; la exigencia, en porcentaje (60 → 0,6).
- * El puntaje máximo por pregunta no se edita: se conserva el de la escala actual.
+ * El puntaje máximo por pregunta y la calificación no se editan: se conservan
+ * los de la escala actual.
  */
 export function escalaDelFormulario(v) {
   const numero = (t, nombre) => {
@@ -242,6 +265,7 @@ export function escalaDelFormulario(v) {
         // Con cuatro decimales: 55,5 % es 0,555 y no 0,5549999…
         exigencia: dos ? Number((numero(v.exigencia, "la exigencia") / 100).toFixed(4)) : null,
         puntaje_maximo_pregunta: v.puntajeMaximo ?? POR_DEFECTO.puntaje_maximo_pregunta,
+        calificacion: v.calificacion ?? POR_DEFECTO.calificacion,
       }),
       error: "",
     };
@@ -255,7 +279,7 @@ export function mismaEscala(a, b) {
   if (!a || !b) return false;
   return NOMBRES.every((k) => {
     const [x, y] = [a[k] ?? null, b[k] ?? null];
-    if (x === null || y === null || k === "tipo") return x === y;
+    if (x === null || y === null || k === "tipo" || k === "calificacion") return x === y;
     return igual(fraccion(x), fraccion(y));
   });
 }

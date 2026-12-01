@@ -115,6 +115,37 @@ check("pide_json: el prompt con JSON y «\"puntaje\"»",
 plantilla = (RAIZ / "semestres" / "_template" / "tests_semanales" / "prompts" / "evaluar_respuesta.md").read_text(
     encoding="utf-8")
 check("el prompt de la plantilla pide JSON", C.pide_json(plantilla))
+check("y el modelo pone puntajes: no calcula ni escribe la nota",
+      "No calcules la nota" in plantilla and '"puntaje"' in plantilla)
+
+titulo("2b. la etiqueta del número sigue la escala")
+
+
+def _lanza(f) -> bool:
+    try:
+        f()
+    except ValueError:
+        return True
+    return False
+
+
+POR_LOGRO = E.Escala(minima=0, maxima=100, decimales=0, calificacion="porcentaje")
+POR_PUNTAJE = E.Escala(minima=0, maxima=10, decimales=1, calificacion="puntaje")
+check("nota: «NOTA FINAL: 6,0»", E.POR_DEFECTO.etiqueta("6,0") == ("NOTA FINAL", "6,0"))
+check("porcentaje: «LOGRO: 67 %»", POR_LOGRO.etiqueta("67") == ("LOGRO", "67 %"))
+check("puntaje: «PUNTAJE: 6,5 / 10»", POR_PUNTAJE.etiqueta("6,5") == ("PUNTAJE", "6,5 / 10"))
+c_logro = C.leer(puntajes_ia(3, 2), POR_LOGRO, 2)
+html = C.armar_html(c_logro, C.NOTA, POR_LOGRO)
+check("con porcentaje el correo dice LOGRO, con el total de puntos y sin NOTA FINAL",
+      "<b>LOGRO:</b> 83 %" in html and "<b>PUNTAJE TOTAL:</b> 5 de 6 puntos" in html and "NOTA FINAL" not in html, html)
+c_puntaje = C.leer(puntajes_ia(3, 2), POR_PUNTAJE, 2)
+html = C.armar_html(c_puntaje, C.NOTA, POR_PUNTAJE)
+check("con puntaje dice «PUNTAJE: 8,3 / 10», sin el PUNTAJE TOTAL de las preguntas que lo confundiría",
+      "<b>PUNTAJE:</b> 8,3 / 10" in html and "PUNTAJE TOTAL" not in html and "NOTA FINAL" not in html, html)
+check("y con puntajes o nada no hay etiqueta final",
+      not any(x in C.armar_html(c_puntaje, m, POR_PUNTAJE) for m in (C.PUNTAJES, C.NADA) for x in ("PUNTAJE:", "LOGRO")))
+check("una escala sin la clave es de nota; una calificación desconocida no se acepta",
+      E.desde_dict({"minima": 1.0}).calificacion == "nota" and _lanza(lambda: E.desde_dict({"calificacion": "letras"})))
 
 titulo("3. lo que cambia el docente en Revisar")
 nueva, cambios = C.aplicar(c, {"puntajes": ["3", "3"]})
@@ -155,6 +186,10 @@ def niveles_ia(*preguntas, valores=None, retro=""):
 
 titulo("3b. con rúbrica")
 RUB = niveles_ia([4, None, 4, 3], [2, 3, 2, 3])
+# Sin el criterio de originalidad (una rúbrica propia que no lo trae).
+SIN_ORIGINALIDAD = json.dumps({"metodo": "rubrica", "preguntas": [{"rotulo": "P1", "rubrica": "P1", "criterios": [
+    {"id": "precision_conceptual", "nombre": "Precisión conceptual", "en_nota": True, "nivel": 4, "racional": "Bien."}]}],
+    "originalidad": "", "retroalimentacion": ""}, ensure_ascii=False)
 r = C.leer(RUB, E.POR_DEFECTO, 2)
 check("P1 vale 3 (4 y 4, la originalidad no va a la nota) y P2 4/3 (2, 3 y 2): logro 13/18, nota 6,2",
       (r["metodo"], r["puntajes"], r["logro"], r["nota"], r["problemas"]) == (C.RUBRICA, "3;4/3", "0.7222", "6,2", []), r)
@@ -218,6 +253,13 @@ check("cambiar un racional queda en los cambios",
       cambios == ["racionales"] and nueva["preguntas"][0]["criterios"][0]["racional"] == "Otro racional.", cambios)
 nueva, _ = C.aplicar(r, {"niveles": [{"precision_conceptual": 9}]})
 check("un nivel 9 deja la corrección sin nota", nueva["nota"] == "" and nueva["problemas"], nueva["problemas"])
+sin_orig = C.leer(SIN_ORIGINALIDAD, E.POR_DEFECTO, 1)
+check("sin criterio de originalidad: la originalidad queda vacía y el correo no trae la línea ORIGINALIDAD",
+      sin_orig["originalidad"] == "" and sin_orig["nota"] == "7,0"
+      and not any("ORIGINALIDAD" in C.armar_html(sin_orig, m) for m in C.MUESTRAS), C.armar_html(sin_orig, C.NOTA))
+check("con rúbrica, la etiqueta también sigue la escala: «LOGRO: 72 %»",
+      "<b>LOGRO:</b> 72 %" in C.armar_html(C.leer(RUB, POR_LOGRO, 2), C.NOTA, POR_LOGRO)
+      and "<b>PUNTAJE:</b> 7,2 / 10" in C.armar_html(C.leer(RUB, POR_PUNTAJE, 2), C.NOTA, POR_PUNTAJE))
 j = D.juntar({"EvaluacionIA": RUB, "Nota": "6,2"}, {"niveles": [{}, {"precision_conceptual": 4}]})
 check("juntar con rúbrica: lo que sale lleva la nota recalculada y el cambio de niveles",
       j["nota"] == "6,5" and "<b>NOTA FINAL:</b> 6,5" in j["html"] and j["cambios"][0].startswith("niveles "), j["cambios"])
@@ -242,6 +284,8 @@ ESCALAS = {
     "60 %": E.Escala(tipo="dos_tramos", minima=1.0, aprobacion=4.0, exigencia=0.6),
     "0-100/0": E.Escala(minima=0, maxima=100, decimales=0),
     "4-7/2": E.Escala(decimales=2),
+    "porcentaje": E.Escala(minima=0, maxima=100, decimales=0, calificacion="porcentaje"),
+    "puntaje 0-10": E.Escala(minima=0, maxima=10, decimales=1, calificacion="puntaje"),
 }
 TEXTOS = {
     "dos preguntas": (puntajes_ia(3, 2), 2),
@@ -272,6 +316,7 @@ TEXTOS = {
                                                                                          "4": 3, "5": 4}), 2),
     "rúbrica con niveles inválidos": (niveles_ia([6, "x", True, 3], [4.0, "4", 2, None]), 2),
     "rúbrica sin criterios en la nota": (niveles_ia([None, None, None, 3]), 1),
+    "rúbrica sin originalidad": (SIN_ORIGINALIDAD, 1),
     "rúbrica rara": (json.dumps({"metodo": "rubrica", "valores": [1], "preguntas": [
         {"criterios": [{"id": "a", "nivel": "4"}, "x", {"id": "b", "aplica": False}, {"nivel": 2, "en_nota": False}]},
         "no", {"rotulo": "P3.", "criterios": "nada"}], "originalidad": "Alta", "justificacion_originalidad": "J."}), 2),
