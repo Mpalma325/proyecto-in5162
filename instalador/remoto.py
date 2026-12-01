@@ -63,14 +63,30 @@ class EntornoMemoria(Entorno):
     def sin_claves(self) -> dict[str, str]:
         return {k: v for k, v in self.valores().items() if k not in SECRETAS}
 
+    def claves(self) -> list[str]:
+        """Los valores de las claves, para tacharlos si aparecen en el avance."""
+        return [v for k, v in self.valores().items() if k in SECRETAS and v]
+
+    def olvidar_claves(self) -> None:
+        self.lineas = [linea for linea in self.lineas
+                       if linea.split("=", 1)[0].strip() not in SECRETAS]
+
 
 def _para_la_pagina(texto: str) -> str:
-    """El texto de una pregunta de la terminal, dicho para la página."""
+    """Lo que la terminal dice con Enter, dicho para la página: ahí cada
+    pregunta tiene un botón «Seguir», y dejar un campo en blanco es lo que en
+    la terminal era Enter sin escribir nada."""
     m = re.fullmatch(r"Presione Enter cuando (.+)", texto)
     if m:
         return f"Cuando {m.group(1)}, haga clic en «Seguir»"
     return (texto.replace("(Enter para dejarla igual)", "(en blanco, queda la misma)")
-            .replace("(Enter para volver a intentar)", "(en blanco, vuelvo a intentar)"))
+            .replace("(Enter para volver a intentar)", "(en blanco, vuelvo a intentar)")
+            .replace("presione Enter dos veces: la primera responde que no a seguir sin comprobar y la "
+                     "segunda deja la misma clave, que se prueba de nuevo",
+                     "responda «No» a seguir sin comprobar y deje la clave en blanco: se prueba de nuevo "
+                     "la misma")
+            .replace("presione Enter", "haga clic en «Seguir»")
+            .replace("Presione Enter", "Haga clic en «Seguir»"))
 
 
 class PreguntadorRemoto:
@@ -98,7 +114,7 @@ class PreguntadorRemoto:
                 self.ultimo_error = s.lstrip("✗").strip()
 
     def _preguntar(self, **pregunta) -> str:
-        error, self.ultimo_error = self.ultimo_error, ""
+        error, self.ultimo_error = _para_la_pagina(self.ultimo_error), ""
         if self._consultar is None:
             raise Falla(f"Falta una respuesta: {pregunta.get('texto')}" + (f" ({error})" if error else ""))
         respuesta = self._consultar({"error": error, **pregunta})
@@ -196,8 +212,9 @@ def correr(comando: str, valores: dict, avance, *, consultar=None, respuestas: d
     preg = PreguntadorRemoto(consultar, respuestas=respuestas)
 
     def escribir(texto="") -> None:
+        texto = _para_la_pagina(str(texto))
         preg.anotar(texto)
-        avance("linea", str(texto))
+        avance("linea", texto)
 
     preg.escribir = escribir
     if ej is None:

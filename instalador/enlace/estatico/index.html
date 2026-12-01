@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalar la plataforma</title>
+<link rel="stylesheet" href="/estatico/enlace.css">
+<script src="/estatico/enlace.js" defer></script>
+</head>
+<body>
+<header class="barra">
+  <strong>Instalar la plataforma de tests y tareas</strong>
+  <a href="/guia" target="_blank">Guía completa</a>
+</header>
+
+<div id="permiso" class="permiso" hidden>
+  <span id="permiso-texto"></span>
+  <button type="button" id="permiso-renovar" class="secundario">Renovar el permiso</button>
+</div>
+
+<div id="aviso-prueba" class="aviso-prueba" hidden>
+  Modo de prueba: la nube es inventada. No se crea nada en Google, Cloudflare, OpenAI ni Gmail.
+</div>
+
+<main class="contenedor">
+  <nav class="pasos" aria-label="Pasos">
+    <ol id="lista-pasos"></ol>
+  </nav>
+
+  <div class="contenido">
+
+    <section data-paso="inicio" hidden>
+      <h1>Instalar la plataforma para su curso</h1>
+      <p id="sesion-perdida" class="nota" hidden>El servicio ya no tiene su instalación anterior: se reinició o pasaron más de dos horas sin uso. Entre de nuevo con Google si se lo pide, pegue otra vez las tres claves y haga clic en «Instalar» con los mismos datos: lo que ya se había creado no se vuelve a crear.</p>
+      <p>Esta página instala, en cuentas del curso, una copia propia del sistema de tests semanales y tareas: un sitio desde el que el equipo docente opera el curso, un motor en Google Cloud que manda las preguntas y corrige las respuestas, y el correo del curso por donde salen y llegan los mensajes.</p>
+      <p>Antes de empezar necesita cuatro cuentas, todas con el correo del curso: Gmail con verificación en dos pasos, OpenAI con saldo, Cloudflare, y la consola de Google Cloud con una cuenta de facturación. La página 2 de la guía dice cómo crearlas; abra la ayuda de abajo.</p>
+      <p>Después esta página le pide los datos del curso, unas preguntas sobre qué quiere hacer con la plataforma y tres claves, con el enlace a la página donde se crea cada una. Con eso la instalación sigue sola y muestra cada paso. Tarda entre 20 y 40 minutos.</p>
+      <h2>Qué pasa con sus claves</h2>
+      <p>La contraseña de aplicación del correo, la clave de OpenAI y el token de Cloudflare viajan cifrados al servicio que hace la instalación. Ahí quedan solo en la memoria de su instalación: no se escriben en disco ni en ningún registro, y se borran al terminar, o a las dos horas si la instalación quedó a medias. Las que usa el motor quedan guardadas en Secret Manager, en su proyecto de Google Cloud.</p>
+      <p>El permiso de Google que da al entrar dura una hora y sirve para crear el proyecto y el motor en su cuenta. Si la instalación se alarga, la página le pide renovarlo.</p>
+      <div class="acciones"><button type="button" data-ir="google">Empezar</button></div>
+    </section>
+
+    <section data-paso="google" hidden>
+      <h1>Entrar con Google</h1>
+      <p>Entre con la cuenta de Google que va a administrar el proyecto de Google Cloud del curso, la misma con que creó la cuenta de facturación. El proyecto y el motor quedan a nombre de esa cuenta.</p>
+      <p id="google-dominios" class="nota" hidden>Este enlace admite solo cuentas <strong id="google-dominios-lista"></strong>. Con otra cuenta, Google responde «Acceso bloqueado». Si su cuenta es de otra institución, instale desde la terminal (página 7 de la guía).</p>
+      <p>Google muestra qué permisos pide la página: ver su correo y administrar sus datos de Google Cloud. Si aparecen casillas, deje marcadas las dos; sin la de Google Cloud no se puede crear el motor.</p>
+      <div id="google-prueba" class="campo" hidden>
+        <label for="prueba-minutos">Duración del permiso de prueba</label>
+        <select id="prueba-minutos">
+          <option value="60">Una hora, como el de Google</option>
+          <option value="3">Tres minutos, para ver cómo se renueva</option>
+        </select>
+      </div>
+      <div class="acciones">
+        <button type="button" id="entrar">Entrar con Google</button>
+      </div>
+      <p id="google-estado" class="resultado" aria-live="polite"></p>
+      <div id="google-retomar" hidden>
+        <p>Esta cuenta tiene una instalación de <strong id="google-retomar-curso"></strong> sin terminar o recién terminada.</p>
+        <div class="acciones"><button type="button" id="ver-instalacion" class="secundario">Ver esa instalación</button></div>
+      </div>
+      <div class="acciones"><button type="button" data-ir="inicio" class="secundario">Atrás</button><button type="button" data-siguiente="google">Siguiente</button></div>
+    </section>
+
+    <section data-paso="curso" hidden>
+      <h1>El curso</h1>
+      <div class="campo">
+        <label for="CURSO">Código del curso, como lo verán los alumnos</label>
+        <input id="CURSO" data-valor="CURSO" autocomplete="off" placeholder="ABC123" maxlength="21">
+        <p class="explica">Va en el asunto de los correos y en el nombre de todo lo que se crea. Letras, números y guiones, empezando por una letra. Cambiarlo después equivale a instalar de nuevo.</p>
+        <p class="error" data-error="CURSO"></p>
+      </div>
+      <div class="campo">
+        <label for="NOMBRE_CURSO">Nombre del curso</label>
+        <input id="NOMBRE_CURSO" data-valor="NOMBRE_CURSO" autocomplete="off" placeholder="Taller de Datos">
+        <p class="explica">Va en los prompts de corrección. Sin llaves { }.</p>
+        <p class="error" data-error="NOMBRE_CURSO"></p>
+      </div>
+      <div class="campo">
+        <label for="FIRMA">Firma de los correos automáticos</label>
+        <input id="FIRMA" data-valor="FIRMA" autocomplete="off">
+        <p class="explica">En blanco firma el equipo: «<span id="firma-defecto">Equipo ABC123</span>». Así no hay que cambiar nada cuando el curso cambia de profesor.</p>
+        <p class="error" data-error="FIRMA"></p>
+      </div>
+      <p id="curso-sitio" class="nota" hidden></p>
+      <div class="acciones"><button type="button" data-ir="google" class="secundario">Atrás</button><button type="button" data-siguiente="curso">Siguiente</button></div>
+    </section>
+
+    <section data-paso="cuestionario" hidden>
+      <h1>Qué quiere hacer con la plataforma</h1>
+      <p>Debajo de cada alternativa está lo que hace la plataforma si la elige. Solo aparecen las preguntas que corresponden a lo que va marcando. Todo se cambia después en el sitio.</p>
+      <div id="cuestionario"></div>
+      <p class="error" id="cuestionario-error"></p>
+      <div class="acciones"><button type="button" data-ir="curso" class="secundario">Atrás</button><button type="button" data-siguiente="cuestionario">Siguiente</button></div>
+    </section>
+
+    <section data-paso="correo" hidden>
+      <h1>El correo del curso</h1>
+      <p>Por este correo salen las preguntas y llegan las respuestas. El sistema entra con una contraseña de aplicación, que no es la contraseña de la cuenta.</p>
+      <ol>
+        <li>Abra <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a> con la sesión del correo del curso.</li>
+        <li>En «Nombre de la app» escriba <code id="nombre-app">Curso ABC123</code> y haga clic en «Crear».</li>
+        <li>Copie las 16 letras y péguelas aquí. Los espacios no importan.</li>
+      </ol>
+      <div class="campo">
+        <label for="CORREO_REMITENTE">Correo del curso</label>
+        <input id="CORREO_REMITENTE" data-valor="CORREO_REMITENTE" type="email" autocomplete="off" placeholder="curso.abc123@gmail.com">
+        <p class="error" data-error="CORREO_REMITENTE"></p>
+      </div>
+      <div class="campo">
+        <label for="CORREO_APP_PASSWORD">Contraseña de aplicación</label>
+        <div class="clave"><input id="CORREO_APP_PASSWORD" data-valor="CORREO_APP_PASSWORD" data-secreto type="password" autocomplete="off" spellcheck="false"><button type="button" class="ver secundario" data-ver="CORREO_APP_PASSWORD">Mostrar</button></div>
+        <p class="error" data-error="CORREO_APP_PASSWORD"></p>
+      </div>
+      <div class="acciones"><button type="button" class="secundario" data-comprobar="correo">Comprobar</button></div>
+      <p class="resultado" data-resultado="correo" aria-live="polite"></p>
+      <p class="explica">Comprobar inicia sesión en los dos servidores de Gmail que usa el sistema (envío y lectura) y sale, sin mandar ni leer ningún correo. La instalación lo vuelve a comprobar.</p>
+      <div class="acciones"><button type="button" data-ir="cuestionario" class="secundario">Atrás</button><button type="button" data-siguiente="correo">Siguiente</button></div>
+    </section>
+
+    <section data-paso="openai" hidden>
+      <h1>OpenAI</h1>
+      <p>OpenAI corrige las respuestas. La cuenta necesita saldo; deje apagada la recarga automática.</p>
+      <ol>
+        <li>Abra <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a> y haga clic en «Create new secret key».</li>
+        <li>En «Name» escriba <code id="nombre-openai">ABC123 curso</code>; deje «Permissions» en «All».</li>
+        <li>Haga clic en «Create secret key», luego en «Copy», y péguela aquí. Empieza con <code>sk-</code>.</li>
+      </ol>
+      <div class="campo">
+        <label for="OPENAI_API_KEY">Clave de la API de OpenAI</label>
+        <div class="clave"><input id="OPENAI_API_KEY" data-valor="OPENAI_API_KEY" data-secreto type="password" autocomplete="off" spellcheck="false"><button type="button" class="ver secundario" data-ver="OPENAI_API_KEY">Mostrar</button></div>
+        <p class="error" data-error="OPENAI_API_KEY"></p>
+      </div>
+      <div class="acciones"><button type="button" class="secundario" data-comprobar="openai">Comprobar</button></div>
+      <p class="resultado" data-resultado="openai" aria-live="polite"></p>
+      <p class="explica">Comprobar le pide al modelo una respuesta corta, que gasta una fracción de centavo del saldo. Así se sabe que la clave sirve y que la cuenta tiene saldo. El saldo se carga en <a href="https://platform.openai.com/settings/organization/billing" target="_blank" rel="noopener">platform.openai.com/settings/organization/billing</a>.</p>
+      <div class="acciones"><button type="button" data-ir="correo" class="secundario">Atrás</button><button type="button" data-siguiente="openai">Siguiente</button></div>
+    </section>
+
+    <section data-paso="cloudflare" hidden>
+      <h1>Cloudflare</h1>
+      <p>Cloudflare guarda el sitio, la base de datos y los archivos, y controla quién entra. La instalación usa un token de la API.</p>
+      <ol>
+        <li>Abra <a id="enlace-token" href="#" target="_blank" rel="noopener">el formulario del token</a> con la sesión de Cloudflare del curso. Ya trae marcados los permisos.</li>
+        <li>Revise que en «Permissions» haya seis filas: cinco en «Edit» y «Account Settings» en «Read».</li>
+        <li>Baje hasta el final y haga clic en «Continue to summary», luego en «Create Token».</li>
+        <li>Copie el token y péguelo aquí. Cloudflare lo muestra una sola vez.</li>
+      </ol>
+      <div class="campo">
+        <label for="CLOUDFLARE_API_TOKEN">Token de la API de Cloudflare</label>
+        <div class="clave"><input id="CLOUDFLARE_API_TOKEN" data-valor="CLOUDFLARE_API_TOKEN" data-secreto type="password" autocomplete="off" spellcheck="false"><button type="button" class="ver secundario" data-ver="CLOUDFLARE_API_TOKEN">Mostrar</button></div>
+        <p class="error" data-error="CLOUDFLARE_API_TOKEN"></p>
+      </div>
+      <div class="acciones"><button type="button" class="secundario" data-comprobar="cloudflare">Comprobar</button></div>
+      <div class="resultado" data-resultado="cloudflare" aria-live="polite"></div>
+      <p class="explica">La instalación encuentra sola la cuenta de Cloudflare, activa Zero Trust si puede y le avisa si falta activar R2.</p>
+      <div class="acciones"><button type="button" data-ir="openai" class="secundario">Atrás</button><button type="button" data-siguiente="cloudflare">Siguiente</button></div>
+    </section>
+
+    <section data-paso="proyecto" hidden>
+      <h1>Google Cloud</h1>
+      <p>El motor va en un proyecto de Google Cloud solo para este curso. La instalación lo crea, lo vincula a la cuenta de facturación y deja una alerta de presupuesto.</p>
+      <div class="campo">
+        <label for="GCP_PROYECTO">Id del proyecto (opcional)</label>
+        <input id="GCP_PROYECTO" data-valor="GCP_PROYECTO" autocomplete="off">
+        <p class="explica">En blanco se crea <code id="proyecto-defecto">abc123-cursos</code>; si ese id ya es de otra persona, la instalación propone otro. Si ya creó un proyecto, escriba su id (no su nombre).</p>
+        <p class="error" data-error="GCP_PROYECTO"></p>
+      </div>
+      <p>Google pide una cuenta de facturación con tarjeta aunque el uso de un curso quede dentro de la capa gratuita. Si no la ha creado, créela con la cuenta del curso en <a href="https://console.cloud.google.com/billing/create" target="_blank" rel="noopener">console.cloud.google.com/billing/create</a>. Si falta, la instalación se lo pide y espera.</p>
+      <div class="acciones"><button type="button" data-ir="cloudflare" class="secundario">Atrás</button><button type="button" data-siguiente="proyecto">Siguiente</button></div>
+    </section>
+
+    <section data-paso="equipo" hidden>
+      <h1>Quién puede entrar al sitio</h1>
+      <p>Entran con un código que les llega al correo, sin crear cuentas. Todos tienen el mismo acceso, que incluye mandar correos a los alumnos.</p>
+      <div class="campo">
+        <label for="ACCESO_CORREOS">Correos del equipo docente, incluido el suyo, separados por coma</label>
+        <textarea id="ACCESO_CORREOS" data-valor="ACCESO_CORREOS" rows="3" autocomplete="off" placeholder="profesor@ejemplo.cl, ayudante@ejemplo.cl"></textarea>
+        <p class="error" data-error="ACCESO_CORREOS"></p>
+      </div>
+      <div class="acciones"><button type="button" data-ir="proyecto" class="secundario">Atrás</button><button type="button" data-siguiente="equipo">Siguiente</button></div>
+    </section>
+
+    <section data-paso="revisar" hidden>
+      <h1>Revisar e instalar</h1>
+      <p>Revise los datos. Para cambiar uno, vuelva a su paso en la lista.</p>
+      <dl id="resumen-datos" class="resumen"></dl>
+      <p id="revisar-permiso" class="nota" hidden></p>
+      <p class="error" id="revisar-error" aria-live="polite"></p>
+      <div class="acciones"><button type="button" data-ir="equipo" class="secundario">Atrás</button><button type="button" id="instalar">Instalar</button></div>
+    </section>
+
+    <section data-paso="avance" hidden>
+      <h1 id="avance-titulo">Instalando</h1>
+      <p id="avance-estado" class="nota" aria-live="polite"></p>
+      <ol id="etapas" class="etapas"></ol>
+      <div id="pregunta" class="pregunta" hidden aria-live="assertive"></div>
+      <div id="tras-error" hidden>
+        <p>Corrija lo que dice el mensaje y use «Retomar»: la instalación sigue donde quedó y no duplica lo que ya creó. Si tiene que cambiar una clave o un dato, vuelva a su paso en la lista y después a «Revisar e instalar».</p>
+        <div class="acciones">
+          <button type="button" id="retomar">Retomar</button>
+          <button type="button" id="olvidar" class="secundario">Borrar mis claves de este servicio</button>
+        </div>
+      </div>
+      <details id="detalle" class="detalle" open>
+        <summary>Lo que va haciendo</summary>
+        <div id="registro" class="registro" role="log"></div>
+      </details>
+      <div class="acciones"><button type="button" id="detener" class="peligro">Detener la instalación</button></div>
+    </section>
+
+    <section data-paso="final" hidden>
+      <h1>Listo</h1>
+      <dl id="final-datos" class="resumen"></dl>
+      <div class="acciones"><button type="button" id="bajar-manual" class="secundario">Descargar el manual del curso</button></div>
+      <h2>Entrar al sitio</h2>
+      <ol>
+        <li>Abra la dirección del sitio. Aparece la página de inicio de sesión de Cloudflare Access.</li>
+        <li>Escriba su correo, que tiene que estar en la lista del equipo, y pida el código («Send me a code»).</li>
+        <li>Escriba el código que llega a ese correo (si no llega, revise el spam). La sesión dura 24 horas.</li>
+      </ol>
+      <h2>Lo que sigue, en el sitio</h2>
+      <ol id="final-pasos"></ol>
+      <p>Las claves ya se borraron de este servicio. Las que usa el motor quedaron en Secret Manager, en su proyecto de Google Cloud.</p>
+    </section>
+
+    <div id="ayuda" class="ayuda" hidden>
+      <h2>Ayuda</h2>
+      <div id="ayuda-secciones"></div>
+      <p><a href="/guia" target="_blank">Abrir la guía completa</a></p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

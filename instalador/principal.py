@@ -310,8 +310,11 @@ def elegir_proyecto(ctx: Contexto) -> str:
         ctx.escribir(f"  Id del proyecto de Google Cloud: {proyecto}")
     else:
         proyecto = ""
-        ctx.escribir("  El motor va en un proyecto de Google Cloud solo para este curso. Si ya")
-        ctx.escribir("  creó uno, escriba su id; si no, presione Enter y lo creo.")
+        if ctx.enlace:
+            ctx.escribir("  El motor va en un proyecto de Google Cloud solo para este curso.")
+        else:
+            ctx.escribir("  El motor va en un proyecto de Google Cloud solo para este curso. Si ya")
+            ctx.escribir("  creó uno, escriba su id; si no, presione Enter y lo creo.")
     sugerido = f"{c}-cursos"
     while True:
         if not proyecto:
