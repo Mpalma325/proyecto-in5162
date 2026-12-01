@@ -225,7 +225,7 @@
         </div>
       </div>
       <details id="detalle" class="detalle" open>
-        <summary>Lo que va haciendo</summary>
+        <summary>Registro de consola</summary>
         <div id="registro" class="registro" role="log"></div>
       </details>
       <div class="acciones"><button type="button" id="detener" class="peligro">Detener la instalación</button></div>
@@ -261,7 +261,7 @@
       <div id="operaciones">
         <details class="operacion" data-op="estado">
           <summary>Revisar el estado</summary>
-          <p>Revisa cada pieza del curso y dice cuál falta o no responde. Solo consulta: no cambia nada. Úsela cuando el sitio no responde o un trabajo queda sin avanzar.</p>
+          <p>Revisa cada componente del curso e indica cuál falta o no responde. Solo consulta: no cambia nada. Úsela cuando el sitio no responde o un trabajo queda sin avanzar.</p>
           <div class="acciones"><button type="button" data-correr="estado">Revisar</button></div>
           <div class="op-ayuda"></div>
         </details>
@@ -327,8 +327,8 @@
         </details>
         <details class="operacion" data-op="desmontar">
           <summary>Desmontar el curso</summary>
-          <p>Borra en Cloudflare y en Google Cloud lo que la instalación creó para este curso. Primero muestra la lista y arma un respaldo con los archivos de los semestres y una copia de la base, que usted descarga antes de confirmar. Para confirmar hay que escribir el código del curso.</p>
-          <p class="nota">Lo de Cloudflare no se puede recuperar. El proyecto de Google queda apagado 30 días y se puede recuperar en ese plazo.</p>
+          <p>Elimina los recursos que la instalación creó para este curso en Cloudflare y en Google Cloud. Primero muestra la lista y prepara un respaldo con los archivos de los semestres y una copia de la base, que usted descarga antes de confirmar. Para confirmar hay que escribir el código del curso.</p>
+          <p class="nota">Los recursos de Cloudflare no se pueden recuperar. El proyecto de Google Cloud queda desactivado durante 30 días y se puede recuperar en ese plazo.</p>
           <div class="acciones"><button type="button" data-correr="desmontar" class="peligro">Preparar el desmontaje</button></div>
           <div class="op-ayuda"></div>
         </details>
@@ -339,7 +339,7 @@
         <h2 id="op-titulo"></h2>
         <p id="op-estado" class="nota" aria-live="polite"></p>
         <div id="op-respaldo" class="respaldo" hidden>
-          <p>El respaldo <strong id="op-respaldo-nombre"></strong> tiene los archivos de los semestres y una copia de la base, con datos de los alumnos. <span id="op-respaldo-pide">Descárguelo y guárdelo antes de confirmar: después de borrar es la única copia.</span></p>
+          <p>El respaldo <strong id="op-respaldo-nombre"></strong> tiene los archivos de los semestres y una copia de la base, con datos de los alumnos. <span id="op-respaldo-pide">Descárguelo y guárdelo antes de confirmar: una vez eliminado el curso, es la única copia.</span></p>
           <div class="acciones">
             <button type="button" id="bajar-respaldo">Descargar el respaldo</button>
             <button type="button" id="borrar-respaldo" class="secundario">Borrar el respaldo de este servicio</button>
@@ -349,7 +349,7 @@
         <div id="op-pregunta" class="pregunta" hidden aria-live="assertive"></div>
         <div id="op-resultado"></div>
         <details class="detalle">
-          <summary>Lo que va haciendo</summary>
+          <summary>Registro de consola</summary>
           <div id="op-registro" class="registro" role="log"></div>
         </details>
         <div class="acciones"><button type="button" id="op-detener" class="peligro">Detener</button></div>

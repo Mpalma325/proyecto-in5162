@@ -140,7 +140,7 @@ La instalación tarda entre 20 y 40 minutos y sigue sola. La página muestra sie
 6. **Plantilla de semestre.** Sube la plantilla con que se crea cada semestre: los prompts y correos con el código, el nombre y la firma ya escritos, y la configuración del cuestionario. Un sitio recién publicado puede tardar unos minutos en responder, y mientras tanto aparece `El sitio todavía no responde (...); reintento en 20 s...`. Es normal.
 7. **Listo.**
 
-«Lo que va haciendo», debajo de las etapas, muestra todo lo que escribe la instalación, con los mismos mensajes que la terminal: `✓` para lo que quedó bien, `+` para lo creado y `✗` para un problema. La página 7, sección 7.5, explica las líneas de cada etapa.
+«Registro de consola», debajo de las etapas, muestra todo lo que escribe la instalación, con los mismos mensajes que la terminal: `✓` para lo que quedó bien, `+` para lo creado y `✗` para un problema. La página 7, sección 7.5, explica las líneas de cada etapa.
 
 ### Cuando la instalación pregunta algo
 

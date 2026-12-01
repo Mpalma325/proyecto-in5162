@@ -333,7 +333,7 @@ a = esperar(g, ses, tid)
 todo = textos(a)
 check("si Cloudflare no borra la base, termina con error", a["estado"] == "error", todo[-1500:])
 check("y deja el proyecto con la configuración para intentar de nuevo",
-      nube.proyectos["mant3-cursos"]["estado"] == "ACTIVE" and "queda para el próximo intento" in todo
+      nube.proyectos["mant3-cursos"]["estado"] == "ACTIVE" and "se mantiene hasta el próximo intento" in todo
       and [c["curso"] for c in g.buscar_cursos(ses, de_nuevo=True)["cursos"]] == ["MANT3"], todo[-1500:])
 check("lo que sí se pudo borrar, se borró", "mant3" not in nube.workers)
 

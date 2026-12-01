@@ -16,16 +16,19 @@
 //      ffmpeg -i demo-instalador.webm -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +faststart demo.mp4
 //
 // Cada corrida necesita el servicio recién arrancado: si MKT301 ya existe,
-// «Sus cursos» lo muestra desde el principio. Dura unos 3 minutos.
+// «Sus cursos» lo muestra desde el principio. Dura unos 3 minutos y medio.
 async page => {
   const BASE = "http://localhost:8095/";
   // El link que ve el profesor en el correo; el clic abre el servicio local.
   const LINK = "https://enlace-instalacion-1063137034237.us-central1.run.app";
   // Relativa a la carpeta donde se abrió el navegador con «playwright-cli open».
   const SALIDA = "demo-instalador.webm";
+  // El ritmo: todas las esperas se multiplican por esto. Con 1 el video dura
+  // unos 3 minutos y se siente apurado; con 1,3, unos 3 y medio.
+  const RITMO = 1.3;
   const sec = (p) => page.locator(`section[data-paso=${p}]`);
-  const pausa = (ms) => page.waitForTimeout(ms);
-  const escribir = async (loc, texto) => { await loc.click(); await loc.pressSequentially(texto, { delay: 35 }); };
+  const pausa = (ms) => page.waitForTimeout(ms * RITMO);
+  const escribir = async (loc, texto) => { await loc.click(); await loc.pressSequentially(texto, { delay: 45 }); };
   const ver = async (loc, bloque = "center") => {
     await loc.evaluate((el, b) => el.scrollIntoView({ behavior: "smooth", block: b }), bloque);
     await pausa(800);
@@ -37,9 +40,15 @@ async page => {
     await page.getByText("Entró como").waitFor();
   };
 
-  // El subtítulo de abajo a la izquierda: uno a la vez.
+  // El subtítulo de abajo a la izquierda: uno a la vez, y cada uno se queda al
+  // menos lo que toma leerlo (60 ms por letra, 3,5 s como mínimo) antes de
+  // que lo reemplace el siguiente.
   let sub = null;
+  let hasta = 0;
+  const leido = async () => { const falta = hasta - Date.now(); if (falta > 0) await page.waitForTimeout(falta); };
   const nota = async (texto) => {
+    await leido();
+    hasta = Date.now() + Math.max(3500, texto.length * 60);
     if (sub) await sub.dispose();
     sub = await page.screencast.showOverlay(`
       <div style="position:absolute; left:14px; bottom:14px; width:300px;
@@ -49,9 +58,12 @@ async page => {
   };
 
   // Empieza limpio: sin sesión guardada de corridas anteriores.
+  // Se borra y después se carga: si se carga primero, la página alcanza a
+  // retomar la sesión guardada.
   const limpiar = async () => {
-    await page.goto(BASE);
+    if (!page.url().startsWith(BASE)) await page.goto(BASE);
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await page.goto(BASE);
   };
   await limpiar();
 
@@ -105,7 +117,7 @@ async page => {
   await siguiente("curso");
 
   // ---------------------------------------------------------------- el cuestionario
-  await nota("Cada alternativa dice lo que hace la plataforma. Lo que no se marca queda oculto y se prende después.");
+  await nota("Cada alternativa dice lo que hace la plataforma. Lo que no se marca queda oculto y se puede activar después.");
   await pausa(1800);
   await page.getByRole("checkbox", { name: /^Tests por correo/ }).check();
   await pausa(700);
@@ -172,16 +184,16 @@ async page => {
   await siguiente("equipo");
 
   // ---------------------------------------------------------------- revisar e instalar
-  await nota("Un resumen antes de instalar. Las claves se ven tapadas.");
+  await nota("Un resumen antes de instalar. Las claves aparecen ocultas.");
   await pausa(1500);
   await page.mouse.wheel(0, 450);
   await pausa(1800);
   await ver(page.locator("#instalar"));
   await page.locator("#instalar").click();
 
-  await nota("Desde aquí sigue sola: Cloudflare, el motor en Google Cloud, el acceso del equipo, el sitio y la plantilla. Aquí va acelerado.");
+  await nota("Desde aquí la instalación continúa sola: Cloudflare, el motor en Google Cloud, el acceso del equipo, el sitio y la plantilla. En el video va acelerada.");
   await pausa(4500);
-  await page.mouse.wheel(0, 380);  // el detalle de lo que va haciendo, como en una terminal
+  await page.mouse.wheel(0, 380);  // el registro de consola
   await sec("final").waitFor({ state: "visible", timeout: 240000 });
   await pausa(600);
 
@@ -203,12 +215,12 @@ async page => {
   await pausa(1800);
   await page.locator("#cursos-lista li", { hasText: "MKT301" }).getByRole("button", { name: "Mantener" }).click();
   await pausa(1000);
-  await nota("Para lo que toca Cloudflare se pega el token. El link no lo guarda: lo pide cada vez.");
+  await nota("Las operaciones que modifican Cloudflare piden el token. El link no lo guarda: lo pide cada vez.");
   await escribir(page.locator("#MANT_CF"), "cf-demo-token-0123456789abcdef");
   await pausa(500);
   await sec("mantener").getByText("Revisar el estado", { exact: true }).click();
   await pausa(500);
-  await nota("«Revisar el estado» confirma que cada pieza del curso está en su lugar.");
+  await nota("«Revisar el estado» confirma que cada componente del curso está en su lugar.");
   await sec("mantener").locator("button[data-correr=estado]").click();
   await page.locator("#op-resultado table").waitFor({ timeout: 60000 });
   await ver(page.locator("#op-resultado table"), "start");
@@ -218,12 +230,12 @@ async page => {
   await sec("mantener").getByText("Revisar el estado", { exact: true }).click();
   await sec("mantener").getByText("Cambiar quién entra al sitio", { exact: true }).click();
   await pausa(500);
-  await nota("Sumar o quitar a alguien del equipo docente es cambiar la lista y hacer clic.");
+  await nota("Para agregar o quitar a alguien del equipo docente, basta con editar la lista.");
   const lista = page.locator("#MANT_CORREOS");
   await ver(lista);
   await lista.click();
   await page.keyboard.press("End");
-  await page.keyboard.type(", nueva.ayudante@ejemplo.cl", { delay: 35 });
+  await page.keyboard.type(", nueva.ayudante@ejemplo.cl", { delay: 45 });
   await pausa(500);
   await sec("mantener").locator("button[data-correr=acceso]").click();
   await page.waitForFunction(() => /La lista nueva ya rige/.test(document.querySelector("#op-estado").textContent),
@@ -236,7 +248,7 @@ async page => {
   await sec("mantener").getByText("Cambiar quién entra al sitio", { exact: true }).click();
   await sec("mantener").getByText("Desmontar el curso", { exact: true }).click();
   await pausa(500);
-  await nota("Al terminar el semestre, el curso se desmonta desde el mismo link. Primero arma un respaldo con los datos.");
+  await nota("Al terminar el semestre, el curso se desmonta desde el mismo link. Primero se prepara un respaldo con los datos.");
   await ver(sec("mantener").locator("button[data-correr=desmontar]"));
   await pausa(1200);
   // El diálogo nativo no sale en el video y detiene la grabación: se acepta solo.
@@ -245,7 +257,7 @@ async page => {
   await page.locator("#bajar-respaldo").waitFor({ state: "visible", timeout: 60000 });
   await page.locator("#op-avance .contexto").waitFor({ timeout: 60000 });
   await ver(page.locator("#op-respaldo"), "start");
-  await nota("No se borra nada hasta descargar el respaldo y escribir el código del curso.");
+  await nota("No se elimina nada hasta descargar el respaldo y escribir el código del curso.");
   await pausa(2200);
   await page.locator("#bajar-respaldo").click();
   await page.getByText("Descargado.").waitFor({ timeout: 30000 });
@@ -257,10 +269,11 @@ async page => {
   await page.locator("#op-pregunta button", { hasText: "Seguir" }).click();
   await page.waitForFunction(() => /desmontado/.test(document.querySelector("#op-estado").textContent), null, { timeout: 120000 });
   await ver(page.locator("#op-avance"), "start");
-  await nota("Lo de Cloudflare se borra; el proyecto de Google queda apagado 30 días por si hay que recuperarlo.");
+  await nota("Los recursos de Cloudflare se eliminan; el proyecto de Google Cloud queda desactivado 30 días por si hay que recuperarlo.");
   await pausa(3200);
   await nota("Lo que hizo el profesor: crear las cuentas del curso, pegar tres claves y responder el cuestionario. El resto lo hizo el link.");
-  await pausa(4200);
+  await pausa(1500);
+  await leido();
   await page.screencast.stop();
   return "ok";
 }

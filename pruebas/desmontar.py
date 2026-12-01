@@ -207,7 +207,7 @@ red, proc = red_del_curso(), procesos("proyecto-de-la-facultad")
 ctx, salida = contexto(tmp, red, proc, ["CURSOA", ""], proyecto="proyecto-de-la-facultad")
 codigo = D.desmontar(ctx)
 texto = "\n".join(map(str, salida))
-check("lo advierte", "puede\n" in texto.replace("puede ", "puede\n") and "otras cosas" in texto, texto)
+check("lo advierte", "puede\n" in texto.replace("puede ", "puede\n") and "otros recursos" in texto, texto)
 check("con Enter el proyecto queda", not proc.hubo(r"projects delete"), proc.llamadas)
 check("lo de Cloudflare sí se borra", "/workers/scripts/cursoa" in red.borrados(), red.borrados())
 

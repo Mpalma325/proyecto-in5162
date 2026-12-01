@@ -128,7 +128,7 @@ Correos del equipo docente, separados por coma [profesor@ejemplo.cl,ayudante@eje
 
 Si deja la respuesta vacía, la lista queda como está. Para ver lo que haría sin cambiar nada, corra `python3 instalar.py acceso --simular`.
 
-En el enlace (en «Lo que va haciendo») y en la terminal, el cambio se ve así:
+En el enlace (en «Registro de consola») y en la terminal, el cambio se ve así:
 
 ```
 === Cloudflare Access: quién puede entrar
@@ -182,7 +182,7 @@ Borra en Cloudflare y en Google Cloud lo que el instalador creó para este curso
 3. Pide escribir el código del curso, con mayúsculas. Si no coincide, no borra nada.
 4. Si el proyecto de Google Cloud no tiene el nombre que le pone el instalador (`<curso>-cursos`), puede tener otras cosas además del motor. En ese caso lo pregunta aparte y hay que escribir su id. Con la respuesta por defecto, `dejarlo`, el proyecto queda como está y de él solo se borra la configuración guardada del curso, para que el enlace no siga mostrando un curso sin sitio.
 
-Después borra, en orden: el sitio primero, para que deje de responder; luego Access, la base y el almacenamiento, y al final la alerta y el proyecto. Lo de Cloudflare no se puede recuperar. El proyecto de Google queda apagado 30 días y en ese plazo se recupera con `gcloud projects undelete <id del proyecto>`; después Google lo borra solo.
+Después borra, en orden: el sitio primero, para que deje de responder; luego Access, la base y el almacenamiento, y al final la alerta y el proyecto. Los recursos de Cloudflare no se pueden recuperar. El proyecto de Google Cloud queda desactivado durante 30 días y en ese plazo se recupera con `gcloud projects undelete <id del proyecto>`; después Google lo elimina automáticamente.
 
 Si algo de Cloudflare no se pudo borrar, la alerta y el proyecto quedan para el próximo intento, y con el proyecto la configuración guardada, así que el enlace sigue encontrando el curso. Desmonte de nuevo: lo que ya no existe se salta.
 

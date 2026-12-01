@@ -1089,11 +1089,11 @@ def estado(ctx: Contexto, args) -> int:
     ctx.datos["estado"] = [{"nombre": n, "ok": ok, "detalle": d} for n, ok, d in filas]
     malos = [f for f in filas if f[1] is False]
     if malos and ctx.enlace:
-        ctx.escribir("\nFalta algo. Si el curso quedó a medio instalar, instálelo de nuevo desde este enlace con "
-                     "los mismos datos: crea lo que falta sin tocar lo que ya está.")
+        ctx.escribir("\nFalta un componente. Si el curso quedó a medio instalar, instálelo de nuevo desde este enlace con "
+                     "los mismos datos: se crea lo que falta y no se modifica lo existente.")
         return 1
     if malos:
-        ctx.escribir("\nFalta algo. `python3 instalar.py` crea lo que falta sin tocar lo que ya está.")
+        ctx.escribir("\nFalta un componente. `python3 instalar.py` crea lo que falta y no modifica lo existente.")
         return 1
     ctx.escribir("\nTodo en su lugar.")
     return 0

@@ -657,7 +657,7 @@ async function olvidar() {
     E.estado = "";
     for (const k of SECRETAS) { E.valores[k] = ""; const c = document.getElementById(k); if (c) c.value = ""; }
     guardarSesion();
-    $("#avance-estado").textContent = "Se borraron. Lo que ya se creó en sus cuentas quedó como estaba.";
+    $("#avance-estado").textContent = "Se eliminaron. Los recursos ya creados en sus cuentas no se modificaron.";
     $("#tras-error").hidden = true;
     dibujarPasos();
   } catch (e) { alert(e.message); }
@@ -958,8 +958,8 @@ function mostrarOp(a) {
   // Después de borrar ya no hay nada que confirmar: el respaldo es lo único que queda.
   const borrado = a.estado === "listo" && Boolean((a.resumen || {}).desmontado);
   $("#op-respaldo-pide").textContent = borrado
-    ? "El curso ya se borró: guarde este archivo, es la única copia."
-    : "Descárguelo y guárdelo antes de confirmar: después de borrar es la única copia.";
+    ? "El curso ya se eliminó: guarde este archivo, es la única copia."
+    : "Descárguelo y guárdelo antes de confirmar: una vez eliminado el curso, es la única copia.";
   if (borrado && E.op.bajado) $("#op-respaldo-estado").textContent = "Descargado.";
   if (a.pregunta && a.pregunta.id !== E.op.preguntaMostrada) dibujarPregunta(a.pregunta, EN_OPERACION);
   if (!a.pregunta) { $("#op-pregunta").hidden = true; E.op.preguntaMostrada = 0; }
@@ -980,7 +980,7 @@ function terminoOp(a) {
     caja.append(crear("div", { clase: "tabla" }, tabla));
     const malos = r.filas.filter((f) => f.ok === false).length;
     caja.append(crear("p", { texto: malos
-      ? `${malos === 1 ? "Falta una pieza" : `Faltan ${malos} piezas`}. Si el curso quedó a medio instalar, instálelo de nuevo desde este enlace con los mismos datos: crea lo que falta sin tocar lo que ya está.`
+      ? `${malos === 1 ? "Falta un componente" : `Faltan ${malos} componentes`}. Si el curso quedó a medio instalar, instálelo de nuevo desde este enlace con los mismos datos: se crea lo que falta y no se modifica lo existente.`
       : "Todo en su lugar." }));
   }
   if (a.estado === "listo" && r.comando === "acceso" && r.entran) {
@@ -992,7 +992,7 @@ function terminoOp(a) {
     caja.append(crear("div", { clase: "acciones" }, b));
   }
   if (r.desmontado) {
-    caja.append(crear("p", { texto: "Queda por borrar a mano, si ya no sirven: el token de Cloudflare (en Cloudflare, My Profile › API Tokens) y la clave de OpenAI." }));
+    caja.append(crear("p", { texto: "Si ya no los necesita, elimine manualmente el token de Cloudflare (en Cloudflare, My Profile › API Tokens) y la clave de OpenAI." }));
     E.cursos = (E.cursos || []).filter((c) => !(c.curso === E.curso.curso && c.proyecto === E.curso.proyecto));
   }
   // La configuración guardada pudo cambiar: la lista de cursos se vuelve a pedir.

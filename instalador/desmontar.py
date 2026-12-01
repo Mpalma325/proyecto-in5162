@@ -364,7 +364,7 @@ def desmontar(ctx, args=None) -> int:
     if enlace and destino:
         ctx.datos["respaldo"] = destino
         ctx.escribir(f"  Quedó en {destino}. Descárguelo desde esta página antes de confirmar: tiene los")
-        ctx.escribir("  datos de los alumnos y, después de borrar, es la única copia. Este servicio lo guarda")
+        ctx.escribir("  datos de los alumnos y, una vez eliminado el curso, es la única copia. Este servicio lo guarda")
         ctx.escribir("  hasta que usted lo borre o pasen dos horas.")
     elif enlace:
         ctx.escribir("  No había archivos ni base que respaldar.")
@@ -372,20 +372,20 @@ def desmontar(ctx, args=None) -> int:
         ctx.escribir(f"  Quedó en {_mostrar(destino)}/")
 
     if ctx.ej.simular:
-        paso("Simulación: aquí se pide escribir el nombre del curso y se borra lo de la lista", ctx.escribir)
+        paso("Simulación: aquí se pide escribir el código del curso y se eliminan los recursos de la lista", ctx.escribir)
         return 0
     paso("Confirmación", ctx.escribir)
-    ctx.escribir("  Lo de Cloudflare se borra para siempre; el proyecto de Google queda apagado")
-    ctx.escribir("  30 días y después se borra solo.")
-    escrito = ctx.preg.pedir(f"Para borrar todo lo de la lista, escriba {curso}", clave=CONFIRMAR).strip()
+    ctx.escribir("  Los recursos de Cloudflare se eliminan de forma permanente. El proyecto de Google")
+    ctx.escribir("  Cloud queda desactivado durante 30 días y después se elimina automáticamente.")
+    escrito = ctx.preg.pedir(f"Para eliminar todos los recursos de la lista, escriba {curso}", clave=CONFIRMAR).strip()
     if escrito != curso:
-        ctx.escribir("  No coincide: no se borró nada.")
+        ctx.escribir("  El código no coincide: no se eliminó nada.")
         return 1
     borrar = [r for r in plan.recursos if not r.aparte]
     for r in plan.recursos:
         if r.aparte:
             ctx.escribir(f"  El proyecto {r.nombre} no lo creó el instalador con su nombre de siempre: puede")
-            ctx.escribir("  tener otras cosas además del motor, y se borraría todo.")
+            ctx.escribir("  contener otros recursos además del motor, y se eliminarían todos.")
             # Enter devuelve «dejarlo»: pedir() no acepta una respuesta vacía.
             if ctx.preg.pedir(f"Para borrarlo igual, escriba {r.nombre}", defecto="dejarlo",
                               clave=CONFIRMAR_PROYECTO).strip() == r.nombre:
@@ -397,25 +397,25 @@ def desmontar(ctx, args=None) -> int:
     fallas = 0
     for r in borrar:
         if r.google and fallas:
-            ctx.escribir(f"  · {r.tipo}: {r.nombre} queda para el próximo intento (falló algo de Cloudflare)")
+            ctx.escribir(f"  · {r.tipo}: {r.nombre} se mantiene hasta el próximo intento (falló la eliminación en Cloudflare)")
             continue
         ok, detalle = r.borrar()
         fallas += not ok
         ctx.escribir(f"  {'✓' if ok else '✗'} {r.tipo}: {r.nombre}" + (f" ({detalle})" if detalle else ""))
     if fallas:
         if enlace:
-            ctx.escribir(f"\n{fallas} cosa(s) no se pudieron borrar. Use «Desmontar» de nuevo: lo que ya no")
-            ctx.escribir("existe se salta.")
+            ctx.escribir(f"\n{fallas} recurso(s) no se pudieron eliminar. Use «Desmontar» de nuevo: los que ya no")
+            ctx.escribir("existen se omiten.")
         else:
-            ctx.escribir(f"\n{fallas} cosa(s) no se pudieron borrar. Corra de nuevo el mismo comando: lo que ya")
-            ctx.escribir("no existe se salta.")
+            ctx.escribir(f"\n{fallas} recurso(s) no se pudieron eliminar. Corra de nuevo el mismo comando: los que ya")
+            ctx.escribir("no existen se omiten.")
         return 1
     ctx.datos["desmontado"] = True
     paso("Listo", ctx.escribir)
     if enlace:
-        ctx.escribir("Queda por borrar a mano, si ya no sirven: el token de Cloudflare (My Profile › API")
+        ctx.escribir("Si ya no los necesita, elimine manualmente el token de Cloudflare (My Profile › API")
         ctx.escribir("Tokens) y la clave de OpenAI.")
         return 0
-    ctx.escribir("Queda por borrar a mano, si ya no sirven: el token de Cloudflare (My Profile › API")
+    ctx.escribir("Si ya no los necesita, elimine manualmente el token de Cloudflare (My Profile › API")
     ctx.escribir("Tokens), la clave de OpenAI y el archivo .env de esta carpeta.")
     return 0
