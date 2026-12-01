@@ -341,7 +341,7 @@ if shutil.which("node"):
     if r.returncode and not r.stdout:
         check("probar-motor.mjs corre", False, r.stderr[-300:])
 
-titulo("7b3b. la tutoría corre a la hora de TUTORIA_HORA y se apaga con TUTORIA_AUTOMATICA")
+titulo("7b3b. la tutoría y la revisión de tardías corren a la hora de TUTORIA_HORA; la tutoría se apaga con TUTORIA_AUTOMATICA")
 if shutil.which("node"):
     r = subprocess.run(["node", str(RAIZ / "web" / "scripts" / "probar-programado.mjs")],
                        capture_output=True, text=True, encoding="utf-8")

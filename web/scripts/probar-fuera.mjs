@@ -71,6 +71,24 @@ check("asignacionesNuevas: el remitente con coma va entre comillas", nuevo.inclu
 check("asignacionesNuevas: desde un archivo vacío", F.leerAsignados(F.asignacionesNuevas("", 3,
   [{ messageId: "<z@x>", remitente: "", alumno: "ninguno" }]), 3).get("z@x") === "ninguno");
 
+// Las direcciones para todo el semestre (filas «semestre», sin Message-ID).
+const conAlias = `${previo}semestre,,Pepe@Otro.test,gabriel@alumnos.test\r\nSEMESTRE,,x@otro.test,ninguno\r\n`
+  + "semestre,,y@otro.test,carla@alumnos.test\r\nsemestre,,y@otro.test,diego@alumnos.test\r\n";
+check("leerAlias: remitente → alumno en minúsculas; ignora lo que no es correo; si se repite, vale la última",
+  j([...F.leerAlias(conAlias)]) === j([["pepe@otro.test", "gabriel@alumnos.test"], ["y@otro.test", "diego@alumnos.test"]]),
+  j([...F.leerAlias(conAlias)]));
+check("leerAlias: una fila del semestre no es de ninguna instancia",
+  F.leerAsignados(conAlias, 7).size === 2 && F.leerAsignados(conAlias, "semestre").size === 0);
+const conAlias2 = F.asignacionesNuevas(conAlias, 7, [{ messageId: "<e@x>", remitente: "e@otro.test", alumno: "eva@alumnos.test" }],
+  [{ remitente: "E@Otro.test", alumno: "eva@alumnos.test" }, { remitente: "pepe@otro.test", alumno: "" }]);
+check("asignacionesNuevas: agrega una dirección, quita otra y deja el resto",
+  j([...F.leerAlias(conAlias2)].sort()) === j([["e@otro.test", "eva@alumnos.test"], ["y@otro.test", "diego@alumnos.test"]]),
+  j([...F.leerAlias(conAlias2)]));
+check("asignacionesNuevas: la fila del semestre va sin Message-ID", conAlias2.includes("semestre,,e@otro.test,eva@alumnos.test"),
+  conAlias2);
+check("asignacionesNuevas: las asignaciones de la instancia siguen", F.leerAsignados(conAlias2, 7).get("e@x") === "eva@alumnos.test"
+  && F.leerAsignados(conAlias2, 7).get("a@x") === "ana@alumnos.test");
+
 // ---------------------------------------------------------------- el panel, con un fetch falso
 const archivos = new Map();
 const puts = [];
@@ -102,7 +120,7 @@ const abrir = async () => {
 
 let panel = await abrir();
 check("sin revisar todavía: lo explica y ofrece «Revisar el buzón»",
-  Boolean(boton(panel, "Revisar el buzón")) && texto(panel).includes("abrió en Gmail antes de evaluar"), texto(panel));
+  Boolean(boton(panel, "Revisar el buzón")) && texto(panel).includes("no responden al hilo de su pregunta"), texto(panel));
 
 poner("tests_semanales/cache/fuera_7.json", j({ instancia: 7, revisado: "2026-11-30T10:00:00-03:00", leidas: "revisadas",
   fuera: [] }));
@@ -118,12 +136,13 @@ check("si no se pudieron revisar las leídas, se avisa", texto(panel).includes("
   texto(panel));
 
 const fuera = [
-  { message_id: "<ana-1@otro.test>", remitente: "ana@alumnos.test", asunto: "Re: Control 2: Tema", leida: true,
-    fecha: "2026-11-24T09:00:00-03:00", alumno: "ana@alumnos.test", nombre: "Ana Soto", respuesta: "Mi respuesta." },
+  { message_id: "<ana-1@otro.test>", remitente: "carla@alumnos.test", asunto: "Re: Control 2: Tema", leida: true,
+    fecha: "2026-11-24T09:00:00-03:00", alumno: "ana@alumnos.test", nombre: "Ana Soto", remitente_conocido: true,
+    respuesta: "Mi respuesta." },
   { message_id: "<pepe-1@otro.test>", remitente: "pepe@otro.test", asunto: "Control 2", leida: false,
-    fecha: "2026-11-24T10:00:00-03:00", alumno: "", nombre: "", respuesta: "Soy Gabriel." },
+    fecha: "2026-11-24T10:00:00-03:00", alumno: "", nombre: "", remitente_conocido: false, respuesta: "Soy Gabriel." },
   { message_id: "<fab-1@otro.test>", remitente: "fabian.casa@otro.test", asunto: "respuesta", leida: true,
-    fecha: "2026-11-24T11:00:00-03:00", alumno: "", nombre: "", respuesta: "" },
+    fecha: "2026-11-24T11:00:00-03:00", alumno: "", nombre: "", remitente_conocido: false, respuesta: "" },
   { message_id: "", remitente: "raro@otro.test", asunto: "sin id", leida: false, fecha: "", alumno: "", nombre: "" },
 ];
 poner("tests_semanales/cache/fuera_7.json", j({ instancia: 7, revisado: "2026-11-30T10:00:00-03:00", leidas: "revisadas", fuera }));
@@ -150,6 +169,12 @@ check("sin elegir nada, queda como estaba", selAna.value === "" && selFab.value 
 check("todos los alumnos, por nombre", j(de(de(selFab, "optgroup")[0], "option").map((o) => o.attrs.value))
   === j(["ana@alumnos.test", "carla@alumnos.test", "fabian@alumnos.test", "gabriel@alumnos.test"]));
 check("la respuesta se puede leer", texto(filas[0]).includes("Mi respuesta.") && de(filas[2], "details").length === 0);
+const avisoSemestre = (f) => texto(f).includes("cuenta como suya en todo el semestre");
+check("una dirección que no es de ningún alumno avisa que asignarla vale para todo el semestre",
+  avisoSemestre(filas[1]) && texto(filas[2]).includes("Si la asignas a un alumno, fabian.casa@otro.test cuenta como suya"),
+  texto(filas[2]));
+check("la de un alumno, no", !avisoSemestre(filas[0]));
+check("sin direcciones del semestre, no hay lista de ellas", !texto(panel).includes("para todo el semestre:"));
 
 // Alguien más asigna otra cosa mientras el panel está abierto: no se pisa.
 poner(F.RUTA_ASIGNADOS, `${archivos.get(F.RUTA_ASIGNADOS).texto}7,<otro-1@x>,o@otro.test,carla@alumnos.test\r\n`);
@@ -169,6 +194,16 @@ check("el registro dice qué se hizo", decodeURIComponent(guardado.cabeceras["x-
   === "Asignó a mano 2 respuesta(s) de Control 2", j(guardado.cabeceras));
 check("el aviso cuenta las que entran", texto(panel).includes("3 respuestas entran en la próxima evaluación de Control 2."),
   texto(panel).slice(-200));
+check("asignar la dirección desconocida la deja para todo el semestre, en el mismo guardado",
+  j([...F.leerAlias(archivos.get(F.RUTA_ASIGNADOS).texto)]) === j([["fabian.casa@otro.test", "fabian@alumnos.test"]]),
+  archivos.get(F.RUTA_ASIGNADOS).texto);
+check("pepe sigue igual (ya estaba asignado): no se agrega su dirección",
+  !F.leerAlias(archivos.get(F.RUTA_ASIGNADOS).texto).has("pepe@otro.test"));
+check("el aviso lo dice", texto(panel).includes("fabian.casa@otro.test cuenta como de Fabián Díaz en todo el semestre."),
+  texto(panel).slice(-300));
+check("y la lista de direcciones del semestre aparece, con «Deshacer»",
+  texto(panel).includes("Direcciones asignadas a un alumno para todo el semestre:")
+  && texto(panel).includes("fabian.casa@otro.test → Fabián Díaz") && Boolean(boton(panel, "Deshacer")), texto(panel).slice(-300));
 
 await clic(boton(panel, "Guardar lo asignado"));
 check("guardar sin cambios no escribe", puts.length === 1 && texto(panel).includes("No había nada nuevo que guardar."));
@@ -194,6 +229,28 @@ globalThis.fetch = fetchBueno;
 await clic(boton(panel, "Guardar lo asignado"));
 check("y al reintentar se guarda", F.leerAsignados(archivos.get(F.RUTA_ASIGNADOS).texto, 7).get("fab-1@otro.test")
   === "carla@alumnos.test");
+check("reasignar a otro alumno cambia también la dirección del semestre",
+  F.leerAlias(archivos.get(F.RUTA_ASIGNADOS).texto).get("fabian.casa@otro.test") === "carla@alumnos.test");
+
+// Deshacer: quita la dirección del semestre y deja lo asignado en la instancia.
+const nPuts = puts.length;
+await clic(boton(panel, "Deshacer"));
+await pausa();
+check("«Deshacer» borra la fila del semestre, con un PUT",
+  puts.length === nPuts + 1 && F.leerAlias(archivos.get(F.RUTA_ASIGNADOS).texto).size === 0, archivos.get(F.RUTA_ASIGNADOS).texto);
+check("lo asignado en la instancia queda", F.leerAsignados(archivos.get(F.RUTA_ASIGNADOS).texto, 7).get("fab-1@otro.test")
+  === "carla@alumnos.test");
+check("el aviso lo dice, y la lista de direcciones desaparece",
+  texto(panel).includes("fabian.casa@otro.test ya no cuenta como de Carla Ruiz. Lo ya evaluado no cambia.")
+  && !texto(panel).includes("para todo el semestre:"), texto(panel).slice(-300));
+check("el registro dice qué se quitó", decodeURIComponent(puts.at(-1).cabeceras["x-in5162-detalle"] || "")
+  === "Quitó fabian.casa@otro.test como dirección de carla@alumnos.test", j(puts.at(-1).cabeceras));
+
+// Con la dirección ya en el semestre, la fila no repite el aviso.
+poner(F.RUTA_ASIGNADOS, "Instancia,MessageId,Remitente,Alumno\r\nsemestre,,pepe@otro.test,gabriel@alumnos.test\r\n");
+panel = await abrir();
+check("una dirección que ya es del semestre no repite el aviso", !avisoSemestre(conClase(panel, "fuera-fila")[1]),
+  texto(conClase(panel, "fuera-fila")[1]));
 
 // ---------------------------------------------------------------- el cruce con Python
 if (process.argv[2]) {
@@ -201,7 +258,11 @@ if (process.argv[2]) {
   const js = Object.fromEntries(F.leerAsignados(cruce.previo, cruce.instancia));
   check("la página lee el CSV de asignados.escribir igual que asignados.leer", j(js) === j(cruce.leido_python),
     `${j(js)} ≠ ${j(cruce.leido_python)}`);
-  fs.writeFileSync(cruce.salida, F.asignacionesNuevas(cruce.previo, cruce.instancia, cruce.cambios), "utf8");
+  const aliasJs = Object.fromEntries(F.leerAlias(cruce.previo));
+  check("y las direcciones del semestre igual que asignados.alias", j(aliasJs) === j(cruce.alias_python || {}),
+    `${j(aliasJs)} ≠ ${j(cruce.alias_python)}`);
+  fs.writeFileSync(cruce.salida, F.asignacionesNuevas(cruce.previo, cruce.instancia, cruce.cambios, cruce.alias || []),
+    "utf8");
 }
 
 process.exit(fallas ? 1 : 0);
