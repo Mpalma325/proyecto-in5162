@@ -7,7 +7,7 @@ Todo lo de esta página se hace en el sitio, con la sesión iniciada (página 3,
 Los parámetros valen para todos los semestres. Conviene fijarlos antes del primer envío, incluso del primer envío simulado.
 
 1. Abra «Configuración» y la pestaña «Parámetros» (grupo «La IA»).
-2. **Grupos Control y Tratamiento.** El interruptor «Usar dos grupos (Control y Tratamiento)» viene prendido. Con él, cada alumno queda en uno de dos grupos al azar y recibe la versión de la pregunta de su grupo. Si el curso va a mandar la misma pregunta a todos, apáguelo y haga clic en «Guardar» de esa sección. Decídalo ahora: el primer envío real asigna los grupos, y el grupo de un alumno no cambia después. La simulación solo dice a cuántos alumnos les asignaría grupo.
+2. **Grupos.** El interruptor «Repartir a los alumnos en grupos» viene prendido si en el cuestionario marcó el experimento. Con él, cada alumno queda al azar en uno de los grupos del semestre y recibe la versión de la pregunta de su grupo. Debajo, en «Grupos de» y el nombre del semestre, se elige cuántos grupos son (de 1 a 50) y cómo se llaman. Si el curso va a mandar la misma pregunta a todos, apague el interruptor y haga clic en «Guardar» de esa sección. Decídalo ahora: el primer envío real asigna los grupos, y el grupo de un alumno no cambia después. La simulación solo dice a cuántos alumnos les asignaría grupo.
 3. **Tutoría automática.** El interruptor «Responder dudas todos los días» viene apagado, salvo que en el cuestionario haya elegido que la tutoría responda sola. Prendido, cada día a la hora del campo «Hora» (hora de Santiago; 18:00 si no la cambió) el sistema responde por correo las dudas de los alumnos sobre su corrección. Déjelo apagado hasta terminar la sección 4.8.
 4. **Modelo.** Por defecto, `gpt-5.4-mini`. El campo sugiere una lista de modelos conocidos. Si el instalador avisó que la cuenta no tiene ese modelo, elija o escriba otro que su cuenta de OpenAI tenga disponible y haga clic en «Guardar».
 5. **Precios de la API.** Sin precios, la página Inicio muestra el consumo en tokens. Para verlo en dólares, escriba los precios del modelo en US$ por millón de tokens, como los publica OpenAI, y haga clic en «Guardar».
@@ -75,7 +75,7 @@ Use una de estas dos vías:
 2. Elija una semana y complete:
    - «Tema»: el tema de la semana.
    - «Fecha de entrega»: tal como debe aparecer en el correo, por ejemplo `lunes 16/03/2027, 10:15`. El sitio la usa también para avisar cuándo toca evaluar.
-   - Cada pregunta tiene «Pregunta» (lo que recibe el alumno) y «Pauta (solo la ve la IA)» (lo que se espera en la respuesta). Con dos grupos, «Distinta para Control y Tratamiento» permite escribir una versión para cada grupo.
+   - Cada pregunta tiene «Pregunta» (lo que recibe el alumno) y «Pauta (solo la ve la IA)» (lo que se espera en la respuesta). Con grupos, «Distinta por grupo» permite escribir la versión de cada grupo que reciba una distinta; el que no tiene la suya recibe la del primero.
 3. «+ Agregar pregunta» suma otra pregunta, hasta tres por semana. «+ Agregar semana» suma una semana.
 4. Haga clic en «Guardar semana N».
 

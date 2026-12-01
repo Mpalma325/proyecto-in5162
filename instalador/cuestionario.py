@@ -17,10 +17,11 @@ cerradas y los números y las horas se validan aquí.
 
 Las respuestas quedan en el .env (CUESTIONARIO_*) y se traducen en:
 - parámetros del sitio (tabla `parametros` de D1): qué partes del sitio se
-  muestran (MODULOS), la tutoría diaria y su hora, los dos grupos del
+  muestran (MODULOS), la tutoría diaria y su hora, el reparto en grupos del
   experimento y el rango de notas de Tareas;
 - la plantilla de semestre: `configuracion.json` (con qué se corrige: pauta
-  o rúbrica), `escala_notas.json` (con cómo se llama el número: nota,
+  o rúbrica, y con el experimento, cuántos grupos tiene cada semestre al
+  crearse), `escala_notas.json` (con cómo se llama el número: nota,
   porcentaje o puntaje) y los correos de la pregunta y de la corrección (sin
   nota, no prometen una);
 - la lista de «Lo que sigue» al final de la instalación.
@@ -40,6 +41,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from modulos import escala as _escala
+from modulos.semestre import configuracion as _configuracion
 
 from .plantilla import PLANTILLA
 
@@ -235,6 +237,11 @@ PREGUNTAS: tuple[Pregunta, ...] = (
     ),
     Pregunta("tutoria_hora", HORA, "¿A qué hora responde? (hora de Chile)", "Hora de la tutoría",
              defecto="18:00", en_punto=True, cuando=((es("tutoria", "diaria"),),)),
+    Pregunta("n_grupos", NUMERO, "En el experimento, ¿en cuántos grupos se divide el curso?", "Grupos",
+             defecto=str(_configuracion.GRUPOS_AL_CREAR), minimo=2, maximo=_configuracion.MAX_GRUPOS,
+             nota="Parten como «Grupo 1», «Grupo 2»… Los nombres y el número se cambian en cada semestre, en "
+                  f"{PARAMETROS} › Grupos.",
+             cuando=((usa("experimento"),),)),
 )
 POR_CLAVE = {p.clave: p for p in PREGUNTAS}
 
@@ -576,6 +583,10 @@ class Perfil:
         configuracion = {**_leer_json("configuracion.json"),
                          "revision": "auto" if self.una("revision") == "auto" else "revisar",
                          "correo_muestra": muestra, "correccion": self.correccion()}
+        # Con el experimento, cada semestre nuevo parte con los grupos pedidos;
+        # sin él, con los dos de siempre (con_grupos_al_crear, al subir la plantilla).
+        if self.usa("experimento") and self.una("n_grupos"):
+            configuracion["grupos"] = _configuracion.nombres_por_defecto(int(self.una("n_grupos")))
         salida = {"configuracion.json": _json(configuracion), "escala_notas.json": _json(self.escala())}
         cambios = {**(SIN_NOTA if self.sin_nota() else {}), **(SIN_NUMEROS if muestra == "nada" else {})}
         for ruta in (*SIN_NOTA, *SIN_NUMEROS):
@@ -606,8 +617,11 @@ class Perfil:
             pasos.append("Cada respuesta queda con su porcentaje de logro en Resultados. La persona no lo ve: "
                          "recibe solo comentarios.")
         if self.usa("experimento"):
-            pasos.append("Escribir en Configuración › Tests › Preguntas la versión de control y la de "
-                         "tratamiento. El reparto en dos grupos se fija con el primer envío real.")
+            n = self.una("n_grupos") or str(_configuracion.GRUPOS_AL_CREAR)
+            pasos.append(f"Ponerles nombre a los {n} grupos en {PARAMETROS} › Grupos y escribir en "
+                         "Configuración › Tests › Preguntas la versión de cada grupo que reciba una distinta: "
+                         "el que no tiene la suya recibe la del primero. El reparto se fija con el primer "
+                         "envío real.")
         if self.usa("tareas"):
             pasos.append("Subir las entregas de cada tarea en Configuración › Tareas › Entregas y mirar el "
                          "chequeo en Tareas antes de generar las preguntas.")

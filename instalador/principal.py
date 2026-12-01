@@ -581,7 +581,8 @@ def _parametro_en_palabras(clave: str, valor: str) -> str:
     if clave == "TUTORIA_HORA":
         return f"la tutoría responde cada día a las {valor} (hora de Chile)"
     if clave == "GRUPO_CONTROL_TRATAMIENTO":
-        return "dos grupos, control y tratamiento" if si else "un solo grupo: todos reciben la misma pregunta"
+        return ("los alumnos se reparten al azar en los grupos del semestre" if si
+                else "un solo grupo: todos reciben la misma pregunta")
     if clave == "NOTA_MIN":
         return f"nota mínima de Tareas: {valor}"
     if clave == "NOTA_MAX":

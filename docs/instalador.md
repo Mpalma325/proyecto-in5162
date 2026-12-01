@@ -50,7 +50,7 @@ El cuestionario está escrito como datos. Cada `Pregunta` tiene un tipo (`una`, 
 
 | Pregunta | Tipo (valor por defecto) | Se pregunta | Qué configura |
 |---|---|---|---|
-| Qué quieres hacer | varias: Tests por correo, Tareas grupales, Seguir el avance, Analizar las respuestas, Experimento con dos grupos | siempre | `MODULOS`, `GRUPO_CONTROL_TRATAMIENTO`, qué preguntas siguen, «Lo que sigue» |
+| Qué quieres hacer | varias: Tests por correo, Tareas grupales, Seguir el avance, Analizar las respuestas, Experimento con grupos | siempre | `MODULOS`, `GRUPO_CONTROL_TRATAMIENTO`, qué preguntas siguen, «Lo que sigue» |
 | ¿Llevan nota? | una: con nota, sin nota (con nota) | Tests | escala, `correo_muestra`, correos y `MODULOS` (ver abajo) |
 | ¿Cómo se corrigen? | una: con pauta, con rúbrica (con pauta) | Tests | `correccion` de `configuracion.json`; `criterio` o `rubricas` en `MODULOS` |
 | ¿Quién escribe la rúbrica? | una: la genera la IA y tú la revisas, la escribes tú (la IA) | con rúbrica | «Lo que sigue» |
@@ -63,6 +63,7 @@ El cuestionario está escrito como datos. Cada `Pregunta` tiene un tipo (`una`, 
 | Qué números ve el alumno | una: todos, solo puntajes, ninguno (todos) | con nota | `correo_muestra` de `configuracion.json` y la encuesta del correo |
 | Tutoría | una: sola una vez al día, cuando la lance, no se usa (cuando la lance) | Tests | `TUTORIA_AUTOMATICA` |
 | Hora de la tutoría | hora en punto (18:00) | tutoría diaria | `TUTORIA_HORA` |
+| Cuántos grupos | número de 2 a 50 (2) | experimento | `grupos` de `configuracion.json`: «Grupo 1», «Grupo 2»… |
 
 Hay que marcar Tests o Tareas. Seguimiento, análisis y experimento trabajan sobre las respuestas de los tests, así que piden Tests. Con Tareas, la nota mínima y la máxima son también las de Tareas y se validan con los límites del Worker: mínima de 1,0 a 6,9 y máxima hasta 10,0.
 

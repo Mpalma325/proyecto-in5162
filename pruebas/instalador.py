@@ -740,10 +740,10 @@ with tempfile.TemporaryDirectory() as tmp:
 titulo("12. --simular no corre nada y muestra todo lo que haría")
 # Sin Account ID (sale del token), región (us-central1) ni subdominio (el del
 # curso): solo Enter en el proyecto, que se crea.
-# Cuestionario: Tests, Tareas y el experimento (1,2,5); Enter en las otras diez
+# Cuestionario: Tests, Tareas y el experimento (1,2,5); Enter en las otras once
 # (nota, corrección, revisión, calificación, nota mínima y máxima, exigencia,
-# aprobación, correo y tutoría).
-RESPUESTAS = ["zz9999", "Curso de Prueba", "", "1,2,5", *[""] * 10, "curso@ejemplo.cl", "clave-correo-falsa",
+# aprobación, correo, tutoría y cuántos grupos).
+RESPUESTAS = ["zz9999", "Curso de Prueba", "", "1,2,5", *[""] * 11, "curso@ejemplo.cl", "clave-correo-falsa",
               "sk-falsa-de-prueba", "token-cf-falso", "",
               "profe@ejemplo.cl, ayudante@ejemplo.cl"]
 with tempfile.TemporaryDirectory() as tmp:
@@ -798,11 +798,13 @@ with tempfile.TemporaryDirectory() as tmp:
           re.search(r"POST .*/query", reg) and "tutoría automática apagada" in texto)
     check("el cuestionario va antes de las cuentas y queda en los parámetros",
           -1 < texto.find("=== Qué quieres hacer con la plataforma") < texto.find("=== El correo del curso")
-          and "dos grupos, control y tratamiento" in texto and "nota mínima de Tareas: 1.0" in texto, texto[:3000])
+          and "los alumnos se reparten al azar en los grupos del semestre" in texto
+          and "nota mínima de Tareas: 1.0" in texto, texto[:3000])
     check("la plantilla sube la escala y la configuración que salen del cuestionario",
           re.search(r"PUT .*/_template/escala_notas\.json", reg) and re.search(r"PUT .*/_template/configuracion\.json", reg))
-    check("«Lo que sigue» habla de lo que eligió: Tareas y las dos versiones de la pregunta",
-          "Configuración › Tareas › Entregas" in " ".join(texto.split()) and "la de tratamiento" in " ".join(texto.split()))
+    check("«Lo que sigue» habla de lo que eligió: Tareas y los grupos con su versión de la pregunta",
+          "Configuración › Tareas › Entregas" in " ".join(texto.split())
+          and "Ponerles nombre a los 2 grupos" in " ".join(texto.split()))
     check("el sitio muestra solo lo marcado (Tests, Tareas y el experimento) y dice dónde se prende lo demás",
           "el sitio muestra: Tests por correo, Tareas grupales, Experimento con grupos, Afinar la pauta "
           "(lo demás se prende en "
@@ -1557,6 +1559,24 @@ check("tutoría diaria: queda encendida, con la hora en punto como la valida el 
                               "TUTORIA_HORA": "20:00", "GRUPO_CONTROL_TRATAMIENTO": "true"}
       and "TUTORIA_HORA: (v) => horaEnPunto(v)" in worker_ts
       and "cada día a las 20:00" in " ".join(diaria.guia()), diaria.parametros())
+check("con el experimento se pregunta en cuántos grupos (de 2 a 50, 2 con Enter); sin él, no",
+      respuestas_con(usos="tests,experimento")["n_grupos"] == "2"
+      and "n_grupos" not in respuestas_con(usos="tests")
+      and C.validar(P["n_grupos"], "35", {"usos": ("tests", "experimento")}) == ("35", None)
+      and C.validar(P["n_grupos"], "1", {})[1] == "Va de 2 a 50."
+      and C.validar(P["n_grupos"], "51", {})[1] == "Va de 2 a 50."
+      and C.validar(P["n_grupos"], "2,5", {})[1] == "Sin decimales.")
+treinta_y_cinco = perfil_con(usos="tests,experimento", n_grupos="35")
+grupos_35 = json.loads(treinta_y_cinco.archivos()["configuracion.json"]).get("grupos")
+check("los semestres nuevos parten con esos grupos: «Grupo 1» a «Grupo 35» en configuracion.json",
+      grupos_35 == [f"Grupo {i}" for i in range(1, 36)]
+      and "los 35 grupos" in " ".join(treinta_y_cinco.guia())
+      and "grupos" not in json.loads(perfil_con(usos="tests").archivos()["configuracion.json"]), grupos_35)
+subido_35 = dict(plantilla.archivos(datos_curso, reemplazos=treinta_y_cinco.archivos()))
+check("y al subir la plantilla no se pisan con los dos de siempre",
+      json.loads(subido_35["configuracion.json"])["grupos"] == grupos_35
+      and json.loads(dict(plantilla.archivos(datos_curso, reemplazos=perfil_con(usos="tests").archivos()))
+                     ["configuracion.json"])["grupos"] == ["Grupo 1", "Grupo 2"])
 check("tutoría manual o nunca: apagada y sin hora",
       all(perfil_con(usos="tests", tutoria=t).parametros() == {
           "MODULOS": "tests,criterio", "TUTORIA_AUTOMATICA": "false", "GRUPO_CONTROL_TRATAMIENTO": "false"}
